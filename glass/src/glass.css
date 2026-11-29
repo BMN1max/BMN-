@@ -373,3 +373,101 @@ html.bmn-page-hidden #bmnSplash, html.bmn-page-hidden #bmnSplash * { animation-p
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background-color: var(--bmn-solid) !important;
   }
 }
+
+/* BMN-REF-MATERIAL:BEGIN
+   ================= Reference material (iOS 26 tab bar, measured from the owner's screen recording) =================
+   Measured over a black backdrop: bar and round buttons = white 9.4% (rgb 24,24,24) with the backdrop heavily blurred,
+   a 21% specular line along the top edge and a 14% line along the bottom, selected tab = a flat extra ~11% lift with no outline,
+   lens = clear (the bar shows through), tall, with a crisp bright rim, a thick refracted bezel with a colour fringe, two dark
+   slits at the top and bottom where the bezel samples beyond the bar, and the icons magnified inside it (lens parameters live
+   in the bundle: bezel / zoom / dispersion, see patch-reference-material.mjs).
+   One material for dock, round buttons, pills, switches and sliders. Light theme mirrors it with the polarity reversed.
+   When the experimental dock video refraction runs (html.bmn-dr-on) the bar goes back to a hair of blur and tint so the
+   refracted video is what you see through the glass. */
+html.bmn-glass-on .bmn-gn, html.bmn-glass-on .bmn-gn .lg-track--tabbar, html.bmn-glass-on .bmn-gs, html.bmn-glass-on .bmn-gs .lg-track {
+  --lg-navigation-fill: rgb(255 255 255 / 0.094);
+  --lg-saturate: 1.45;
+  --lg-brightness: 1;
+  --lg-shadow: 0 10px 28px rgb(0 0 0 / 0.26), 0 1px 2px rgb(0 0 0 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.21), inset 0 -1px 0 rgb(255 255 255 / 0.12);
+  --lg-edge: rgb(255 255 255 / 0.09);
+  --lg-selection-lens-fill: rgb(255 255 255 / 0.035);
+  --lg-selection-lens-edge: rgb(255 255 255 / 0.6);
+  --lg-selection-lens-brightness: 1.04;
+  --lg-selection-lens-bevel: inset 0 0 0 1px rgb(255 255 255 / 0.34), inset 0 1.5px 1px rgb(255 255 255 / 0.22), inset 0 9px 9px -8px rgb(0 0 0 / 0.78), inset 0 -9px 9px -8px rgb(0 0 0 / 0.78);
+  --lg-lens-fill: rgb(255 255 255 / 0.05);
+  --lg-lens-ring: rgb(255 255 255 / 0.55);
+}
+html.bmn-glass-on .bmn-gn[data-theme='light'], html.bmn-glass-on .bmn-gn[data-theme='light'] .lg-track--tabbar, html.bmn-glass-on .bmn-gs[data-theme='light'], html.bmn-glass-on .bmn-gs[data-theme='light'] .lg-track {
+  --lg-navigation-fill: rgb(255 255 255 / 0.42);
+  --lg-saturate: 1.6;
+  --lg-brightness: 1.02;
+  --lg-shadow: 0 10px 26px rgb(30 40 60 / 0.16), 0 1px 2px rgb(30 40 60 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.5);
+  --lg-edge: rgb(255 255 255 / 0.55);
+  --lg-selection-lens-fill: rgb(255 255 255 / 0.1);
+  --lg-selection-lens-edge: rgb(30 40 60 / 0.35);
+  --lg-selection-lens-brightness: 1.02;
+  --lg-selection-lens-bevel: inset 0 0 0 1px rgb(255 255 255 / 0.85), inset 0 1.5px 1px rgb(255 255 255 / 0.95), inset 0 9px 9px -8px rgb(30 40 60 / 0.3), inset 0 -9px 9px -8px rgb(30 40 60 / 0.3);
+  --lg-lens-fill: rgb(255 255 255 / 0.18);
+  --lg-lens-ring: rgb(30 40 60 / 0.16);
+}
+html.bmn-glass-on .bmn-gn .lg-track__glass, html.bmn-glass-on .bmn-gs .lg-track__glass { --lg-glass-blur: 14px; }
+html.bmn-glass-on.bmn-dr-on .bmn-gn .lg-track__glass { --lg-glass-blur: 0.6px; --lg-glass-fill: rgb(255 255 255 / 0.03); }
+html.bmn-glass-on .bmn-gn .lg-track__select, html.bmn-glass-on .bmn-gs .lg-track__select {
+  background: rgb(255 255 255 / 0.12) !important;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.1) !important;
+}
+html.bmn-glass-on .bmn-gn[data-theme='light'] .lg-track__select, html.bmn-glass-on .bmn-gs[data-theme='light'] .lg-track__select {
+  background: rgb(120 120 128 / 0.16) !important;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.8) !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.bmn-glass-on .bmn-gn, html.bmn-glass-on .bmn-gn .lg-track--tabbar, html.bmn-glass-on .bmn-gs, html.bmn-glass-on .bmn-gs .lg-track { --lg-navigation-fill: rgb(44 44 48 / 0.94); }
+  html.bmn-glass-on .bmn-gn[data-theme='light'], html.bmn-glass-on .bmn-gn[data-theme='light'] .lg-track--tabbar, html.bmn-glass-on .bmn-gs[data-theme='light'], html.bmn-glass-on .bmn-gs[data-theme='light'] .lg-track { --lg-navigation-fill: rgb(246 247 250 / 0.96); }
+  html.bmn-glass-on .bmn-gn .lg-track__glass, html.bmn-glass-on .bmn-gs .lg-track__glass { --lg-glass-blur: 0px; }
+}
+
+/* the lens's two dark slits (where the thick bezel samples beyond the bar) and its crisp rim, painted above the mirrored content */
+html.bmn-glass-on .bmn-gn .lg-track__lens.lg-glass:after, html.bmn-glass-on .bmn-gs .lg-track__lens.lg-glass:after {
+  display: block; content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: 3; pointer-events: none; transition: none;
+  opacity: calc(var(--lg-lift, 0) * 1);
+  background: linear-gradient(180deg, transparent 0 3%, rgb(0 0 0 / 0.82) 8%, rgb(0 0 0 / 0.82) 11%, transparent 18%, transparent 82%, rgb(0 0 0 / 0.82) 89%, rgb(0 0 0 / 0.82) 92%, transparent 97%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 8%, #000 26%, #000 74%, transparent 92%); mask-image: linear-gradient(90deg, transparent 8%, #000 26%, #000 74%, transparent 92%);
+}
+html.bmn-glass-on .bmn-gn[data-theme='light'] .lg-track__lens.lg-glass:after, html.bmn-glass-on .bmn-gs[data-theme='light'] .lg-track__lens.lg-glass:after {
+  background: linear-gradient(180deg, transparent 0 3%, rgb(30 40 60 / 0.42) 8%, rgb(30 40 60 / 0.42) 11%, transparent 18%, transparent 82%, rgb(30 40 60 / 0.42) 89%, rgb(30 40 60 / 0.42) 92%, transparent 97%);
+}
+
+/* round buttons, pills, quick actions: same fill / blur / rim as the bar */
+html.bmn-glass-on .bmn-surface[data-bmn-material="button"], html.bmn-glass-on .bmn-surface[data-bmn-material="quick"], html.bmn-glass-on .bmn-surface[data-bmn-material="speed"] {
+  --bmn-fill: rgb(255 255 255 / 0.094); --bmn-blur: 10px; --bmn-sat: 1.45; --bmn-bright: 1; --bmn-edge: rgb(255 255 255 / 0.09);
+  --bmn-shadow: 0 6px 20px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(255 255 255 / 0.11);
+}
+html.bmn-glass-on .bmn-surface[data-bmn-material="pill"] {
+  --bmn-fill: rgb(255 255 255 / 0.094); --bmn-blur: 12px; --bmn-sat: 1.45; --bmn-bright: 1; --bmn-edge: rgb(255 255 255 / 0.09);
+  --bmn-shadow: 0 6px 20px rgb(0 0 0 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -1px 0 rgb(255 255 255 / 0.11);
+}
+html.bmn-glass-on .bmn-surface[data-bmn-material="button"][data-bmn-tone="light"], html.bmn-glass-on .bmn-surface[data-bmn-material="quick"][data-bmn-tone="light"] {
+  --bmn-fill: rgb(255 255 255 / 0.42); --bmn-blur: 10px; --bmn-sat: 1.6; --bmn-edge: rgb(255 255 255 / 0.6);
+  --bmn-shadow: 0 6px 18px rgb(30 40 60 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.5);
+}
+html.bmn-glass-on .bmn-surface[data-bmn-material="pill"][data-bmn-tone="light"] {
+  --bmn-fill: rgb(255 255 255 / 0.5); --bmn-blur: 12px; --bmn-sat: 1.6; --bmn-edge: rgb(255 255 255 / 0.6);
+  --bmn-shadow: 0 6px 18px rgb(30 40 60 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.5);
+}
+
+/* switches and sliders: the thumb is the same lens as the dock's (clear glass, crisp rim, refracting the track while pressed) */
+html.bmn-glass-on .lg-switch, html.bmn-glass-on .lg-slider {
+  --lg-track: rgb(120 120 128 / 0.34);
+  --lg-lens-fill: rgb(255 255 255 / 0.05);
+  --lg-lens-ring: rgb(255 255 255 / 0.6);
+}
+html.bmn-glass-on[data-bmn-theme='light'] .lg-switch, html.bmn-glass-on[data-bmn-theme='light'] .lg-slider {
+  --lg-track: rgb(120 120 128 / 0.22);
+  --lg-lens-fill: rgb(255 255 255 / 0.2);
+  --lg-lens-ring: rgb(30 40 60 / 0.16);
+}
+html.bmn-glass-on .lg-switch__track { box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.28), inset 0 -0.5px 0 rgb(255 255 255 / 0.14); }
+html.bmn-glass-on[data-bmn-theme='light'] .lg-switch__track { box-shadow: inset 0 1px 2px rgb(30 40 60 / 0.2), inset 0 -0.5px 0 rgb(255 255 255 / 0.8); }
+html.bmn-glass-on .lg-switch__fill { box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.3), inset 0 -1.5px 2px rgb(0 0 0 / 0.2); background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 55%); background-blend-mode: soft-light; }
+html.bmn-glass-on .lg-switch__face { background: linear-gradient(180deg, #ffffff 0%, #f1f1f5 100%); box-shadow: 0 2px 5px rgb(0 0 0 / 0.3), 0 0 0 0.5px rgb(0 0 0 / 0.06), inset 0 1px 0 #fff; }
+/* BMN-REF-MATERIAL:END */
