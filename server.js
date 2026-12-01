@@ -110,6 +110,16 @@ try {
 } catch (error) {
   console.error('Notifications / push was not mounted:', error.message);
 }
+// AI Companion (/api/companion/*). Mounted defensively like the modules above. It answers "not available yet" until COMPANION_ENABLED=true
+// and a provider is configured (see ai-companion/README.md). Private conversations: separate tables, never read by Platform Intelligence.
+let companion = null;
+try {
+  const { createCompanion } = require('./ai-companion/server');
+  companion = createCompanion({ express, supabaseAdmin, requireUser, rateLimit });
+  app.use('/api/companion', companion.router);
+} catch (error) {
+  console.error('AI Companion was not mounted:', error.message);
+}
 app.use((error, _req, res, _next) => {
   if (error.message?.includes('CORS policy')) return res.status(403).json({ error: 'This origin is not allowed.' });
   console.error('API error:', error.message);
