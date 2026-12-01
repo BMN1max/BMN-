@@ -531,7 +531,7 @@
     if (needAuth('follow people')) return; var s = sb(), me = meId(); if (!s || uid === me) return; var fol = isFollowing(uid); if (btn) btn.disabled = true;
     try {
       if (fol) { var r = await s.from('follows').delete().eq('follower_id', me).eq('following_id', uid); if (r.error) throw r.error; }
-      else { var r2 = await s.from('follows').insert({ follower_id: me, following_id: uid }); if (r2.error) throw r2.error; try { s.from('notifications').insert({ user_id: uid, actor_id: me, type: 'follow', message: 'started following you' }).then(function () {}, function () {}); } catch (_) {} }
+      else { var r2 = await s.from('follows').insert({ follower_id: me, following_id: uid }); if (r2.error) throw r2.error; /* the follow notification is created by a database trigger (N1_notifications_v2.sql) */ }
       var set = (window.bmnFollowing && window.bmnFollowing.has) ? window.bmnFollowing : (S.following || (S.following = new Set())); if (fol) set.delete(uid); else set.add(uid);
       try { window.LGTT && window.LGTT.onFollowChanged && window.LGTT.onFollowChanged(uid); } catch (_) {}
       $$('[data-follow="' + uid + '"]', R.root).forEach(function (b) { b.textContent = fol ? 'Follow' : 'Following'; b.classList.toggle('ghost', !fol); });

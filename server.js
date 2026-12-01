@@ -100,6 +100,16 @@ try {
 } catch (error) {
   console.error('Platform Intelligence was not mounted:', error.message);
 }
+// Notifications / Web Push (/api/push/*). Mounted defensively like Platform Intelligence. With no VAPID keys in the environment it
+// only answers { enabled:false } and never starts a worker; delivery starts only when PUSH_WORKER_ENABLED=true.
+let notifications = null;
+try {
+  const { createNotifications } = require('./notifications/server');
+  notifications = createNotifications({ express, supabaseAdmin, requireUser, rateLimit });
+  app.use('/api/push', notifications.router);
+} catch (error) {
+  console.error('Notifications / push was not mounted:', error.message);
+}
 app.use((error, _req, res, _next) => {
   if (error.message?.includes('CORS policy')) return res.status(403).json({ error: 'This origin is not allowed.' });
   console.error('API error:', error.message);
@@ -181,4 +191,9 @@ if (platformIntelligence && process.env.PI_WORKER_ENABLED === 'true') {
   const handle = platformIntelligence.worker.start();
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => handle.stop());
   console.log('Platform Intelligence worker started in-process.');
+}
+
+// Stop the push worker cleanly when Render restarts or redeploys the service.
+if (notifications && notifications.worker) {
+  for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => notifications.worker.stop());
 }

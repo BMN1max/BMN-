@@ -1,0 +1,217 @@
+/*
+ * BMN refine layer (Liquid Glass refinement). Loaded LAST, after bmn-glass.css and every inline style.
+ * It only overrides tokens and a few rules; nothing in the engine, the app markup or any behaviour changes.
+ * REVERT: delete the single <link href="/bmn-refine.css"> line in index.html.
+ *
+ * Reference: the owner's iOS 26 recordings (Music / Photos tab bars, Home Screen dock, context menus, notification
+ * banner, Control Center). What those show, and what this file copies:
+ *   - the bar is CLEAR glass: the content behind it stays recognisable. No white fog. The material is a light blur
+ *     (a few px), a hair of fill, strong saturation, and a crisp rim (bright specular line on the top edge, softer on
+ *     the bottom). Edges are sharp, never smudged.
+ *   - the settled selection is a small flat capsule, only a little lighter/darker than the bar. It is NOT a big pill.
+ *   - the large refracting lens only appears while a finger is down.
+ *   - menus, banners and pop-ups are denser than the bar (text sits on them) but still tinted glass, not white milk.
+ *   - sheets that hold a lot of reading/typing (comments) are not glass at all: solid white / near black.
+ */
+
+/* ---------------------------------------------------------------- 0. no blue focus arc on sheets
+   Sheets receive programmatic focus when they open; the browser drew a 2px system-blue ring around the whole sheet. */
+#lgtt .lgtt-sheet:focus, #lgtt .lgtt-sheet:focus-visible, #lgtt .lgtt-over:focus, #lgtt .lgtt-over:focus-visible,
+#lgtt aside[tabindex]:focus, #lgtt aside[tabindex]:focus-visible { outline: none !important; }
+
+/* ---------------------------------------------------------------- 1. dock and Following / For You: clear glass
+   engine tier (iPhone, desktop). The old values (fill 9.4 % white, 14 px blur, saturate 1.45 over a bright video) read as fog. */
+html.bmn-glass-on .bmn-gn, html.bmn-glass-on .bmn-gn .lg-track--tabbar, html.bmn-glass-on .bmn-gs, html.bmn-glass-on .bmn-gs .lg-track {
+  --lg-navigation-fill: rgb(18 20 28 / 0.14);
+  --lg-saturate: 1.55;
+  --lg-brightness: 1;
+  --lg-shadow: 0 8px 22px rgb(0 0 0 / 0.20), 0 1px 2px rgb(0 0 0 / 0.16),
+    inset 0 1px 0 rgb(255 255 255 / 0.36), inset 0 -1px 0 rgb(255 255 255 / 0.16), inset 1px 0 0 rgb(255 255 255 / 0.08), inset -1px 0 0 rgb(255 255 255 / 0.08);
+  --lg-edge: rgb(255 255 255 / 0.14);
+}
+html.bmn-glass-on .bmn-gn[data-theme='light'], html.bmn-glass-on .bmn-gn[data-theme='light'] .lg-track--tabbar,
+html.bmn-glass-on .bmn-gs[data-theme='light'], html.bmn-glass-on .bmn-gs[data-theme='light'] .lg-track {
+  --lg-navigation-fill: rgb(255 255 255 / 0.30);
+  --lg-saturate: 1.7;
+  --lg-brightness: 1.02;
+  --lg-shadow: 0 8px 22px rgb(30 40 60 / 0.14), 0 1px 2px rgb(30 40 60 / 0.10),
+    inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.55), inset 1px 0 0 rgb(255 255 255 / 0.45), inset -1px 0 0 rgb(255 255 255 / 0.45);
+  --lg-edge: rgb(255 255 255 / 0.6);
+}
+html.bmn-glass-on .bmn-gn .lg-track__glass, html.bmn-glass-on .bmn-gs .lg-track__glass { --lg-glass-blur: 5px; }
+html.bmn-glass-on.bmn-dr-on .bmn-gn .lg-track__glass { --lg-glass-blur: 0.6px; --lg-glass-fill: rgb(255 255 255 / 0.03); }
+
+/* ---------------------------------------------------------------- 2. the sliding selection: smaller, flatter
+   Same geometry contract as the engine (width and translate are derived from --lg-index), only inset from the item cell. */
+html.bmn-glass-on .bmn-gn .lg-track--tabbar { --lg-pad: 3px; --lg-item-h: 50px; --bmn-sx: 9px; --bmn-sy: 7px; }
+html.bmn-glass-on .bmn-gn .lg-track--tabbar .lg-track__item { font-size: 10.5px; gap: 2px; padding-bottom: 2px; }
+html.bmn-glass-on .bmn-gn .lg-track--tabbar .lg-nav__icon { width: 24px; height: 24px; }
+html.bmn-glass-on .bmn-gn .bmn-gn-ico { width: 23px; height: 23px; }
+/* The engine measures the cells and writes left / width / transform on the select and the lens as inline styles, so the
+   geometry cannot be changed with variables. Author !important beats inline, which is what is used below.
+   settled selection: the cell stays the hit area, the visible capsule is drawn smaller inside it */
+/* (the engine stylesheet is written later and has !important rules of its own, so the doubled class raises specificity) */
+html.bmn-glass-on.bmn-glass-on .bmn-gn[data-theme] .lg-track__select { background: none !important; box-shadow: none !important; }
+html.bmn-glass-on .bmn-gn .lg-track__select::before {
+  content: ''; position: absolute; inset: var(--bmn-sy) var(--bmn-sx); border-radius: 999px;
+  background: rgb(255 255 255 / 0.13);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.10), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+html.bmn-glass-on.bmn-glass-on .bmn-gn[data-theme='light'] .lg-track__select::before {
+  background: rgb(60 66 84 / 0.12);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.6);
+}
+/* finger-down lens: it was 131 x 64 px (nearly two cells wide and taller than the 56 px bar). Now a cell plus a little, inside the bar. */
+html.bmn-glass-on .bmn-gn .lg-track__lens {
+  --bmn-lw: calc((100% - var(--lg-pad) * 2) / var(--lg-count) + 16px); --bmn-lh: 50px;
+  width: var(--bmn-lw) !important; height: var(--bmn-lh) !important;
+  left: calc(var(--lg-pad) + ((100% - var(--lg-pad) * 2) / var(--lg-count) - var(--bmn-lw)) / 2) !important;
+  top: calc((100% - var(--bmn-lh)) / 2) !important;
+}
+/* segmented control (Following / For You, comment sort): compact */
+html.bmn-glass-on .bmn-gs .lg-track--segmented { --lg-pad: 3px; --lg-item-h: 30px; --lg-item-w: 58px; font-size: 14px; font-weight: 600; }
+html.bmn-glass-on .bmn-gs .lg-track--segmented .lg-track__item { padding: 0 12px; gap: 5px; }
+html.bmn-glass-on .bmn-gs .lg-track__select, html.bmn-glass-on .bmn-gs .lg-track__lens {
+  top: var(--lg-pad); height: calc(100% - var(--lg-pad) * 2);
+}
+
+/* round buttons, pills, quick actions over video: clear droplets */
+html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="button"], html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="quick"],
+html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="speed"], html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="pill"] {
+  --bmn-fill: rgb(18 20 28 / 0.16); --bmn-blur: 5px; --bmn-sat: 1.55; --bmn-edge: rgb(255 255 255 / 0.12);
+  --bmn-shadow: 0 5px 16px rgb(0 0 0 / 0.20), inset 0 1px 0 rgb(255 255 255 / 0.30), inset 0 -1px 0 rgb(255 255 255 / 0.14);
+}
+html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="button"][data-bmn-tone="light"], html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="quick"][data-bmn-tone="light"],
+html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="pill"][data-bmn-tone="light"] {
+  --bmn-fill: rgb(255 255 255 / 0.30); --bmn-blur: 6px; --bmn-sat: 1.7; --bmn-edge: rgb(255 255 255 / 0.55);
+  --bmn-shadow: 0 5px 16px rgb(30 40 60 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.5);
+}
+
+/* ---------------------------------------------------------------- 3. Android / lite tier: same intent, CSS only */
+html.bmn-glass-lite {
+  --bl-fill: rgb(18 20 28 / .16); --bl-blur: 5px; --bl-sat: 1.5;
+  --bl-edge: rgb(255 255 255 / .12);
+  --bl-rim-top: rgb(255 255 255 / .34); --bl-rim-bottom: rgb(255 255 255 / .14);
+  --bl-select: rgb(255 255 255 / .13);
+}
+html.bmn-glass-lite[data-bmn-theme="light"], html.bmn-glass-lite body.light {
+  --bl-fill: rgb(255 255 255 / .32); --bl-blur: 6px; --bl-sat: 1.6;
+  --bl-select: rgb(60 66 84 / .12);
+}
+html.bmn-glass-lite body #lgtt .lgtt-btn.lgtt-round {
+  -webkit-backdrop-filter: blur(5px) saturate(var(--bl-sat)) !important; backdrop-filter: blur(5px) saturate(var(--bl-sat)) !important;
+}
+
+/* ---------------------------------------------------------------- 4. comments: a solid sheet, not glass
+   Light = white, dark = near black. Nothing behind it shows through, so text, the keyboard and the video never fight. */
+#lgtt #lgttComments {
+  --cm-bg: #ffffff; --cm-fg: #11141c; --cm-mut: #6b7180; --cm-line: rgb(17 20 28 / 0.09); --cm-field: #f2f3f6; --cm-chip: #f2f3f6; --cm-ring: rgb(17 20 28 / 0.08);
+}
+html[data-bmn-theme="dark"] #lgtt #lgttComments {
+  --cm-bg: #0b0b0e; --cm-fg: #f5f6fa; --cm-mut: #9a9fad; --cm-line: rgb(255 255 255 / 0.09); --cm-field: #1a1b21; --cm-chip: #1a1b21; --cm-ring: rgb(255 255 255 / 0.1);
+}
+html.bmn-glass-on.bmn-glass-on #lgtt #lgttComments.bmn-surface.lg-glass[data-bmn-material], #lgtt #lgttComments.lgtt-sheet {
+  background: var(--cm-bg) !important; background-color: var(--cm-bg) !important; background-image: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 0 !important; color: var(--cm-fg) !important;
+  box-shadow: 0 -12px 44px rgb(0 0 0 / 0.30), 0 0 0 0.5px var(--cm-ring) !important;
+  border-radius: 24px 24px 0 0 !important;
+  left: 0 !important; right: 0 !important;
+  bottom: var(--bmn-kb, 0px) !important;
+  height: min(78%, 740px, calc(var(--bmn-vh, 100vh) - var(--bmn-kb, 0px) - 56px)) !important;
+  padding-bottom: 0 !important;
+}
+#lgtt #lgttComments::before, #lgtt #lgttComments::after { display: none !important; }
+#lgtt #lgttComments .lg-glass, #lgtt #lgttComments .bmn-surface { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#lgtt #lgttComments .lgtt-grab { width: 36px; height: 4px; margin: 8px auto 0; background: var(--cm-mut); opacity: .45; }
+#lgtt #lgttComments .lgtt-sheet-h { padding: 10px 14px 10px 18px; border-bottom: 1px solid var(--cm-line); gap: 12px; align-items: center; }
+#lgtt #lgttComments .lgtt-sheet-h h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; color: var(--cm-fg); }
+#lgtt #lgttComments .lgtt-sheet-h small { font-size: 12.5px; color: var(--cm-mut); }
+/* sort control: the engine draws its copy over the original, so only size and skin are set here (never its position) */
+#lgtt #lgttComments .lgtt-sheet-h .lgtt-seg { height: 32px; flex: none; }
+html.bmn-glass-on #lgtt #lgttComments .bmn-gs { --lg-navigation-fill: var(--cm-chip); --lg-shadow: inset 0 0 0 0.5px var(--cm-ring); --lg-edge: transparent; --lg-saturate: 1; }
+html.bmn-glass-on #lgtt #lgttComments .bmn-gs .lg-track__glass { --lg-glass-blur: 0px; }
+html.bmn-glass-on #lgtt #lgttComments .bmn-gs .lg-track__select { background: var(--cm-bg) !important; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18), inset 0 0 0 0.5px var(--cm-ring) !important; }
+html.bmn-glass-on #lgtt #lgttComments .bmn-gs .lg-track__item { color: var(--cm-fg); }
+/* close button and search field: flat, solid */
+#lgtt #lgttComments .lgtt-btn.lgtt-round { width: 34px; height: 34px; min-width: 34px; background: var(--cm-chip) !important; box-shadow: none !important; color: var(--cm-fg) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#lgtt #lgttComments .lgtt-btn.lgtt-round svg { width: 16px; height: 16px; }
+#lgtt #lgttComments .lgtt-search { margin: 10px 14px 4px; height: 40px; border-radius: 12px; background: var(--cm-field) !important; box-shadow: none !important; color: var(--cm-fg); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#lgtt #lgttComments .lgtt-search input { font-size: 16px; color: var(--cm-fg); }
+#lgtt #lgttComments .lgtt-search input::placeholder { color: var(--cm-mut); opacity: 1; }
+#lgtt #lgttComments .lgtt-search svg { color: var(--cm-mut); }
+/* the list */
+#lgtt #lgttComments .lgtt-sheet-body { padding: 4px 16px 12px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+#lgtt #lgttComments .lgtt-cm { display: flex; gap: 12px; padding: 12px 0; border-bottom: 0; }
+#lgtt #lgttComments .lgtt-cm.is-sub { padding: 8px 0; }
+#lgtt #lgttComments .lgtt-cm .lgtt-avatar { width: 36px; height: 36px; flex: none; }
+#lgtt #lgttComments .lgtt-cm.is-sub .lgtt-avatar { width: 28px; height: 28px; }
+#lgtt #lgttComments .lgtt-cm-user { font-size: 13.5px; font-weight: 650; color: var(--cm-mut); }
+#lgtt #lgttComments .lgtt-cm-text { margin: 3px 0 0; font-size: 15px; line-height: 1.42; color: var(--cm-fg); }
+#lgtt #lgttComments .lgtt-cm-meta { margin-top: 6px; gap: 16px; font-size: 12.5px; font-weight: 600; color: var(--cm-mut); }
+#lgtt #lgttComments .lgtt-cm-meta button, #lgtt #lgttComments .lgtt-cm-like { color: var(--cm-mut); }
+#lgtt #lgttComments .lgtt-cm-like.on { color: #ff3b6b; }
+#lgtt #lgttComments .lgtt-cm-replies { border-left: 2px solid var(--cm-line); margin-left: 2px; padding-left: 12px; }
+#lgtt #lgttComments .lgtt-cm-viewrep { color: var(--cm-mut); }
+#lgtt #lgttComments .lgtt-empty { color: var(--cm-mut); }
+#lgtt #lgttComments .lgtt-empty b { color: var(--cm-fg); }
+#lgtt #lgttComments .lgtt-pill-tag { background: var(--cm-chip); color: var(--cm-mut); }
+/* composer: pinned to the bottom of the sheet, above the keyboard (the sheet itself rides --bmn-kb) */
+#lgtt #lgttComments .lgtt-composer { flex: none; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--cm-bg); border-top: 1px solid var(--cm-line); }
+html:root.bmn-keyboard #lgtt #lgttComments .lgtt-composer, #lgtt #lgttComments:focus-within .lgtt-composer { padding-bottom: 10px; }
+#lgtt #lgttComments .lgtt-emoji-row { gap: 6px; padding: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
+#lgtt #lgttComments .lgtt-emoji-row::-webkit-scrollbar { display: none; }
+#lgtt #lgttComments .lgtt-emoji-row button { width: 34px; height: 34px; min-width: 34px; font-size: 19px; border-radius: 50%; background: var(--cm-chip) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#lgtt #lgttComments .lgtt-compose-pill { min-height: 44px; padding: 4px 6px 4px 8px; border-radius: 22px; background: var(--cm-field) !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; gap: 8px; }
+#lgtt #lgttComments .lgtt-compose-pill input { font-size: 16px; color: var(--cm-fg); min-height: 36px; }
+#lgtt #lgttComments .lgtt-compose-pill input::placeholder { color: var(--cm-mut); opacity: 1; }
+#lgtt #lgttComments .lgtt-compose-pill .bmn-emo-btn { width: 34px; height: 34px; min-width: 34px; background: transparent !important; box-shadow: none !important; }
+#lgtt #lgttComments .lgtt-send { width: 34px; height: 34px; min-width: 34px; border-radius: 50%; background: #fe2c55 !important; color: #fff !important; box-shadow: none !important; display: grid; place-items: center; }
+#lgtt #lgttComments .lgtt-send[disabled] { background: var(--cm-line) !important; color: var(--cm-mut) !important; }
+#lgtt #lgttComments .lgtt-send svg { width: 16px; height: 16px; }
+#lgtt #lgttComments .lgtt-reply-chip { background: var(--cm-chip); color: var(--cm-fg); border-radius: 12px; margin: 0 0 8px; }
+/* every glass control inside the sheet becomes a flat solid one: the engine paints a sheen on ::after and a tone fill */
+#lgtt #lgttComments .bmn-ctl::after, #lgtt #lgttComments .bmn-surface::before, #lgtt #lgttComments .bmn-surface::after { display: none !important; }
+html.bmn-glass-on.bmn-glass-on #lgtt #lgttComments .bmn-ctl[data-bmn-tone], html.bmn-glass-on.bmn-glass-on #lgtt #lgttComments .bmn-surface[data-bmn-material="pill"] {
+  --bmn-fill: var(--cm-field); --bmn-blur: 0px; --bmn-sat: 1; --bmn-bright: 1; --bmn-edge: transparent; --bmn-shadow: none; --bmn-sheen: transparent;
+  background: var(--cm-field) !important; background-image: none !important; box-shadow: none !important; border: 0 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.bmn-glass-on.bmn-glass-on #lgtt #lgttComments .lgtt-emoji-row .bmn-ctl { background: var(--cm-chip) !important; }
+#lgtt #lgttComments .lgtt-cm { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+#lgtt #lgttComments .lgtt-cm::before, #lgtt #lgttComments .lgtt-cm::after { display: none !important; }
+#lgtt #lgttComments .lgtt-avatar { color: #fff !important; text-shadow: none; }
+/* the field shows focus on the pill; the browser's own blue box around the bare input goes */
+#lgtt #lgttComments input:focus, #lgtt #lgttComments input:focus-visible { outline: none !important; box-shadow: none !important; }
+#lgtt #lgttComments .lgtt-compose-pill:focus-within, #lgtt #lgttComments .lgtt-search:focus-within { box-shadow: inset 0 0 0 1.5px rgb(254 44 85 / .55) !important; }
+/* legacy full-site comments panel: same solid treatment */
+.bmn-comments-panel { background: #fff !important; color: #11141c !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-bmn-theme="dark"] .bmn-comments-panel, body:not(.light) .bmn-comments-panel { background: #0b0b0e !important; color: #f5f6fa !important; }
+.bmn-comments-backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgb(0 0 0 / .5) !important; }
+
+/* ---------------------------------------------------------------- 5. alerts, menus, pop-ups, secondary sheets
+   Text lives on these, so they are denser than the dock, but they are tinted glass with one rim, not white milk. */
+html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="sheet"]:not(#lgttComments), html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="card"] {
+  --bmn-fill: rgb(14 16 22 / 0.66); --bmn-blur: 22px; --bmn-sat: 1.5; --bmn-bright: 1; --bmn-edge: rgb(255 255 255 / 0.10);
+  --bmn-shadow: 0 -10px 36px rgb(0 0 0 / 0.30), inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="sheet"][data-bmn-tone="light"]:not(#lgttComments), html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="card"][data-bmn-tone="light"] {
+  --bmn-fill: rgb(250 251 253 / 0.78); --bmn-blur: 22px; --bmn-sat: 1.6; --bmn-edge: rgb(255 255 255 / 0.7);
+  --bmn-shadow: 0 -10px 34px rgb(30 40 60 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.95);
+}
+
+/* full-height pages (Settings, Messages, Conversation, Edit profile) are reading and typing surfaces. index.html gives every
+   .lgtt-over the "true transparent glass" rule (10 % fill, !important), so the video showed straight through the text.
+   They become dense tinted glass: 30 px blur over a 90 % tint, one hairline rim. Sheets that float over the feed keep the lighter material. */
+html[data-bmn-theme="dark"] body #lgtt .lgtt-over {
+  background: radial-gradient(120% 45% at 50% 0%, rgb(110 130 255 / 0.14), transparent 60%), rgb(10 11 16 / 0.90) !important;
+  border: 0 !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(1.3) !important; backdrop-filter: blur(30px) saturate(1.3) !important;
+}
+html[data-bmn-theme="light"] body #lgtt .lgtt-over {
+  background: radial-gradient(120% 45% at 50% 0%, rgb(110 130 255 / 0.10), transparent 60%), rgb(247 248 252 / 0.95) !important;
+  border: 0 !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(1.2) !important; backdrop-filter: blur(30px) saturate(1.2) !important;
+}
+/* light pages: header title/subtitle were still the white-on-video ink */
+html[data-bmn-theme="light"] body #lgtt .lgtt-over .lgtt-over-h h2, html[data-bmn-theme="light"] body #lgtt .lgtt-over .lgtt-over-h .lgtt-over-t { color: #11141c !important; text-shadow: none !important; }

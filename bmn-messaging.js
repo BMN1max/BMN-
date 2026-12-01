@@ -1046,7 +1046,7 @@
     S.rows.push(row); renderThread({ stick: true }); haptic('send');
     return doSend(row);
   }
-  var NOTIF_OK = true;
+  var NOTIF_OK = false; /* message notifications are created by a database trigger (N1_notifications_v2.sql); the browser may no longer insert them */
   async function doSend(row) {
     var s = sb(); row._pending = true; row._failed = false;
     try {
