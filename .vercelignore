@@ -1,4 +1,3 @@
-
 # Files that are not part of the website.
 # Vercel serves the repository root statically (see vercel.json).
 # The browser needs index.html, manifest.webmanifest, icons and bmn-glass/.
@@ -56,3 +55,6 @@ platform-intelligence/
 
 # BMN Spotlight: database migration, DB tests and browser tests. Never part of the website.
 spotlight/
+
+# AI Companion backend (server code, SQL, tests, docs). Runs on Render. Never part of the website.
+ai-companion/
