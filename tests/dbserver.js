@@ -49,6 +49,8 @@ function applyFilters(rows, filters) {
 }
 // RLS emulation for messages: SELECT = participant && not soft-deleted for me; INSERT = sender is me; UPDATE/DELETE = no policy (0 rows)
 function rlsVisible(table, rows, uid) {
+  if (table === 'notifications') return rows.filter(n => n.user_id === uid);   // N1: a person reads only their own notifications
+  if (table === 'user_settings') return rows.filter(n => n.user_id === uid);
   if (table !== 'messages') return rows;
   return rows.filter(m => (m.sender_id === uid && !m.deleted_by_sender) || (m.recipient_id === uid && !m.deleted_by_recipient));
 }
@@ -65,11 +67,18 @@ function execQuery(q, uid) {
     let rows = applyFilters(rlsVisible(q.table, t, uid), q.filters);
     (q.orders || []).slice().reverse().forEach(o => { rows = rows.slice().sort((a, b) => (o.asc ? 1 : -1) * (cmp(a[o.col], b[o.col]) || cmp(a.id, b.id))); });
     if (q.limit != null) rows = rows.slice(0, q.limit);
+    if (q.head) return { data: null, count: rows.length };
     rows = rows.map(r => pick(r, q.select));
+    if (q.single && q.maybe && rows.length === 0) return { data: null };
     if (q.single) return rows.length === 1 ? { data: rows[0] } : { error: { message: 'JSON object requested, multiple (or no) rows returned', code: 'PGRST116' } };
     return { data: rows };
   }
+  if (q.op === 'upsert') {
+    if (q.table === 'user_settings') { const o = q.values; if (o.user_id !== uid) return { error: { code: '42501', message: 'row violates row-level security policy' } }; const ex = t.find(r => r.user_id === uid); if (ex) Object.assign(ex, o); else t.push(Object.assign({ notif_prefs: {} }, o)); return { data: null }; }
+    return { error: { message: 'upsert not mocked for ' + q.table } };
+  }
   if (q.op === 'insert') {
+    if (q.table === 'notifications') return { error: { code: '42501', message: 'permission denied for table notifications' } };   // N1: browsers cannot insert
     const objs = Array.isArray(q.values) ? q.values : [q.values]; const made = [];
     for (const o of objs) {
       if (q.table === 'messages') {
@@ -87,6 +96,10 @@ function execQuery(q, uid) {
   }
   if (q.op === 'update') {
     if (q.table === 'messages') { DB.log.push('direct UPDATE on messages blocked by RLS (0 rows)'); return { data: q.select ? [] : null }; }
+    if (q.table === 'notifications') {
+      if (Object.keys(q.values).some(k => !['read', 'read_at'].includes(k))) return { error: { code: '42501', message: 'permission denied for table notifications' } };   // N1 column grant
+      const rows = applyFilters(rlsVisible('notifications', t, uid), q.filters); rows.forEach(r => { Object.assign(r, q.values); if (r.read && !r.read_at) r.read_at = now(); emit('notifications', 'UPDATE', r); }); return { data: null };
+    }
     const rows = applyFilters(t, q.filters); rows.forEach(r => Object.assign(r, q.values)); return { data: null };
   }
   if (q.op === 'delete') { if (q.table === 'messages') return { data: null }; DB.tables[q.table] = t.filter(r => !applyFilters([r], q.filters).length); return { data: null }; }
@@ -94,6 +107,7 @@ function execQuery(q, uid) {
 }
 function rpc(name, args, uid) {
   if (DB.flags.offline) return { error: { message: 'Failed to fetch' } };
+  if (name === 'bmn_mark_notifications_read') { if (DB.flags.failMarkAll) return { error: { message: 'boom' } }; let n = 0; DB.tables.notifications.forEach(r => { if (r.user_id === uid && !r.read) { r.read = true; r.read_at = now(); n++; emit('notifications', 'UPDATE', r); } }); return { data: n }; }
   if (name === 'bmn_mark_messages_read') {
     if (!DB.flags.markReadRpc) return { error: { code: '42883', message: 'function bmn_mark_messages_read does not exist' } };
     let n = 0; DB.tables.messages.forEach(m => { if (m.recipient_id === uid && m.sender_id === args.p_sender_id && !m.read_at) { m.read_at = now(); n++; emit('messages', 'UPDATE', m); } });
@@ -129,6 +143,7 @@ http.createServer((req, res) => {
     if (url.pathname === '/flags') { Object.assign(DB.flags, j); return reply(DB.flags); }
     if (url.pathname === '/state') return reply({ tables: DB.tables, log: DB.log, storage: Object.keys(DB.storage), flags: DB.flags });
     if (url.pathname === '/seed') { (j.messages || []).forEach(m => DB.tables.messages.push(Object.assign({ id: crypto.randomUUID(), created_at: now(), read_at: null, deleted_by_sender: false, deleted_by_recipient: false }, m))); return reply({ n: DB.tables.messages.length }); }
+    if (url.pathname === '/notify') { const row = Object.assign({ id: crypto.randomUUID(), created_at: now(), read: false, read_at: null, comment_id: null, post_id: null, message: null, data: {} }, j); DB.tables.notifications.push(row); emit('notifications', 'INSERT', row); return reply({ data: row }); }   // plays the part of the database trigger
     if (url.pathname === '/query') return reply(execQuery(j.q, j.uid));
     if (url.pathname === '/rpc') return reply(rpc(j.name, j.args || {}, j.uid));
     if (url.pathname === '/events') { if (!DB.flags.rt) return reply({ events: [], seq: DB.seq, rt: false }); return reply({ events: DB.events.filter(e => e.n > j.since), seq: DB.seq, rt: true }); }

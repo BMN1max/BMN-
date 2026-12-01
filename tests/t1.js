@@ -40,7 +40,7 @@ const T = (n, m) => new Date(Date.now() - n * 60000).toISOString();
   ms = await msgsOf(); check('B (viewing chat) auto-marks A message read', !!ms.find(m => m.content === 'On my way 🚀').read_at);
   await sleep(800);
   check('A sees read double-tick live', await a.p.evaluate(() => { const m = [...document.querySelectorAll('.bm-msg.mine')].pop(); return !!m.querySelector('.bm-st.read'); }));
-  check('notification row created for recipient', (await st()).tables.notifications.some(n => n.user_id === U.B && n.actor_id === U.A && n.type === 'message'));
+  check('browser does not insert message notifications itself (N1: the database trigger creates them, covered by notifications/db tests; production blocks browser INSERT)', !(await st()).tables.notifications.some(n => n.user_id === U.B && n.actor_id === U.A && n.type === 'message'));
   // ---- unread from B arriving while A is on list
   await L.tap(a.p, '#bmBack'); await sleep(900);
   await b.p.fill('#bmInput', 'Sounds good'); await L.tap(b.p, '#bmSend'); await sleep(1500);

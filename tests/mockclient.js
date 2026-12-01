@@ -12,7 +12,8 @@
       if (k === 'then') return (res, rej) => { window.__mockStats.queries++; return post('/query', { q, uid }).then(res, rej); };
       return (...a) => {
         switch (k) {
-          case 'select': if (q.op === 'select') q.select = a[0] || '*'; else q.select = a[0] || '*'; break;
+          case 'select': q.select = a[0] || '*'; if (a[1] && a[1].count) q.count = a[1].count; if (a[1] && a[1].head) q.head = true; break;
+          case 'upsert': q.op = 'upsert'; q.values = a[0]; q.onConflict = a[1] && a[1].onConflict; q.select = null; break;
           case 'insert': q.op = 'insert'; q.values = a[0]; q.select = null; break;
           case 'update': q.op = 'update'; q.values = a[0]; break;
           case 'delete': q.op = 'delete'; break;
@@ -23,7 +24,8 @@
           case 'or': q.filters.push({ k: 'or', v: a[0] }); break;
           case 'order': q.orders.push({ col: a[0], asc: !(a[1] && a[1].ascending === false) }); break;
           case 'limit': q.limit = a[0]; break;
-          case 'single': case 'maybeSingle': q.single = true; break;
+          case 'single': q.single = true; break;
+          case 'maybeSingle': q.single = true; q.maybe = true; break;
         }
         return b;
       };
@@ -37,6 +39,7 @@
       const r = await post('/events', { since }); if (r.seq != null && !started) { started = true; }
       (r.events || []).forEach(ev => { since = Math.max(since, ev.n); channels.forEach(ch => ch.handlers.forEach(h => {
         if (h.cfg.table !== ev.table) return;
+        if (h.cfg.event && h.cfg.event !== '*' && h.cfg.event !== ev.eventType) return;   // like real Realtime: a handler registered for INSERT never sees UPDATE
         const m = /^(\w+)=eq\.(.+)$/.exec(h.cfg.filter || ''); if (m && String(ev.new[m[1]]) !== m[2]) return;
         // RLS applies to realtime too: only participants receive the row
         if (ev.table === 'messages' && ev.new.sender_id !== uid && ev.new.recipient_id !== uid) return;
