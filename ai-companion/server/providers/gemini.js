@@ -1,8 +1,42 @@
 'use strict';
 /* Native Google Gemini generateContent adapter. The API key is sent only in the x-goog-api-key header. */
 const { ProviderError } = require('../errors');
-const { postJson, requireHttps } = require('./registry');
 const { estimateTokens } = require('../prompt');
+
+function requireHttps(baseUrl, allowInsecure) {
+  let u;
+  try { u = new URL(baseUrl); } catch (_) { throw new Error('Gemini API base URL is invalid.'); }
+  if (u.protocol !== 'https:' && !allowInsecure) throw new Error('Gemini API base URL must use https.');
+  if (u.username || u.password) throw new Error('Gemini API base URL must not contain credentials.');
+  return baseUrl.replace(/\\/+$/, '');
+}
+
+async function postGeminiJson(fetchImpl, url, apiKey, body, signal) {
+  let res, raw;
+  try {
+    res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify(body),
+      signal,
+    });
+    raw = await res.text();
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new ProviderError('timeout', 'The AI provider did not answer in time.');
+    throw new ProviderError('network', 'The AI provider could not be reached.', { retryable: false });
+  }
+  let json = null;
+  try { json = raw ? JSON.parse(raw) : null; } catch (_) {}
+  if (!res.ok) {
+    const status = res.status;
+    if (status === 401 || status === 403) throw new ProviderError('auth', 'The AI provider rejected our credentials.', { status });
+    if (status === 429) throw new ProviderError('rate_limited', 'The AI provider is busy.', { status, retryable: true });
+    if (status >= 500) throw new ProviderError('unavailable', 'The AI provider is having problems.', { status, retryable: true });
+    throw new ProviderError('bad_request', 'The AI provider refused the request.', { status });
+  }
+  if (!json || typeof json !== 'object') throw new ProviderError('bad_response', 'The AI provider returned an unusable answer.', { status: res.status });
+  return json;
+}
 
 function create({ apiKey, model, baseUrl, fetchImpl = globalThis.fetch, allowInsecureUrl = false }) {
   if (!apiKey) throw new Error('An API key is required.');
@@ -22,13 +56,7 @@ function create({ apiKey, model, baseUrl, fetchImpl = globalThis.fetch, allowIns
         generationConfig: { maxOutputTokens },
       };
       if (typeof temperature === 'number') body.generationConfig.temperature = temperature;
-      const json = await postJson(
-        fetchImpl,
-        `${base}/models/${encodeURIComponent(model)}:generateContent`,
-        { 'x-goog-api-key': apiKey },
-        body,
-        signal
-      );
+      const json = await postGeminiJson(fetchImpl, `${base}/models/${encodeURIComponent(model)}:generateContent`, apiKey, body, signal);
       const parts = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts;
       const text = Array.isArray(parts) ? parts.filter((p) => p && typeof p.text === 'string').map((p) => p.text).join('') : '';
       if (!text) throw new ProviderError('bad_response', 'The AI provider returned an unusable answer.');
