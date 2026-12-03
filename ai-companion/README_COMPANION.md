@@ -1,6 +1,6 @@
 # BMN AI Companion: engine (Phase 2)
 
-**Status:** code only. It is switched **off**, no provider is connected, and it has **never been run against a real AI provider**. Nothing in this folder changes what members see today.
+**Status:** provider adapters are implemented for OpenAI, Anthropic, Gemini and Groq. The Companion remains switched **off** until the owner configures Render secrets, reviews/applies the proposed database migrations, and explicitly enables it. The new Gemini/Groq adapters have automated stand-in tests but have **not yet been verified against live provider accounts**.
 
 Everything here runs on the Render API (`server.js` mounts it at `/api/companion`). It is separate from human messaging (`messages`) and from Platform Intelligence.
 
@@ -15,10 +15,12 @@ Names only. Never put a value in GitHub, in chat, or in front-end code.
 | Name | Required | Default | Meaning |
 |---|---|---|---|
 | `COMPANION_ENABLED` | to turn on | off | Master switch. Must be exactly `true`. Delete it or set `false` to turn the Companion off instantly. |
-| `AI_PROVIDER` | yes | none | `openai`, `anthropic`, or `openai-compatible` (any host that copies the OpenAI chat shape). |
+| `AI_PROVIDER` | yes | none | `openai`, `anthropic`, `openai-compatible`, `gemini`, or `groq`. |
 | `AI_MODEL` | yes | none | The model name your provider gives you. Nothing is assumed. |
-| `AI_API_KEY` | yes | none | The provider's secret key. Server-side only. |
-| `AI_BASE_URL` | only for `openai-compatible` | provider default | Must start with `https://`. |
+| `AI_API_KEY` | yes (fallback) | none | Generic provider key. Server-side only. Prefer the provider-specific key below when configuring multiple credentials. |
+| `AI_GEMINI_API_KEY` | for Gemini | none | Gemini key; takes precedence over `AI_API_KEY` when `AI_PROVIDER=gemini`. |
+| `AI_GROQ_API_KEY` | for Groq | none | Groq key; takes precedence over `AI_API_KEY` when `AI_PROVIDER=groq`. |
+| `AI_BASE_URL` | optional | provider default | Must start with `https://`; used for custom compatible endpoints. Gemini and Groq have built-in defaults. |
 | `AI_TEMPERATURE` | no | provider default | 0 to 2 (Anthropic caps at 1). Leave unset unless you want to tune style. |
 | `AI_TIMEOUT_MS` | no | 25000 | Total time allowed per reply, including one retry. 3000 to 60000. |
 | `AI_MAX_OUTPUT_TOKENS` | no | 600 | Longest reply. 50 to 4000. |
@@ -62,21 +64,23 @@ ai-companion/server/
   validate.js         input validation and persona sanitising
   prompt.js           prompt builder and context selection
   providers/registry.js        provider interface, retry/timeout wrapper, shared HTTP helper
-  providers/openai-compatible.js   adapter for AI_PROVIDER=openai and openai-compatible
+  providers/openai-compatible.js   adapter for OpenAI-compatible APIs and Groq
   providers/anthropic.js           adapter for AI_PROVIDER=anthropic
+  providers/gemini.js              native Google Gemini generateContent adapter
   providers/mock.js   TEST ONLY; cannot be selected through environment variables
   usage.js            per-member rate limiter and daily usage service
   store.js            Supabase store (production) and in-memory store (tests only)
   conversation.js     one chat turn, end to end
   router.js           HTTP routes
   test/companion.test.js
+  test/providers.multi.test.js
 ai-companion/db/
   proposed/C1_companion_engine.sql        NOT RUN. Two tables + one function.
   proposed/C1_companion_engine.down.sql   undo (deletes Companion chat history)
   tests/c1_tests.sql, tests/run_c1_tests.sh   throwaway-Postgres tests for C1
 ```
 
-To use another provider later: add one adapter file that exports `create(options)` returning `{ name, generate() }`, register it in `providers/registry.js`, and change the Render variables. Nothing else changes.
+The active provider is selected with `AI_PROVIDER` and `AI_MODEL`. Provider-specific keys (`AI_GEMINI_API_KEY`, `AI_GROQ_API_KEY`) can coexist in Render; the selected provider's key is used, falling back to `AI_API_KEY` for older configurations. This is provider selection, not automatic fallback or simultaneous multi-model orchestration.
 
 ## Database (not applied)
 
