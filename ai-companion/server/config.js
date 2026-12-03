@@ -6,17 +6,34 @@ const num = (v, min, max) => { const s = trim(v); if (!s) return undefined; cons
 const flag = (v) => trim(v).toLowerCase() === 'true';
 
 const PROVIDERS = ['openai', 'openai-compatible', 'anthropic', 'gemini', 'groq', 'cloudflare', 'openrouter', 'ollama'];
-const keyFor = (name, env, primary) => trim(env['AI_' + name.toUpperCase().replace(/-/g, '_') + '_API_KEY']) || (primary ? trim(env.AI_API_KEY) : '');
+function isGroqEndpoint(value) {
+  try {
+    const u = new URL(trim(value));
+    return u.protocol === 'https:' && u.hostname.toLowerCase() === 'api.groq.com' && /^\/openai\/v1\/?$/i.test(u.pathname);
+  } catch (_) { return false; }
+}
+const keyFor = (name, env, primary) => {
+  const specific = trim(env['AI_' + name.toUpperCase().replace(/-/g, '_') + '_API_KEY']);
+  if (specific) return specific;
+  if (name === 'groq') {
+    const alias = trim(env.GROQ_API_KEY);
+    if (alias) return alias;
+    // Older BMN setup used AI_API_KEY with Groq's OpenAI-compatible endpoint.
+    // Reuse it only when the configured endpoint proves that this generic key belongs to Groq.
+    if (isGroqEndpoint(env.AI_BASE_URL)) return trim(env.AI_API_KEY);
+  }
+  return primary ? trim(env.AI_API_KEY) : '';
+};
 function makeProviderConfig(name, env, primary) {
   const prefix = 'AI_' + name.toUpperCase().replace(/-/g, '_');
   const accountId = name === 'cloudflare' ? trim(env.AI_CLOUDFLARE_ACCOUNT_ID) : '';
-  let baseUrl = trim(env[prefix + '_BASE_URL']) || (primary ? trim(env.AI_BASE_URL) : '');
+  let baseUrl = trim(env[prefix + '_BASE_URL']) || (primary || (name === 'groq' && isGroqEndpoint(env.AI_BASE_URL)) ? trim(env.AI_BASE_URL) : '');
   if (!baseUrl && name === 'cloudflare' && accountId) baseUrl = 'https://api.cloudflare.com/client/v4/accounts/' + accountId + '/ai/v1';
   if (!baseUrl && name === 'groq') baseUrl = 'https://api.groq.com/openai/v1';
   if (!baseUrl && name === 'openrouter') baseUrl = 'https://openrouter.ai/api/v1';
   return {
     provider: name,
-    model: trim(env[prefix + '_MODEL']) || (primary ? trim(env.AI_MODEL) : ''),
+    model: trim(env[prefix + '_MODEL']) || (name === 'groq' && isGroqEndpoint(env.AI_BASE_URL) ? trim(env.AI_MODEL) : '') || (primary ? trim(env.AI_MODEL) : ''),
     apiKey: keyFor(name, env, primary),
     baseUrl,
     accountId,
