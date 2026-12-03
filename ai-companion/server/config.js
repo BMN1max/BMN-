@@ -41,6 +41,7 @@ function readConfig(env = process.env, { allowMock = false } = {}) {
 function publicConfig(cfg) {
   return {
     enabled: cfg.enabled, configured: cfg.configured,
+    romantic_enabled: !!cfg.romanticEnabled,
     limits: { max_message_chars: cfg.maxInputChars, per_minute: cfg.ratePerMin, daily_tokens: cfg.dailyTokenLimit, daily_requests: cfg.dailyRequestLimit },
   };
 }

@@ -47,9 +47,23 @@ function parseMessage(v, maxChars) {
   return text;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function parseId(v, field) {
+  const s = String(v == null ? '' : v);
+  if (!UUID.test(s)) throw new ValidationError('That chat id is not valid.', field);
+  return s.toLowerCase();
+}
+// persona is null when the request carries none (the server then uses the member's saved preferences, or defaults).
 function parseChatBody(body, cfg) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ValidationError('The request was not understood.', 'body');
-  return { message: parseMessage(body.message, cfg.maxInputChars), persona: sanitizePersona(body.persona) };
+  const conversationId = body.conversation_id === undefined || body.conversation_id === null || body.conversation_id === '' ? null : parseId(body.conversation_id, 'conversation_id');
+  const persona = body.persona === undefined || body.persona === null ? null : sanitizePersona(body.persona);
+  return { message: parseMessage(body.message, cfg.maxInputChars), persona, conversationId };
+}
+
+function parseProfileBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !body.persona || typeof body.persona !== 'object' || Array.isArray(body.persona)) throw new ValidationError('Send your companion preferences as { "persona": { ... } }.', 'persona');
+  return sanitizePersona(body.persona);
 }
 
 function parseHistoryQuery(q) {
@@ -65,7 +79,13 @@ function parseHistoryQuery(q) {
     if (s.length > 40 || !/^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:?\d{2})$/.test(s) || Number.isNaN(Date.parse(s))) throw new ValidationError('before must be an ISO timestamp.', 'before');
     before = new Date(s).toISOString();
   }
+  const conversationId = query.conversation_id === undefined || query.conversation_id === '' ? null : parseId(query.conversation_id, 'conversation_id');
+  return { limit, before, conversationId };
+}
+
+function parseConversationsQuery(q) {
+  const { limit, before } = parseHistoryQuery({ limit: q && q.limit, before: q && q.before });
   return { limit, before };
 }
 
-module.exports = { parseChatBody, parseHistoryQuery, parseMessage, sanitizePersona, cleanName, cleanLine, cleanNote, RELATIONSHIPS, ROMANTIC, TRAITS, CTRL };
+module.exports = { parseChatBody, parseProfileBody, parseConversationsQuery, parseId, parseHistoryQuery, parseMessage, sanitizePersona, cleanName, cleanLine, cleanNote, RELATIONSHIPS, ROMANTIC, TRAITS, CTRL };

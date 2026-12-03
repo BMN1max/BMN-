@@ -7,9 +7,12 @@
    Logging: codes and counts only. Message text is never written to logs. */
 const { CompanionError, ProviderError, StorageError } = require('./errors');
 const { buildSystemPrompt, selectContext } = require('./prompt');
+const { sanitizePersona } = require('./validate');
 const { generateWithRetry } = require('./providers/registry');
 
 const MAX_REPLY_CHARS = 8000;
+// A chat is titled with the first words of its first message (the member's own text, trimmed); no AI call is spent on titles.
+const titleFrom = (m) => { const t = String(m || '').replace(/\s+/g, ' ').trim(); return (t.length > 48 ? t.slice(0, 47).trimEnd() + '…' : t) || 'New chat'; };
 
 function createConversationService({ cfg, store, provider, usage, limiter, log = console, now = () => new Date(), sleep }) {
   const warn = (...a) => { try { log.warn ? log.warn(...a) : log.log && log.log(...a); } catch (_) { /* logging must never break a request */ } };
@@ -42,25 +45,33 @@ function createConversationService({ cfg, store, provider, usage, limiter, log =
   }
 
   return {
-    async reply(userId, { message, persona }) {
+    async reply(userId, { message, persona, conversationId = null }) {
       requireReady();
       const rl = limiter.take(userId);
       if (!rl.ok) throw new CompanionError('rate_limited', 429, 'You are sending messages too fast. Wait a moment and try again.', { retryAfterSec: rl.retryAfterSec });
       if (!limiter.acquire(userId)) throw new CompanionError('busy', 409, 'Your companion is still answering your last message.');
       try {
         await usage.check(userId);
-        const history = await store.getHistory(userId, 40);
+        let conv = null;
+        if (conversationId) {
+          conv = await store.getConversation(userId, conversationId);
+          if (!conv) throw new CompanionError('not_found', 404, 'That chat was not found.');
+        }
+        else await store.listConversations(userId, { limit: 1 });   // fails fast with "not ready" BEFORE any provider call if the storage is missing, so no tokens are spent for a reply that cannot be saved
+        const history = conv ? await store.getHistory(userId, 40, conv.id) : [];
+        const chosen = persona || (await store.getProfile(userId).catch(() => null)) || sanitizePersona({});
         const date = now();
-        const { system, effective } = buildSystemPrompt({ persona, memories: [], summary: '', now: date, cfg });
+        const { system, effective } = buildSystemPrompt({ persona: sanitizePersona(chosen), memories: [], summary: '', now: date, cfg });
         const turns = selectContext(history, message, cfg.contextTokens);
         const out = await generateWithRetry(provider, { system, messages: turns, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature }, { timeoutMs: cfg.timeoutMs, sleep });
         const text = out.text.replace(/\u0000/g, '').trim().slice(0, MAX_REPLY_CHARS);
         if (!text) throw new ProviderError('bad_response', 'The AI provider returned an empty answer.');
         try { await usage.record(userId, out); } catch (e) { warn('[companion] could not record usage', { code: e && e.code }); }
-        const saved = await store.appendPair(userId, message, text, { provider: provider.name, model: cfg.model, input_tokens: out.inputTokens, output_tokens: out.outputTokens, finish_reason: out.finishReason || '', estimated: !!out.estimated });
+        if (!conv) conv = await store.createConversation(userId, titleFrom(message));
+        const saved = await store.appendPair(userId, message, text, { provider: provider.name, model: cfg.model, input_tokens: out.inputTokens, output_tokens: out.outputTokens, finish_reason: out.finishReason || '', estimated: !!out.estimated }, conv.id);
         let snap = null;
         try { snap = await usage.snapshot(userId); } catch (_) { /* the reply matters more than the counter */ }
-        return { user_message: saved.user, message: saved.assistant, truncated: out.finishReason === 'length' || out.finishReason === 'max_tokens', usage: snap, persona: effective };
+        return { conversation: { ...conv, updated_at: saved.assistant && saved.assistant.created_at ? saved.assistant.created_at : conv.updated_at }, user_message: saved.user, message: saved.assistant, truncated: out.finishReason === 'length' || out.finishReason === 'max_tokens', usage: snap, persona: effective };
       } catch (e) {
         throw fromProvider(e);
       } finally {
@@ -68,8 +79,28 @@ function createConversationService({ cfg, store, provider, usage, limiter, log =
       }
     },
 
-    async history(userId, { limit, before }) {
-      try { return await store.listPage(userId, { limit, before }); } catch (e) { throw fromStorage(e); }
+    async history(userId, { limit, before, conversationId = null }) {
+      try {
+        if (conversationId && !(await store.getConversation(userId, conversationId))) throw new CompanionError('not_found', 404, 'That chat was not found.');
+        return await store.listPage(userId, { limit, before, conversationId });
+      } catch (e) { throw fromStorage(e); }
+    },
+
+    async conversations(userId, { limit, before }) {
+      try { return await store.listConversations(userId, { limit, before }); } catch (e) { throw fromStorage(e); }
+    },
+
+    async removeConversation(userId, id) {
+      try { if (!(await store.deleteConversation(userId, id))) throw new CompanionError('not_found', 404, 'That chat was not found.'); return true; } catch (e) { throw fromStorage(e); }
+    },
+
+    async getProfile(userId) {
+      try { return await store.getProfile(userId); } catch (e) { throw fromStorage(e); }
+    },
+
+    async saveProfile(userId, persona) {
+      if (!cfg.enabled) throw new CompanionError('disabled', 503, 'The companion is not available yet.');
+      try { return await store.saveProfile(userId, persona); } catch (e) { throw fromStorage(e); }
     },
 
     async status(userId) {

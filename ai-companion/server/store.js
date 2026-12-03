@@ -2,18 +2,27 @@
 /* Storage for Companion messages and daily usage. Two implementations of one interface:
      createSupabaseStore(supabaseAdmin)  production. Uses the server-side service-role client; needs ai-companion/db/proposed/C1_companion_engine.sql.
      createMemoryStore()                 tests only (data vanishes on restart). Never selected by the running API.
-   Interface:
-     getHistory(userId, limit)                       -> [{id, role, content, created_at}] oldest first
-     listPage(userId, {limit, before})               -> { messages (oldest first), hasMore }
-     appendPair(userId, userText, assistantText, meta) -> { user, assistant }
+   Interface (conversationId is optional everywhere: null means "not scoped to one chat"):
+     getHistory(userId, limit, conversationId)       -> [{id, role, content, created_at}] oldest first
+     listPage(userId, {limit, before, conversationId}) -> { messages (oldest first), hasMore }
+     appendPair(userId, userText, assistantText, meta, conversationId) -> { user, assistant }
      getUsage(userId, day)                           -> { tokens, requests }
      addUsage(userId, day, {inputTokens, outputTokens})
+     createConversation(userId, title)               -> {id, title, created_at, updated_at}   (needs C2 SQL)
+     getConversation(userId, id)                     -> conversation | null
+     listConversations(userId, {limit, before})      -> { conversations (newest first), hasMore }
+     deleteConversation(userId, id)                  -> boolean (true if it existed); its messages go with it
+     getProfile(userId)                              -> persona object | null
+     saveProfile(userId, persona)                    -> persona
    Every query is filtered by user_id: a member can only ever be served their own rows. */
 const crypto = require('node:crypto');
 const { StorageError } = require('./errors');
 
 const T_MSG = 'companion_messages';
+const T_CONV = 'companion_conversations';
+const T_PROF = 'companion_profiles';
 const COLS = 'id,role,content,created_at';
+const CCOLS = 'id,title,created_at,updated_at';
 
 function toStorageError(error) {
   const code = String((error && error.code) || ''), msg = String((error && error.message) || '');
@@ -26,23 +35,28 @@ function toStorageError(error) {
 function createSupabaseStore(db) {
   const check = ({ data, error }) => { if (error) throw toStorageError(error); return data; };
   return {
-    async getHistory(userId, limit = 40) {
-      const data = check(await db.from(T_MSG).select(COLS).eq('user_id', userId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit));
+    async getHistory(userId, limit = 40, conversationId = null) {
+      let q = db.from(T_MSG).select(COLS).eq('user_id', userId);
+      if (conversationId) q = q.eq('conversation_id', conversationId);
+      const data = check(await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit));
       return (data || []).reverse();
     },
-    async listPage(userId, { limit = 30, before = null } = {}) {
+    async listPage(userId, { limit = 30, before = null, conversationId = null } = {}) {
       let q = db.from(T_MSG).select(COLS).eq('user_id', userId);
+      if (conversationId) q = q.eq('conversation_id', conversationId);
       if (before) q = q.lt('created_at', before);
       const data = check(await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit + 1)) || [];
       return { messages: data.slice(0, limit).reverse(), hasMore: data.length > limit };
     },
-    async appendPair(userId, userText, assistantText, meta = {}) {
+    async appendPair(userId, userText, assistantText, meta = {}, conversationId = null) {
       const t = Date.now();
+      const extra = conversationId ? { conversation_id: conversationId } : {};
       const rows = [
-        { user_id: userId, role: 'user', content: userText, meta: {}, created_at: new Date(t).toISOString() },
-        { user_id: userId, role: 'assistant', content: assistantText, meta, created_at: new Date(t + 1).toISOString() },
+        { user_id: userId, role: 'user', content: userText, meta: {}, created_at: new Date(t).toISOString(), ...extra },
+        { user_id: userId, role: 'assistant', content: assistantText, meta, created_at: new Date(t + 1).toISOString(), ...extra },
       ];
       const data = check(await db.from(T_MSG).insert(rows).select(COLS)) || [];
+      if (conversationId) check(await db.from(T_CONV).update({ updated_at: new Date(t + 1).toISOString() }).eq('id', conversationId).eq('user_id', userId));
       return { user: data.find((r) => r.role === 'user'), assistant: data.find((r) => r.role === 'assistant') };
     },
     async getUsage(userId, day) {
@@ -52,26 +66,57 @@ function createSupabaseStore(db) {
     async addUsage(userId, day, { inputTokens, outputTokens }) {
       check(await db.rpc('companion_usage_add', { p_user: userId, p_day: day, p_in: inputTokens, p_out: outputTokens }));
     },
+    async createConversation(userId, title) {
+      const data = check(await db.from(T_CONV).insert({ user_id: userId, title }).select(CCOLS).single());
+      return data;
+    },
+    async getConversation(userId, id) {
+      return check(await db.from(T_CONV).select(CCOLS).eq('user_id', userId).eq('id', id).maybeSingle()) || null;
+    },
+    async listConversations(userId, { limit = 30, before = null } = {}) {
+      let q = db.from(T_CONV).select(CCOLS).eq('user_id', userId);
+      if (before) q = q.lt('updated_at', before);
+      const data = check(await q.order('updated_at', { ascending: false }).order('id', { ascending: false }).limit(limit + 1)) || [];
+      return { conversations: data.slice(0, limit), hasMore: data.length > limit };
+    },
+    async deleteConversation(userId, id) {
+      const data = check(await db.from(T_CONV).delete().eq('user_id', userId).eq('id', id).select('id')) || [];
+      return data.length > 0;
+    },
+    async getProfile(userId) {
+      const d = check(await db.from(T_PROF).select('persona').eq('user_id', userId).maybeSingle());
+      return d && d.persona && typeof d.persona === 'object' ? d.persona : null;
+    },
+    async saveProfile(userId, persona) {
+      check(await db.from(T_PROF).upsert({ user_id: userId, persona, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }));
+      return persona;
+    },
   };
 }
 
 function createMemoryStore() {
   const msgs = [];
+  const convs = [];
+  const profiles = new Map();
   const usage = new Map();
   let clock = Date.now();
   const stamp = () => new Date(clock++).toISOString();
+  const pubC = (c) => ({ id: c.id, title: c.title, created_at: c.created_at, updated_at: c.updated_at });
   const pub = (m) => ({ id: m.id, role: m.role, content: m.content, created_at: m.created_at });
   return {
     _rows: msgs,
-    async getHistory(userId, limit = 40) { return msgs.filter((m) => m.user_id === userId).slice(-limit).map(pub); },
-    async listPage(userId, { limit = 30, before = null } = {}) {
-      const all = msgs.filter((m) => m.user_id === userId && (!before || m.created_at < before));
+    _convs: convs,
+    async getHistory(userId, limit = 40, conversationId = null) { return msgs.filter((m) => m.user_id === userId && (!conversationId || m.conversation_id === conversationId)).slice(-limit).map(pub); },
+    async listPage(userId, { limit = 30, before = null, conversationId = null } = {}) {
+      const all = msgs.filter((m) => m.user_id === userId && (!conversationId || m.conversation_id === conversationId) && (!before || m.created_at < before));
       return { messages: all.slice(-limit).map(pub), hasMore: all.length > limit };
     },
-    async appendPair(userId, userText, assistantText, meta = {}) {
-      const user = { id: crypto.randomUUID(), user_id: userId, role: 'user', content: userText, meta: {}, created_at: stamp() };
-      const assistant = { id: crypto.randomUUID(), user_id: userId, role: 'assistant', content: assistantText, meta, created_at: stamp() };
+    async appendPair(userId, userText, assistantText, meta = {}, conversationId = null) {
+      const user = { id: crypto.randomUUID(), user_id: userId, conversation_id: conversationId, role: 'user', content: userText, meta: {}, created_at: stamp() };
+      const assistant = { id: crypto.randomUUID(), user_id: userId, conversation_id: conversationId, role: 'assistant', content: assistantText, meta, created_at: stamp() };
       msgs.push(user, assistant);
+      const c = conversationId && convs.find((x) => x.id === conversationId && x.user_id === userId);
+      if (c) c.updated_at = assistant.created_at;
       return { user: pub(user), assistant: pub(assistant) };
     },
     async getUsage(userId, day) { const u = usage.get(`${userId}|${day}`); return u ? { tokens: u.i + u.o, requests: u.r } : { tokens: 0, requests: 0 }; },
@@ -79,6 +124,24 @@ function createMemoryStore() {
       const k = `${userId}|${day}`, u = usage.get(k) || { i: 0, o: 0, r: 0 };
       u.i += inputTokens; u.o += outputTokens; u.r += 1; usage.set(k, u);
     },
+    async createConversation(userId, title) {
+      const t = stamp(); const c = { id: crypto.randomUUID(), user_id: userId, title, created_at: t, updated_at: t };
+      convs.push(c); return pubC(c);
+    },
+    async getConversation(userId, id) { const c = convs.find((x) => x.id === id && x.user_id === userId); return c ? pubC(c) : null; },
+    async listConversations(userId, { limit = 30, before = null } = {}) {
+      const all = convs.filter((c) => c.user_id === userId && (!before || c.updated_at < before)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0));
+      return { conversations: all.slice(0, limit).map(pubC), hasMore: all.length > limit };
+    },
+    async deleteConversation(userId, id) {
+      const i = convs.findIndex((x) => x.id === id && x.user_id === userId);
+      if (i < 0) return false;
+      convs.splice(i, 1);
+      for (let j = msgs.length - 1; j >= 0; j--) if (msgs[j].conversation_id === id) msgs.splice(j, 1);
+      return true;
+    },
+    async getProfile(userId) { return profiles.has(userId) ? { ...profiles.get(userId) } : null; },
+    async saveProfile(userId, persona) { profiles.set(userId, { ...persona }); return persona; },
   };
 }
 
