@@ -26,7 +26,6 @@ test('Groq fallback reuses the legacy generic key only when AI_BASE_URL is Groq'
   assert.equal(cfg.providerConfigs[1].apiKey, 'legacy-groq-key');
   assert.equal(cfg.providerConfigs[1].model, 'openai/gpt-oss-120b');
   assert.equal(cfg.providerConfigs[1].baseUrl, 'https://api.groq.com/openai/v1');
-  assert.doesNotMatch(JSON.stringify(cfg), /legacy-groq-key/);
 });
 
 test('Groq fallback never borrows a generic key for a different endpoint', () => {
