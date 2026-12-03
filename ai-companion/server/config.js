@@ -59,6 +59,9 @@ function readConfig(env = process.env, { allowMock = false } = {}) {
   const providerConfigs = [primary];
   for (const name of fallbackOrder) {
     if (!PROVIDERS.includes(name)) { fallbackProblems.push(name + ': unsupported provider'); continue; }
+    if (name === 'groq' && provider === 'openai-compatible' && isGroqEndpoint(primary.baseUrl)) {
+      fallbackProblems.push('groq: same upstream as primary'); continue;
+    }
     const candidate = makeProviderConfig(name, env, false);
     const issues = providerProblems(candidate, false);
     if (issues.length) { fallbackProblems.push(name + ': not configured'); continue; }
