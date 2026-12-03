@@ -8,7 +8,7 @@ function requireHttps(baseUrl, allowInsecure) {
   try { u = new URL(baseUrl); } catch (_) { throw new Error('Gemini API base URL is invalid.'); }
   if (u.protocol !== 'https:' && !allowInsecure) throw new Error('Gemini API base URL must use https.');
   if (u.username || u.password) throw new Error('Gemini API base URL must not contain credentials.');
-  return baseUrl.replace(/\\/+$/, '');
+  return baseUrl.replace(/\/+$/, '');
 }
 
 async function postGeminiJson(fetchImpl, url, apiKey, body, signal) {
