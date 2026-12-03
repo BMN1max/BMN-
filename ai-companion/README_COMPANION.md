@@ -16,7 +16,8 @@ Names only. Never put a value in GitHub, in chat, or in front-end code.
 |---|---|---|---|
 | `COMPANION_ENABLED` | to turn on | off | Master switch. Must be exactly `true`. Delete it or set `false` to turn the Companion off instantly. |
 | `AI_PROVIDER` | yes | none | `openai`, `anthropic`, `openai-compatible`, `gemini`, `groq`, `cloudflare`, `openrouter`, or `ollama`. |
-| `AI_MODEL` | yes | none | The model name your provider gives you. Nothing is assumed. |
+| `AI_MODEL` | yes | none | The primary model name. Fallback models use `AI_GEMINI_MODEL`, `AI_GROQ_MODEL`, `AI_CLOUDFLARE_MODEL`, `AI_OPENROUTER_MODEL`, or `AI_OLLAMA_MODEL`. |
+| `AI_FALLBACK_ORDER` | no | empty | Ordered comma-separated fallback providers. No fallback provider is called unless explicitly listed and fully configured. This is the owner-controlled cost/usage allowlist. |
 | `AI_API_KEY` | yes (fallback) | none | Generic provider key. Server-side only. Prefer the provider-specific key below when configuring multiple credentials. |
 | `AI_GEMINI_API_KEY` | for Gemini | none | Gemini key; takes precedence over `AI_API_KEY` when `AI_PROVIDER=gemini`. |
 | `AI_GROQ_API_KEY` | for Groq | none | Groq key; takes precedence over `AI_API_KEY` when `AI_PROVIDER=groq`. |
@@ -69,10 +70,9 @@ ai-companion/server/
   validate.js         input validation and persona sanitising
   prompt.js           prompt builder and context selection
   providers/registry.js        provider interface, retry/timeout wrapper, shared HTTP helper
-  providers/openai-compatible.js   adapter for OpenAI-compatible APIs and Groq
-  providers/anthropic.js           adapter for AI_PROVIDER=anthropic
+  providers/openai-compatible.js   shared adapter for OpenAI, Groq, Cloudflare, OpenRouter and Ollama
+  providers/anthropic.js           native Anthropic Messages adapter
   providers/gemini.js              native Google Gemini generateContent adapter
-  providers/openai-compatible.js   shared OpenAI-compatible adapter for Groq, Cloudflare, OpenRouter and Ollama
   providers/mock.js   TEST ONLY; cannot be selected through environment variables
   usage.js            per-member rate limiter and daily usage service
   store.js            Supabase store (production) and in-memory store (tests only)
@@ -86,7 +86,7 @@ ai-companion/db/
   tests/c1_tests.sql, tests/run_c1_tests.sh   throwaway-Postgres tests for C1
 ```
 
-The active backend provider is selected with `AI_PROVIDER` and `AI_MODEL`. Provider-specific keys can coexist in Render; the selected provider's key is used, falling back to `AI_API_KEY` for older configurations. Ollama requires a reachable HTTPS endpoint from Render; a model running only on a private laptop is not reachable by the cloud service. Puter.js is intentionally separate: it runs in the member's browser, requires that member's Puter authorization, and uses their own Puter account/usage. It is not a BMN-owned server credential and is never silently invoked. This provider selection is not yet automatic fallback or simultaneous multi-model orchestration.
+The active backend provider is selected with `AI_PROVIDER` and `AI_MODEL`. Provider-specific keys can coexist in Render; the selected provider's key is used, falling back to `AI_API_KEY` for older configurations. Ollama requires a reachable HTTPS endpoint from Render; a model running only on a private laptop is not reachable by the cloud service. Puter.js is intentionally separate: it runs in the member's browser, requires that member's Puter authorization, and uses their own Puter account/usage. It is not a BMN-owned server credential and is never silently invoked. Automatic fallback follows only the explicit `AI_FALLBACK_ORDER`; it is empty by default. Auth, rate-limit and provider-unavailable responses may fall through to the next configured provider. Network errors and timeouts do not fail over because the upstream may already have accepted the request. A successful reply is persisted once, with the actual provider/model recorded in its message metadata. Puter.js remains a separate member-authorized browser route and is not part of server fallback.
 
 ## Database (not applied)
 

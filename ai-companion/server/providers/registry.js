@@ -28,7 +28,49 @@ function assertProvider(p) {
 function createProvider(cfg, { fetchImpl } = {}) {
   const make = REGISTRY[cfg.provider];
   if (!make) throw new Error('Unsupported AI provider.');
-  return assertProvider(make({ apiKey: cfg.apiKey, model: cfg.model, baseUrl: cfg.baseUrl, accountId: cfg.accountId, allowInsecureUrl: cfg.allowInsecureUrl, fetchImpl }));
+  const provider = assertProvider(make({ apiKey: cfg.apiKey, model: cfg.model, baseUrl: cfg.baseUrl, accountId: cfg.accountId, allowInsecureUrl: cfg.allowInsecureUrl, fetchImpl }));
+  provider.model = cfg.model;
+  return provider;
+}
+
+
+function createProviderPool(cfg, options = {}) {
+  const configs = Array.isArray(cfg.providerConfigs) && cfg.providerConfigs.length ? cfg.providerConfigs : [cfg];
+  return configs.map((item) => createProvider(item, options));
+}
+
+const cooldowns = new Map();
+function canFallback(error) {
+  return error instanceof ProviderError && ['auth', 'rate_limited', 'unavailable', 'bad_request'].includes(error.code);
+}
+async function generateWithFallback(providers, request, options = {}) {
+  const list = Array.isArray(providers) ? providers : [providers];
+  let lastError = null;
+  let attempted = 0;
+  for (const provider of list) {
+    if (!provider || typeof provider.generate !== 'function') continue;
+    const until = cooldowns.get(provider.name) || 0;
+    if (until > Date.now()) continue;
+    attempted++;
+    try {
+      const out = await generateWithRetry(provider, request, options);
+      cooldowns.delete(provider.name);
+      return { ...out, providerName: provider.name, model: provider.model || null };
+    } catch (error) {
+      lastError = error;
+      if (error instanceof ProviderError) {
+        const duration = error.code === 'auth' ? 300000
+          : error.code === 'rate_limited' ? Math.max(15000, Math.min(error.retryAfterMs || 30000, 120000))
+          : error.code === 'unavailable' ? 30000 : 0;
+        if (duration) cooldowns.set(provider.name, Date.now() + duration);
+      }
+      // Do not retry/fail over on network or timeout: the upstream may have accepted and billed the request
+      // before the connection was lost. This prevents an ambiguous second generation.
+      if (!canFallback(error)) throw error;
+    }
+  }
+  if (lastError && attempted > 0) throw lastError;
+  throw new ProviderError('unavailable', 'No configured AI provider is currently available.', { retryable: true });
 }
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -94,4 +136,4 @@ function requireHttps(baseUrl, allowInsecure) {
   return baseUrl.replace(/\/+$/, '');
 }
 
-module.exports = { createProvider, generateWithRetry, assertProvider, postJson, requireHttps, REGISTRY };
+module.exports = { createProvider, createProviderPool, generateWithRetry, generateWithFallback, assertProvider, postJson, requireHttps, REGISTRY };
