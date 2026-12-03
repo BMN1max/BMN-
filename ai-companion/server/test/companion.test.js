@@ -80,7 +80,7 @@ test('validate: persona is allow-listed, capped and cannot carry line breaks or 
   assert.equal(sanitizePersona({ companion_name: 'x'.repeat(100) }).companion_name.length, 30);
 });
 test('validate: history query limits and cursor', () => {
-  assert.deepEqual(parseHistoryQuery({}), { limit: 30, before: null });
+  assert.deepEqual(parseHistoryQuery({}), { limit: 30, before: null, conversationId: null });
   assert.equal(parseHistoryQuery({ limit: '5', before: '2026-12-01T10:00:00.000Z' }).limit, 5);
   for (const bad of [{ limit: '0' }, { limit: '101' }, { limit: 'x' }, { before: 'yesterday' }, { before: '2026-12-01' }]) assert.throws(() => parseHistoryQuery(bad), (e) => e.status === 400);
 });
@@ -231,13 +231,13 @@ test('engine: a normal turn calls the provider once, saves both messages, charge
   assert.deepEqual(e.provider.calls[0].messages, [{ role: 'user', content: 'Heyyy, I dey bored' }]);
   assert.match(e.provider.calls[0].system, /Call the member "King"/); assert.equal(e.provider.calls[0].maxOutputTokens, 600);
   assert.equal(r.usage.tokens_used, 150); assert.equal(r.usage.requests_used, 1);
-  const h = await e.service.history('u1', { limit: 30, before: null });
+  const h = await e.service.history('u1', { limit: 30, before: null, conversationId: null });
   assert.deepEqual(h.messages.map((m) => m.role), ['user', 'assistant']);
 });
 test('engine: follow-up turns carry earlier context to the provider', async () => {
   const e = engine();
-  await e.service.reply('u1', { message: 'What does clinical mean?', persona: sanitizePersona({}) });
-  await e.service.reply('u1', { message: 'I do not understand', persona: sanitizePersona({}) });
+  const first = await e.service.reply('u1', { message: 'What does clinical mean?', persona: sanitizePersona({}) });
+  await e.service.reply('u1', { message: 'I do not understand', persona: sanitizePersona({}), conversationId: first.conversation.id });
   const m = e.provider.calls[1].messages;
   assert.deepEqual(m.map((x) => x.role), ['user', 'assistant', 'user']); assert.equal(m[0].content, 'What does clinical mean?'); assert.equal(m[2].content, 'I do not understand');
 });
@@ -246,7 +246,7 @@ test('engine: members never see or influence each other\'s conversations', async
   await e.service.reply('u1', { message: 'my secret plan SECRET-A', persona: sanitizePersona({}) });
   await e.service.reply('u2', { message: 'hello', persona: sanitizePersona({}) });
   assert.ok(!JSON.stringify(e.provider.calls[1]).includes('SECRET-A'));
-  const h2 = await e.service.history('u2', { limit: 30, before: null });
+  const h2 = await e.service.history('u2', { limit: 30, before: null, conversationId: null });
   assert.equal(h2.messages.length, 2); assert.ok(!JSON.stringify(h2).includes('SECRET-A'));
   assert.ok(e.store._rows.every((r) => r.user_id === 'u1' || r.user_id === 'u2'));
 });
@@ -359,14 +359,14 @@ test('wiring: environment variables -> real adapter -> engine -> store, against 
 });
 
 /* ------------------------------------------------------------------ HTTP layer (handlers; Express is not installed in this sandbox) */
-function fakeExpress() { return { Router() { const r = { uses: [], routes: {} }; r.use = (...a) => { r.uses.push(a); }; r.get = (p, h) => { r.routes['GET ' + p] = h; }; r.post = (p, h) => { r.routes['POST ' + p] = h; }; return r; } }; }
+function fakeExpress() { return { Router() { const r = { uses: [], routes: {} }; r.use = (...a) => { r.uses.push(a); }; r.get = (p, h) => { r.routes['GET ' + p] = h; }; r.post = (p, h) => { r.routes['POST ' + p] = h; }; r.put = (p, h) => { r.routes['PUT ' + p] = h; }; r.delete = (p, h) => { r.routes['DELETE ' + p] = h; }; return r; } }; }
 const fakeRes = () => { const res = { headers: {}, code: 200, body: null }; res.set = (k, v) => { res.headers[k] = v; return res; }; res.status = (c) => { res.code = c; return res; }; res.json = (b) => { res.body = b; return res; }; return res; };
 
 test('router: rate limit then requireUser are installed before any route; routes exist', () => {
   const requireUser = function requireUser() {}; const rateLimit = () => function rl() {};
   const e = engine({ express: fakeExpress(), requireUser, rateLimit });
   assert.equal(e.router.uses[0][0].name, 'rl'); assert.equal(e.router.uses[1][0], requireUser);
-  assert.deepEqual(Object.keys(e.router.routes).sort(), ['GET /history', 'GET /status', 'POST /chat']);
+  assert.deepEqual(Object.keys(e.router.routes).sort(), ['DELETE /conversations/:id', 'GET /conversations', 'GET /history', 'GET /profile', 'GET /status', 'POST /chat', 'PUT /profile']);
 });
 test('router: chat, history and status end to end; member id comes from the verified user, not the body', async () => {
   const e = engine({ express: fakeExpress(), requireUser: () => {}, env: { AI_API_KEY: 'sk-SECRET-KEY' } });
@@ -399,6 +399,106 @@ test('router: status while the companion is off exposes no usage and no setup de
   const e = engine({ express: fakeExpress(), requireUser: () => {}, env: { COMPANION_ENABLED: 'false' } });
   const res = fakeRes(); await e.router.routes['GET /status']({ user: { id: 'u1' } }, res);
   assert.equal(res.code, 200); assert.equal(res.body.enabled, false); assert.equal(res.body.usage, null); assert.equal(res.body.problems, undefined);
+});
+
+/* ------------------------------------------------------------------ chats ("New chat") and saved preferences */
+const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
+test('chats: no conversation_id starts a new chat titled from the first words; an id continues it', async () => {
+  const e = engine();
+  const a = await e.service.reply('u1', { message: 'First chat about maths', persona: sanitizePersona({}) });
+  const b = await e.service.reply('u1', { message: 'x'.repeat(120), persona: sanitizePersona({}) });
+  assert.notEqual(a.conversation.id, b.conversation.id);
+  assert.equal(a.conversation.title, 'First chat about maths');
+  assert.ok(b.conversation.title.length <= 48 && b.conversation.title.endsWith('…'));
+  await e.service.reply('u1', { message: 'more maths', persona: sanitizePersona({}), conversationId: a.conversation.id });
+  const list = await e.service.conversations('u1', { limit: 30, before: null });
+  assert.equal(list.conversations.length, 2); assert.equal(list.conversations[0].id, a.conversation.id, 'most recently active chat first');
+  assert.equal((await e.service.history('u1', { limit: 30, before: null, conversationId: a.conversation.id })).messages.length, 4);
+  assert.equal((await e.service.history('u1', { limit: 30, before: null, conversationId: b.conversation.id })).messages.length, 2);
+});
+test('chats: a new chat does not inherit the earlier chat\'s messages', async () => {
+  const e = engine();
+  await e.service.reply('u1', { message: 'secret topic one', persona: sanitizePersona({}) });
+  await e.service.reply('u1', { message: 'fresh start', persona: sanitizePersona({}) });
+  assert.deepEqual(e.provider.calls[1].messages, [{ role: 'user', content: 'fresh start' }]);
+});
+test('chats: another member\'s chat id is "not found" for reading, writing and deleting; nothing is created or charged', async () => {
+  const e = engine();
+  const a = await e.service.reply('u1', { message: 'mine', persona: sanitizePersona({}) });
+  const calls = e.provider.calls.length;
+  await assert.rejects(() => e.service.reply('u2', { message: 'sneak', persona: sanitizePersona({}), conversationId: a.conversation.id }), (x) => x.status === 404 && x.code === 'not_found');
+  assert.equal(e.provider.calls.length, calls, 'provider never called');
+  await assert.rejects(() => e.service.history('u2', { limit: 30, before: null, conversationId: a.conversation.id }), (x) => x.status === 404);
+  await assert.rejects(() => e.service.removeConversation('u2', a.conversation.id), (x) => x.status === 404);
+  assert.equal((await e.service.conversations('u2', { limit: 30, before: null })).conversations.length, 0);
+  assert.equal((await e.service.history('u1', { limit: 30, before: null, conversationId: a.conversation.id })).messages.length, 2);
+});
+test('chats: deleting a chat removes its messages and only its messages', async () => {
+  const e = engine();
+  const a = await e.service.reply('u1', { message: 'one', persona: sanitizePersona({}) });
+  const b = await e.service.reply('u1', { message: 'two', persona: sanitizePersona({}) });
+  await e.service.removeConversation('u1', a.conversation.id);
+  const list = await e.service.conversations('u1', { limit: 30, before: null });
+  assert.deepEqual(list.conversations.map((c) => c.id), [b.conversation.id]);
+  assert.equal(e.store._rows.length, 2);
+  await assert.rejects(() => e.service.removeConversation('u1', a.conversation.id), (x) => x.status === 404);
+});
+test('chats: storage that is not set up fails BEFORE the provider is called (no tokens spent)', async () => {
+  const store = createMemoryStore();
+  store.listConversations = async () => { throw new StorageError('storage_not_ready', 'x'); };
+  const e = engine({ store });
+  await assert.rejects(() => e.service.reply('u1', { message: 'hi', persona: sanitizePersona({}) }), (x) => x.status === 503 && x.code === 'not_ready');
+  assert.equal(e.provider.calls.length, 0);
+});
+test('chat body: conversation_id must be a uuid; persona is null when not sent', () => {
+  const cfg = { maxInputChars: 100 };
+  assert.equal(parseChatBody({ message: 'hi' }, cfg).persona, null);
+  assert.equal(parseChatBody({ message: 'hi' }, cfg).conversationId, null);
+  assert.equal(parseChatBody({ message: 'hi', conversation_id: U1.toUpperCase() }, cfg).conversationId, U1);
+  for (const bad of ['abc', '../../x', 5, {}, "' or 1=1 --"]) assert.throws(() => parseChatBody({ message: 'hi', conversation_id: bad }, cfg), (x) => x.status === 400 && x.field === 'conversation_id');
+});
+test('preferences: saved server-side, sanitised, used when a chat sends none; a sent persona wins; romantic styles stay downgraded while the owner switch is off', async () => {
+  const e = engine();
+  const saved = await e.service.saveProfile('u1', sanitizePersona({ companion_name: 'Mira', user_name: 'King', relationship: 'girlfriend_style', adult_confirmed: true, custom_notes: 'be nice\u0000' }));
+  assert.equal(saved.companion_name, 'Mira');
+  assert.equal((await e.service.getProfile('u2')), null, 'other members have their own');
+  await e.service.reply('u1', { message: 'hi', persona: null });
+  assert.match(e.provider.calls[0].system, /Your name is "Mira"/); assert.match(e.provider.calls[0].system, /Call the member "King"/);
+  assert.doesNotMatch(e.provider.calls[0].system, /girlfriend-style/, 'partner style needs COMPANION_ROMANTIC_ENABLED');
+  await e.service.reply('u1', { message: 'hi again', persona: sanitizePersona({ companion_name: 'Zed' }) });
+  assert.match(e.provider.calls[1].system, /Your name is "Zed"/);
+  const off = engine({ env: { COMPANION_ENABLED: 'false' } });
+  await assert.rejects(() => off.service.saveProfile('u1', sanitizePersona({})), (x) => x.status === 503 && x.code === 'disabled');
+});
+test('router: chats, delete and preferences end to end with clean errors', async () => {
+  const e = engine({ express: fakeExpress(), requireUser: () => {} });
+  const call = async (route, req) => { const res = fakeRes(); await e.router.routes[route](req, res); return res; };
+  let res = await call('GET /profile', { user: { id: 'u1' } }); assert.equal(res.code, 200); assert.equal(res.body.persona, null); assert.equal(res.body.romantic_available, false);
+  res = await call('PUT /profile', { user: { id: 'u1' }, body: {} }); assert.equal(res.code, 400); assert.equal(res.body.field, 'persona');
+  res = await call('PUT /profile', { user: { id: 'u1' }, body: { persona: { companion_name: 'Mira', traits: ['funny', 'bogus'] } } });
+  assert.equal(res.code, 200); assert.deepEqual(res.body.persona.traits, ['funny']);
+  res = await call('POST /chat', { user: { id: 'u1' }, body: { message: 'hello' } });
+  assert.equal(res.code, 200); assert.ok(res.body.conversation.id); const id = res.body.conversation.id;
+  res = await call('GET /conversations', { user: { id: 'u1' }, query: {} }); assert.equal(res.body.conversations.length, 1);
+  res = await call('GET /history', { user: { id: 'u1' }, query: { conversation_id: id } }); assert.equal(res.body.messages.length, 2);
+  res = await call('GET /history', { user: { id: 'u1' }, query: { conversation_id: 'nope' } }); assert.equal(res.code, 400);
+  res = await call('DELETE /conversations/:id', { user: { id: 'u2' }, params: { id } }); assert.equal(res.code, 404);
+  res = await call('DELETE /conversations/:id', { user: { id: 'u1' }, params: { id: 'not-a-uuid' } }); assert.equal(res.code, 400);
+  res = await call('DELETE /conversations/:id', { user: { id: 'u1' }, params: { id } }); assert.equal(res.code, 200); assert.equal(res.body.deleted, true);
+  res = await call('GET /conversations', { user: { id: 'u1' }, query: {} }); assert.equal(res.body.conversations.length, 0);
+});
+test('supabase store: chats and preferences are scoped to the member and write only through the server client', async () => {
+  const db = fakeDb({ companion_conversations: { data: { id: 'c1', title: 't', created_at: 'a', updated_at: 'a' }, error: null }, companion_profiles: { data: { persona: { companion_name: 'Mira' } }, error: null } });
+  const s = createSupabaseStore(db);
+  await s.createConversation('u1', 'hello');
+  assert.ok(db.calls.some((c) => c[1] === 'insert' && c[2][0].user_id === 'u1' && c[2][0].title === 'hello'));
+  await s.getConversation('u1', 'c1'); await s.deleteConversation('u1', 'c1');
+  assert.ok(db.calls.filter((c) => c[1] === 'eq' && c[2][0] === 'user_id' && c[2][1] === 'u1').length >= 2, 'get and delete both filter by member');
+  assert.deepEqual(await s.getProfile('u1'), { companion_name: 'Mira' });
+  await s.saveProfile('u1', { companion_name: 'Zed' });
+  assert.ok(db.calls.some((c) => c[1] === 'upsert' && c[2][0].user_id === 'u1'));
+  await s.getHistory('u1', 5, 'c1');
+  assert.ok(db.calls.some((c) => c[1] === 'eq' && c[2][0] === 'conversation_id' && c[2][1] === 'c1'));
 });
 
 /* ------------------------------------------------------------------ storage (fake Supabase client) */
