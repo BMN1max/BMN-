@@ -29,10 +29,20 @@ async function postGeminiJson(fetchImpl, url, apiKey, body, signal) {
   try { json = raw ? JSON.parse(raw) : null; } catch (_) {}
   if (!res.ok) {
     const status = res.status;
-    if (status === 401 || status === 403) throw new ProviderError('auth', 'The AI provider rejected our credentials.', { status });
-    if (status === 429) throw new ProviderError('rate_limited', 'The AI provider is busy.', { status, retryable: true });
-    if (status >= 500) throw new ProviderError('unavailable', 'The AI provider is having problems.', { status, retryable: true });
-    throw new ProviderError('bad_request', 'The AI provider refused the request.', { status });
+    // Keep only Google's short machine-readable status/code. Never log its message:
+    // provider error messages can contain request details.
+    const error = json && json.error && typeof json.error === 'object' ? json.error : {};
+    const detail = String(error.status || error.code || error.reason || '')
+      .replace(/[^A-Za-z0-9_.-]/g, '')
+      .slice(0, 60);
+    const retryHeader = res.headers && res.headers.get && res.headers.get('retry-after');
+    const retrySeconds = Number(retryHeader);
+    const retryAfterMs = Number.isFinite(retrySeconds) && retrySeconds > 0
+      ? Math.min(retrySeconds, 10) * 1000 : 0;
+    if (status === 401 || status === 403) throw new ProviderError('auth', 'The AI provider rejected our credentials.', { status, detail });
+    if (status === 429) throw new ProviderError('rate_limited', 'The AI provider is busy.', { status, retryable: true, retryAfterMs, detail });
+    if (status >= 500) throw new ProviderError('unavailable', 'The AI provider is having problems.', { status, retryable: true, retryAfterMs, detail });
+    throw new ProviderError('bad_request', 'The AI provider refused the request.', { status, detail });
   }
   if (!json || typeof json !== 'object') throw new ProviderError('bad_response', 'The AI provider returned an unusable answer.', { status: res.status });
   return json;
