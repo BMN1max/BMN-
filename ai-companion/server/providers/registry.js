@@ -110,7 +110,7 @@ async function postJson(fetchImpl, url, headers, body, signal) {
     text = await res.text();
   } catch (e) {
     if (e && e.name === 'AbortError') throw new ProviderError('timeout', 'The AI provider did not answer in time.');
-    throw new ProviderError('network', 'The AI provider could not be reached.', { retryable: true });
+    throw new ProviderError('network', 'The AI provider could not be reached.', { retryable: false });
   }
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch (_) { json = null; }
