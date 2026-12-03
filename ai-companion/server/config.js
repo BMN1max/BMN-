@@ -6,15 +6,17 @@ const int = (v, d, min, max) => { const n = Number(trim(v)); return trim(v) && N
 const num = (v, min, max) => { const s = trim(v); if (!s) return undefined; const n = Number(s); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : undefined; };
 const flag = (v) => trim(v).toLowerCase() === 'true';
 
-const PROVIDERS = ['openai', 'openai-compatible', 'anthropic'];
+const PROVIDERS = ['openai', 'openai-compatible', 'anthropic', 'gemini', 'groq'];
 
 function readConfig(env = process.env, { allowMock = false } = {}) {
   const provider = trim(env.AI_PROVIDER).toLowerCase();
+  const providerKeyName = provider ? `AI_${provider.toUpperCase().replace(/-/g, '_')}_API_KEY` : '';
+  const providerApiKey = providerKeyName && trim(env[providerKeyName]);
   const cfg = {
     enabled: flag(env.COMPANION_ENABLED),            // master switch (kill switch): off unless explicitly "true"
     provider,
     model: trim(env.AI_MODEL),
-    apiKey: trim(env.AI_API_KEY),                    // server-side only; never returned or logged
+    apiKey: providerApiKey || trim(env.AI_API_KEY),                    // server-side only; never returned or logged
     baseUrl: trim(env.AI_BASE_URL),                  // optional (openai-compatible requires it); must be https
     temperature: num(env.AI_TEMPERATURE, 0, 2),      // optional; unset = the provider's own default
     timeoutMs: int(env.AI_TIMEOUT_MS, 25000, 3000, 60000),

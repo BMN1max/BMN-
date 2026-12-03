@@ -12,6 +12,8 @@ const REGISTRY = {
   openai: (o) => require('./openai-compatible').create({ ...o, name: 'openai', baseUrl: o.baseUrl || 'https://api.openai.com/v1', maxTokensParam: 'max_completion_tokens' }),
   'openai-compatible': (o) => require('./openai-compatible').create({ ...o, name: 'openai-compatible', maxTokensParam: 'max_tokens' }),
   anthropic: (o) => require('./anthropic').create({ ...o, name: 'anthropic' }),
+  gemini: (o) => require('./gemini').create({ ...o, name: 'gemini' }),
+  groq: (o) => require('./openai-compatible').create({ ...o, name: 'groq', baseUrl: o.baseUrl || 'https://api.groq.com/openai/v1', maxTokensParam: 'max_tokens' }),
 };
 
 function assertProvider(p) {
