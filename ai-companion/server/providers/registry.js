@@ -14,6 +14,9 @@ const REGISTRY = {
   anthropic: (o) => require('./anthropic').create({ ...o, name: 'anthropic' }),
   gemini: (o) => require('./gemini').create({ ...o, name: 'gemini' }),
   groq: (o) => require('./openai-compatible').create({ ...o, name: 'groq', baseUrl: o.baseUrl || 'https://api.groq.com/openai/v1', maxTokensParam: 'max_tokens' }),
+  cloudflare: (o) => require('./openai-compatible').create({ ...o, name: 'cloudflare', maxTokensParam: 'max_tokens' }),
+  openrouter: (o) => require('./openai-compatible').create({ ...o, name: 'openrouter', baseUrl: o.baseUrl || 'https://openrouter.ai/api/v1', maxTokensParam: 'max_tokens' }),
+  ollama: (o) => require('./openai-compatible').create({ ...o, name: 'ollama', maxTokensParam: 'max_tokens', requireApiKey: false }),
 };
 
 function assertProvider(p) {
@@ -25,7 +28,7 @@ function assertProvider(p) {
 function createProvider(cfg, { fetchImpl } = {}) {
   const make = REGISTRY[cfg.provider];
   if (!make) throw new Error('Unsupported AI provider.');
-  return assertProvider(make({ apiKey: cfg.apiKey, model: cfg.model, baseUrl: cfg.baseUrl, fetchImpl }));
+  return assertProvider(make({ apiKey: cfg.apiKey, model: cfg.model, baseUrl: cfg.baseUrl, accountId: cfg.accountId, allowInsecureUrl: cfg.allowInsecureUrl, fetchImpl }));
 }
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -6,7 +6,7 @@ const int = (v, d, min, max) => { const n = Number(trim(v)); return trim(v) && N
 const num = (v, min, max) => { const s = trim(v); if (!s) return undefined; const n = Number(s); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : undefined; };
 const flag = (v) => trim(v).toLowerCase() === 'true';
 
-const PROVIDERS = ['openai', 'openai-compatible', 'anthropic', 'gemini', 'groq'];
+const PROVIDERS = ['openai', 'openai-compatible', 'anthropic', 'gemini', 'groq', 'cloudflare', 'openrouter', 'ollama'];
 
 function readConfig(env = process.env, { allowMock = false } = {}) {
   const provider = trim(env.AI_PROVIDER).toLowerCase();
@@ -17,7 +17,9 @@ function readConfig(env = process.env, { allowMock = false } = {}) {
     provider,
     model: trim(env.AI_MODEL),
     apiKey: providerApiKey || trim(env.AI_API_KEY),                    // server-side only; never returned or logged
-    baseUrl: trim(env.AI_BASE_URL),                  // optional (openai-compatible requires it); must be https
+    baseUrl: trim(env.AI_BASE_URL) || (provider === 'cloudflare' && trim(env.AI_CLOUDFLARE_ACCOUNT_ID) ? `https://api.cloudflare.com/client/v4/accounts/${trim(env.AI_CLOUDFLARE_ACCOUNT_ID)}/ai/v1` : ''),
+    accountId: trim(env.AI_CLOUDFLARE_ACCOUNT_ID),
+    allowInsecureUrl: flag(env.AI_ALLOW_INSECURE_URL),                  // optional (openai-compatible requires it); must be https
     temperature: num(env.AI_TEMPERATURE, 0, 2),      // optional; unset = the provider's own default
     timeoutMs: int(env.AI_TIMEOUT_MS, 25000, 3000, 60000),
     maxOutputTokens: int(env.AI_MAX_OUTPUT_TOKENS, 600, 50, 4000),
@@ -32,8 +34,9 @@ function readConfig(env = process.env, { allowMock = false } = {}) {
   if (!provider) problems.push('AI_PROVIDER is not set');
   else if (!PROVIDERS.includes(provider) && !(allowMock && provider === 'mock')) problems.push('AI_PROVIDER is not a supported provider');
   if (!cfg.model) problems.push('AI_MODEL is not set');
-  if (provider !== 'mock' && !cfg.apiKey) problems.push('AI_API_KEY is not set');
-  if (provider === 'openai-compatible' && !cfg.baseUrl) problems.push('AI_BASE_URL is required for openai-compatible');
+  if (provider !== 'mock' && provider !== 'ollama' && !cfg.apiKey) problems.push('The selected provider API key is not set');
+  if (['openai-compatible', 'ollama'].includes(provider) && !cfg.baseUrl) problems.push('AI_BASE_URL is required for the selected endpoint');
+  if (provider === 'cloudflare' && !cfg.accountId) problems.push('AI_CLOUDFLARE_ACCOUNT_ID is required for cloudflare');
   cfg.problems = problems;
   cfg.configured = problems.length === 0;
   return cfg;

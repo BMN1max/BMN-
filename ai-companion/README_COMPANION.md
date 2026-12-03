@@ -15,12 +15,17 @@ Names only. Never put a value in GitHub, in chat, or in front-end code.
 | Name | Required | Default | Meaning |
 |---|---|---|---|
 | `COMPANION_ENABLED` | to turn on | off | Master switch. Must be exactly `true`. Delete it or set `false` to turn the Companion off instantly. |
-| `AI_PROVIDER` | yes | none | `openai`, `anthropic`, `openai-compatible`, `gemini`, or `groq`. |
+| `AI_PROVIDER` | yes | none | `openai`, `anthropic`, `openai-compatible`, `gemini`, `groq`, `cloudflare`, `openrouter`, or `ollama`. |
 | `AI_MODEL` | yes | none | The model name your provider gives you. Nothing is assumed. |
 | `AI_API_KEY` | yes (fallback) | none | Generic provider key. Server-side only. Prefer the provider-specific key below when configuring multiple credentials. |
 | `AI_GEMINI_API_KEY` | for Gemini | none | Gemini key; takes precedence over `AI_API_KEY` when `AI_PROVIDER=gemini`. |
 | `AI_GROQ_API_KEY` | for Groq | none | Groq key; takes precedence over `AI_API_KEY` when `AI_PROVIDER=groq`. |
-| `AI_BASE_URL` | optional | provider default | Must start with `https://`; used for custom compatible endpoints. Gemini and Groq have built-in defaults. |
+| `AI_CLOUDFLARE_API_KEY` | for Cloudflare | none | Cloudflare API token with Workers AI access. |
+| `AI_CLOUDFLARE_ACCOUNT_ID` | for Cloudflare | none | Cloudflare account ID; used to build the Workers AI endpoint. |
+| `AI_OPENROUTER_API_KEY` | for OpenRouter | none | OpenRouter key; model names use provider/model slugs. |
+| `AI_OLLAMA_API_KEY` | for hosted Ollama | none | Optional for a self-hosted endpoint; required for Ollama Cloud. |
+| `AI_BASE_URL` | for custom endpoints | provider default | Must start with `https://`; required for `openai-compatible` and `ollama`. Cloudflare builds its default from the account ID; Groq and OpenRouter have defaults. |
+| `AI_ALLOW_INSECURE_URL` | no | false | Explicit development-only opt-in for an HTTP Ollama endpoint. Do not enable for production. |
 | `AI_TEMPERATURE` | no | provider default | 0 to 2 (Anthropic caps at 1). Leave unset unless you want to tune style. |
 | `AI_TIMEOUT_MS` | no | 25000 | Total time allowed per reply, including one retry. 3000 to 60000. |
 | `AI_MAX_OUTPUT_TOKENS` | no | 600 | Longest reply. 50 to 4000. |
@@ -67,6 +72,7 @@ ai-companion/server/
   providers/openai-compatible.js   adapter for OpenAI-compatible APIs and Groq
   providers/anthropic.js           adapter for AI_PROVIDER=anthropic
   providers/gemini.js              native Google Gemini generateContent adapter
+  providers/openai-compatible.js   shared OpenAI-compatible adapter for Groq, Cloudflare, OpenRouter and Ollama
   providers/mock.js   TEST ONLY; cannot be selected through environment variables
   usage.js            per-member rate limiter and daily usage service
   store.js            Supabase store (production) and in-memory store (tests only)
@@ -80,7 +86,7 @@ ai-companion/db/
   tests/c1_tests.sql, tests/run_c1_tests.sh   throwaway-Postgres tests for C1
 ```
 
-The active provider is selected with `AI_PROVIDER` and `AI_MODEL`. Provider-specific keys (`AI_GEMINI_API_KEY`, `AI_GROQ_API_KEY`) can coexist in Render; the selected provider's key is used, falling back to `AI_API_KEY` for older configurations. This is provider selection, not automatic fallback or simultaneous multi-model orchestration.
+The active backend provider is selected with `AI_PROVIDER` and `AI_MODEL`. Provider-specific keys can coexist in Render; the selected provider's key is used, falling back to `AI_API_KEY` for older configurations. Ollama requires a reachable HTTPS endpoint from Render; a model running only on a private laptop is not reachable by the cloud service. Puter.js is intentionally separate: it runs in the member's browser, requires that member's Puter authorization, and uses their own Puter account/usage. It is not a BMN-owned server credential and is never silently invoked. This provider selection is not yet automatic fallback or simultaneous multi-model orchestration.
 
 ## Database (not applied)
 
