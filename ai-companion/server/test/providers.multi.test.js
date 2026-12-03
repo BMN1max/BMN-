@@ -11,6 +11,52 @@ const response = (body, status = 200) => ({
   text: async () => JSON.stringify(body),
 });
 
+
+test('Groq fallback reuses the legacy generic key only when AI_BASE_URL is Groq', () => {
+  const cfg = readConfig({
+    COMPANION_ENABLED: 'true',
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL: 'openai/gpt-oss-120b',
+    AI_API_KEY: 'legacy-groq-key',
+    AI_BASE_URL: 'https://api.groq.com/openai/v1',
+    AI_FALLBACK_ORDER: 'groq',
+  });
+  assert.equal(cfg.configured, true);
+  assert.deepEqual(cfg.fallbackOrder, ['groq']);
+  assert.equal(cfg.providerConfigs[1].apiKey, 'legacy-groq-key');
+  assert.equal(cfg.providerConfigs[1].model, 'openai/gpt-oss-120b');
+  assert.equal(cfg.providerConfigs[1].baseUrl, 'https://api.groq.com/openai/v1');
+  assert.doesNotMatch(JSON.stringify(cfg), /legacy-groq-key/);
+});
+
+test('Groq fallback never borrows a generic key for a different endpoint', () => {
+  const cfg = readConfig({
+    COMPANION_ENABLED: 'true',
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL: 'some-model',
+    AI_API_KEY: 'not-groq-key',
+    AI_BASE_URL: 'https://openrouter.ai/api/v1',
+    AI_FALLBACK_ORDER: 'groq',
+  });
+  assert.deepEqual(cfg.fallbackOrder, []);
+  assert.deepEqual(cfg.fallbackProblems, ['groq: not configured']);
+});
+
+test('Groq fallback accepts the conventional GROQ_API_KEY alias', () => {
+  const cfg = readConfig({
+    COMPANION_ENABLED: 'true',
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL: 'primary-model',
+    AI_API_KEY: 'primary-key',
+    AI_BASE_URL: 'https://example.com/v1',
+    AI_FALLBACK_ORDER: 'groq',
+    GROQ_API_KEY: 'separate-groq-key',
+    AI_GROQ_MODEL: 'llama-3.3-70b-versatile',
+  });
+  assert.deepEqual(cfg.fallbackOrder, ['groq']);
+  assert.equal(cfg.providerConfigs[1].apiKey, 'separate-groq-key');
+});
+
 test('Gemini config accepts a provider-specific key without exposing it in diagnostics', () => {
   const cfg = readConfig({ COMPANION_ENABLED: 'true', AI_PROVIDER: 'gemini', AI_MODEL: 'gemini-2.5-flash', AI_GEMINI_API_KEY: 'private-gemini-key' });
   assert.equal(cfg.configured, true);
