@@ -7087,6 +7087,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     if (skipPop) { skipPop = false; return; }
     if (!ST.open) return;
     if (stack.length) { closeTop(); try { history.pushState({ lgtt: 1 }, ''); } catch (e) {} return; }   // keep the overlay's entry alive
+    if (window.bmnBackStep && window.bmnBackStep()) { try { history.pushState({ lgtt: 1 }, ''); } catch (e) {} return; }   // Create sheet, AI Companion, Board, Messages: Back closes the top one first
     if (ST.view !== 'feed') { Views.set('feed'); try { history.pushState({ lgtt: 1 }, ''); } catch (e) {} return; }
     histPushed = false; Overlay.close(true);
   });
@@ -11895,6 +11896,8 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <script src="/bmn-messaging.js" defer></script>
 <link rel="stylesheet" href="/bmn-board.css">
 <script src="/bmn-board.js" defer></script>
+<link rel="stylesheet" href="/bmn-companion.css">
+<script src="/bmn-companion.js" defer></script>
 <script src="/bmn-glass-touch.js" defer></script>
 <script src="/bmn-dock-refract.js" defer></script>
 <script src="/bmn-notifications.js" defer></script>
@@ -11928,6 +11931,31 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
     row.after(r);return true;
   }
   var pt=0,pi=setInterval(function(){if(addPersonalBoardRow()||++pt>20)clearInterval(pi)},500);
+})();
+</script>
+<script id="bmn-back-integration">
+/* Back button / Escape for the full-screen layers that sit on top of Community (Create, AI Companion, Board, Messages).
+   Before this, browser Back left them open and instead closed the whole Community view underneath. Each layer keeps its own
+   "one level back" logic (nested sheets, open chat, unsaved draft prompt); this only routes the Back button and Escape to it. */
+(function(){
+  var D=document;
+  function createRoot(){var r=D.getElementById("bmnCV20");return r&&r.classList.contains("open")?r:null}
+  function step(){
+    try{
+      var cv=createRoot();
+      if(cv){var b=cv.querySelector(cv.classList.contains("editor")?'[data-act="back"]':'[data-act="close"]');if(b){b.click();return true}}
+      var c=D.body.classList;
+      if(c.contains("bmn-companion-open")&&window.__bmnCompanionStepBack&&window.__bmnCompanionStepBack())return true;
+      if(c.contains("bmn-board-open")&&window.__bmnBoardStepBack&&window.__bmnBoardStepBack())return true;
+      if(c.contains("bmn-real-inbox-open")&&window.__bmnMsgStepBack&&window.__bmnMsgStepBack())return true;
+    }catch(_){}
+    return false;
+  }
+  window.bmnBackStep=step;
+  window.addEventListener("keydown",function(e){
+    if(e.key!=="Escape"||!createRoot())return;
+    e.stopPropagation();e.preventDefault();step();
+  },true);
 })();
 </script>
 <script src="/bmn-spotlight.js" defer></script>

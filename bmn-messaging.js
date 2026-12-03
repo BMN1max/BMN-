@@ -1995,15 +1995,21 @@
      A capture listener on window runs first, so Escape steps back one level inside Messages (menu, sheet, photo, selection, chat, list). */
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' || !S.open || !R.root) return;
+    if (D.body.classList.contains('bmn-companion-open')) return;   // the AI Companion screen is on top of Messages and handles Escape itself
     if (D.querySelector('#bmnSheetHost[data-open="1"]')) return;
     e.stopPropagation(); e.preventDefault();
+    stepBack();
+  }, true);
+  // One level back inside Messages. Shared by Escape and the browser Back button (index.html calls window.__bmnMsgStepBack).
+  function stepBack() {
     if (R.ctx && !R.ctx.hidden) { closeCtx(); return; }
     if (!R.sheet.hidden) { closeSheet(); return; }
     var lb = $('.bm-lightbox', R.root); if (lb) { lb.remove(); return; }
     if (S.sel) { S.sel = null; setSelUI(); renderThread(); return; }
     if (S.reply || S.edit) { S.reply = null; S.edit = null; paintComposerState(); return; }
     if (S.peer || S.gid) backToList(); else close();
-  }, true);
+  }
+  window.__bmnMsgStepBack = function () { if (S.open && R.root) { stepBack(); return true; } return false; };
 
   /* start: background unread tracking runs as soon as a member is signed in */
   setInterval(poll, POLL_MS);

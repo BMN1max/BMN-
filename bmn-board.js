@@ -755,7 +755,9 @@
     R.main.addEventListener('click', onMainClick);
     R.main.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.bd-quote,.bd-note')) { e.preventDefault(); e.target.click(); } else if (e.key === 'Enter' && e.target.matches('.bd-post') && !e.target.closest('.bd-post.main')) { openThread(e.target.dataset.pid); } });
     R.main.addEventListener('play', function (e) { if (e.target.tagName === 'VIDEO') $$('video', R.main).forEach(function (v) { if (v !== e.target) v.pause(); }); }, true);
-    D.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || !S.open) return; if (!R.viewer.hidden) { R.viewer.hidden = true; return; } if (!R.sheet.hidden) { sheet.done && sheet.done(); return; } if (S.comp) { closeComposer(); return; } back(); });
+    function stepBack() { if (!R.viewer.hidden) { R.viewer.hidden = true; return; } if (!R.sheet.hidden) { sheet.done && sheet.done(); return; } if (S.comp) { closeComposer(); return; } back(); }
+    window.__bmnBoardStepBack = function () { if (S.open) { stepBack(); return true; } return false; };   // used by the browser Back button handler in index.html
+    D.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || !S.open) return; stepBack(); });
     if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme); } catch (_) {} }
     window.addEventListener('storage', applyTheme); window.addEventListener('focus', applyTheme);
     if ('IntersectionObserver' in window) { /* observers are created per render */ }
