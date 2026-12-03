@@ -45,6 +45,22 @@ test('Gemini adapter sends the key in a header and normalizes text and usage', a
   assert.equal(body.systemInstruction.parts[0].text, 'Be helpful');
 });
 
+test('Gemini errors retain only a safe machine code, not the provider message', async () => {
+  const provider = createProvider({ provider: 'gemini', apiKey: 'secret', model: 'gemini-test' }, {
+    fetchImpl: async () => response({ error: { code: 404, status: 'NOT_FOUND', message: 'private request text must never be logged' } }, 404),
+  });
+  await assert.rejects(
+    provider.generate({ system: 'SYS', messages: [{ role: 'user', content: 'private request text' }], maxOutputTokens: 40 }),
+    (error) => {
+      assert.equal(error.code, 'bad_request');
+      assert.equal(error.status, 404);
+      assert.equal(error.detail, 'NOT_FOUND');
+      assert.doesNotMatch(error.detail, /private request text/);
+      return true;
+    },
+  );
+});
+
 test('Groq adapter uses its own OpenAI-compatible endpoint and bearer header', async () => {
   let seen;
   const provider = createProvider({ provider: 'groq', apiKey: 'groq-secret', model: 'llama-test' }, {
