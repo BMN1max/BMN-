@@ -56,6 +56,20 @@ test('Groq fallback accepts the conventional GROQ_API_KEY alias', () => {
   assert.equal(cfg.providerConfigs[1].apiKey, 'separate-groq-key');
 });
 
+
+test('Groq is not added as a fallback when the primary OpenAI-compatible endpoint is already Groq', () => {
+  const cfg = readConfig({
+    COMPANION_ENABLED: 'true',
+    AI_PROVIDER: 'openai-compatible',
+    AI_MODEL: 'openai/gpt-oss-120b',
+    AI_API_KEY: 'legacy-groq-key',
+    AI_BASE_URL: 'https://api.groq.com/openai/v1',
+    AI_FALLBACK_ORDER: 'groq',
+  });
+  assert.deepEqual(cfg.fallbackOrder, []);
+  assert.deepEqual(cfg.fallbackProblems, ['groq: same upstream as primary']);
+});
+
 test('Gemini config accepts a provider-specific key without exposing it in diagnostics', () => {
   const cfg = readConfig({ COMPANION_ENABLED: 'true', AI_PROVIDER: 'gemini', AI_MODEL: 'gemini-2.5-flash', AI_GEMINI_API_KEY: 'private-gemini-key' });
   assert.equal(cfg.configured, true);
