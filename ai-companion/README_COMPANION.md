@@ -104,3 +104,24 @@ They prove the engine's logic, limits, isolation and SQL permissions. They do **
 ## Not in Phase 2
 
 Persistent personas and avatars, long-term memory, replying with web search, streaming replies, proactive messages, voice, images, the inbox entry and chat screen, member-facing delete/export, and an age check.
+
+---
+
+## Update: separate chats, saved preferences, and the member screen
+
+**New API routes** (all need a signed-in member; the member id always comes from the verified token):
+
+| Route | What it does |
+|---|---|
+| `POST /api/companion/chat` | `{ message, conversation_id? }`. **No `conversation_id` starts a new chat** (titled from the first words); with one it continues that chat. Returns `conversation`, `user_message`, `message`, `usage`, `ai: true`. `persona` in the body is optional and overrides the saved preferences for that message. |
+| `GET /api/companion/conversations` | The member's chats, newest first (`?limit&before`). |
+| `DELETE /api/companion/conversations/:id` | Deletes one chat and its messages. Another member's id returns 404. |
+| `GET /api/companion/history?conversation_id=…` | Messages of one chat (without `conversation_id`: the member's newest messages across chats). |
+| `GET` / `PUT /api/companion/profile` | The member's saved companion preferences (`{ persona }`, sanitised like chat personas). |
+| `GET /api/companion/status` | Now also returns `romantic_enabled` (whether partner-style options may be shown). |
+
+**New SQL (proposed, not run anywhere):** `db/proposed/C2_companion_conversations.sql` (run **after** C1) adds `companion_conversations`, `companion_profiles` and a nullable `companion_messages.conversation_id`. Same security model as C1 (read-own RLS, no browser writes). Undo: `C2_companion_conversations.down.sql` (run before C1's down script). Tests: `db/tests/c2_tests.sql`, run together with C1 by `bash ai-companion/db/tests/run_c1_tests.sh` on a throwaway local PostgreSQL.
+
+If C2 is missing, `POST /chat` fails with "not available yet" **before** the provider is called, so no tokens are spent.
+
+**Member screen:** `bmn-companion.js` + `bmn-companion.css` (loaded by `index.html`). Entry point: a pinned "AI Companion" row at the top of Messages. It shows honest states: not available yet (Companion off or not configured), signed out, can't reach the server. Browser tests: `node tests/t10_companion.js` (stand-in API; proves the screen, not a real AI provider) and `node tests/t11_nav_back.js`.
