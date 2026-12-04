@@ -35,7 +35,8 @@ function sanitizePersona(input) {
     affection: level(p.affection, 1),
     language: cleanName(p.language, 30),
     custom_notes: cleanNote(p.custom_notes, 300),
-    adult_confirmed: p.adult_confirmed === true,
+    // NOTE: there is deliberately no "adult confirmed" field. Anything a browser sends about age is ignored; eligibility is decided on the
+    // server from the owner-controlled record (see eligibility.js).
   };
 }
 
@@ -61,8 +62,21 @@ function parseChatBody(body, cfg) {
   return { message: parseMessage(body.message, cfg.maxInputChars), persona, conversationId };
 }
 
+// Owner request to verify or revoke a member's 18+ eligibility. The member is named by username or id; the reference is free text kept in the record.
+function parseEligibilityBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new ValidationError('The request was not understood.', 'body');
+  const action = body.action;
+  if (action !== 'verify' && action !== 'revoke') throw new ValidationError('action must be "verify" or "revoke".', 'action');
+  const reference = cleanLine(body.reference, 120);
+  if (!reference) throw new ValidationError('A reference is required (for example "owner reviewed, ref 14").', 'reference');
+  const hasId = body.user_id !== undefined && body.user_id !== null && body.user_id !== '';
+  const username = cleanLine(body.username, 60);
+  if (hasId === !!username) throw new ValidationError('Give either a username or a user_id.', hasId ? 'user_id' : 'username');
+  return { action, reference, userId: hasId ? parseId(body.user_id, 'user_id') : null, username: hasId ? null : username };
+}
+
 function parseProfileBody(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body) || !body.persona || typeof body.persona !== 'object' || Array.isArray(body.persona)) throw new ValidationError('Send your companion preferences as { "persona": { ... } }.', 'persona');
+  if (!body || typeof body !== 'object' || !body.persona || typeof body.persona !== 'object' || Array.isArray(body.persona)) throw new ValidationError('Send your companion preferences as { "persona": { ... } }.', 'persona');
   return sanitizePersona(body.persona);
 }
 
@@ -88,4 +102,4 @@ function parseConversationsQuery(q) {
   return { limit, before };
 }
 
-module.exports = { parseChatBody, parseProfileBody, parseConversationsQuery, parseId, parseHistoryQuery, parseMessage, sanitizePersona, cleanName, cleanLine, cleanNote, RELATIONSHIPS, ROMANTIC, TRAITS, CTRL };
+module.exports = { parseChatBody, parseProfileBody, parseEligibilityBody, parseConversationsQuery, parseId, parseHistoryQuery, parseMessage, sanitizePersona, cleanName, cleanLine, cleanNote, RELATIONSHIPS, ROMANTIC, TRAITS, CTRL };
