@@ -19,8 +19,8 @@
 --
 -- WHAT IT DOES NOT STORE   No identity documents, no date of birth, no age, no image. Only the status, a timestamp and the reference
 --                          text the owner types. How the owner confirms someone is 18+ happens outside BMN; BMN keeps only the outcome.
--- WHO CAN DO WHAT   Nobody can read or write these tables from the browser (RLS on, no policies, privileges revoked). Only the Render API
---                   (service-role key) calls the functions, and the set/list/find functions refuse unless the actor is the owner.
+-- WHO CAN DO WHAT  Nobody can read or write these tables from the browser (RLS on, no policies, privileges revoked). Only the Render API
+--                    (service-role key) calls the functions, and the set/list/find functions refuse unless the actor is the owner.
 -- IDEMPOTENT  Yes: safe to run twice. Undo with C3_companion_eligibility.down.sql (this removes every eligibility decision: after that
 --             nobody is eligible until verified again).
 -- =====================================================================
