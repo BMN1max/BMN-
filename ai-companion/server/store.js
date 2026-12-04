@@ -12,6 +12,11 @@
      getConversation(userId, id)                     -> conversation | null
      listConversations(userId, {limit, before})      -> { conversations (newest first), hasMore }
      deleteConversation(userId, id)                  -> boolean (true if it existed); its messages go with it
+     isEligible(userId)                              -> boolean   true ONLY for a member the owner has verified as 18+ (needs C3 SQL)
+     isOwner(userId)                                 -> boolean   the BMN owner (public.bmn_admins role 'owner')
+     findMember(actorId, username)                   -> [{id, username}]            owner only
+     setEligibility(actorId, userId, action, ref)    -> 'verified' | 'revoked'      owner only; action 'verify' | 'revoke'
+     listEligibility(actorId, limit)                 -> [{user_id, username, status, verified_at, verifier_ref, updated_at}]   owner only
      getProfile(userId)                              -> persona object | null
      saveProfile(userId, persona)                    -> persona
    Every query is filtered by user_id: a member can only ever be served their own rows. */
@@ -26,6 +31,8 @@ const CCOLS = 'id,title,created_at,updated_at';
 
 function toStorageError(error) {
   const code = String((error && error.code) || ''), msg = String((error && error.message) || '');
+  if (code === '42501') return new StorageError('forbidden', 'Not allowed.');                 // an owner-only database function refused the actor
+  if (code === '22023') return new StorageError('invalid', 'That request was not valid.');     // e.g. unknown member, missing reference
   if (code === '42P01' || code === 'PGRST205' || code === 'PGRST202' || code === '42883' || /does not exist|schema cache|could not find the (table|function)/i.test(msg)) {
     return new StorageError('storage_not_ready', 'Companion storage is not set up yet.');
   }
@@ -83,6 +90,11 @@ function createSupabaseStore(db) {
       const data = check(await db.from(T_CONV).delete().eq('user_id', userId).eq('id', id).select('id')) || [];
       return data.length > 0;
     },
+    async isEligible(userId) { return check(await db.rpc('companion_is_eligible', { p_user: userId })) === true; },
+    async isOwner(userId) { return check(await db.rpc('companion_is_owner', { p_user: userId })) === true; },
+    async findMember(actorId, username) { return check(await db.rpc('companion_find_member', { p_actor: actorId, p_username: username })) || []; },
+    async setEligibility(actorId, userId, action, ref) { return check(await db.rpc('companion_set_eligibility', { p_actor: actorId, p_user: userId, p_action: action, p_ref: ref })); },
+    async listEligibility(actorId, limit = 50) { return check(await db.rpc('companion_list_eligibility', { p_actor: actorId, p_limit: limit })) || []; },
     async getProfile(userId) {
       const d = check(await db.from(T_PROF).select('persona').eq('user_id', userId).maybeSingle());
       return d && d.persona && typeof d.persona === 'object' ? d.persona : null;
@@ -98,6 +110,9 @@ function createMemoryStore() {
   const msgs = [];
   const convs = [];
   const profiles = new Map();
+  const owners = new Set();            // test helpers: ids that count as the BMN owner
+  const eligibility = new Map();       // userId -> { status, verified_at, verifier_ref, updated_at }
+  const members = new Map();           // username (lower case) -> id
   const usage = new Map();
   let clock = Date.now();
   const stamp = () => new Date(clock++).toISOString();
@@ -105,7 +120,25 @@ function createMemoryStore() {
   const pub = (m) => ({ id: m.id, role: m.role, content: m.content, created_at: m.created_at });
   return {
     _rows: msgs,
-    _convs: convs,
+    _convs: convs, _owners: owners, _eligibility: eligibility, _members: members,
+    async isEligible(userId) { const e = eligibility.get(userId); return !!e && e.status === 'verified'; },
+    async isOwner(userId) { return owners.has(userId); },
+    async findMember(actorId, username) {
+      if (!owners.has(actorId)) throw new StorageError('forbidden', 'Not allowed.');
+      const id = members.get(String(username || '').trim().toLowerCase()); return id ? [{ id, username: String(username).trim().toLowerCase() }] : [];
+    },
+    async setEligibility(actorId, userId, action, ref) {
+      if (!owners.has(actorId)) throw new StorageError('forbidden', 'Not allowed.');
+      if (action !== 'verify' && action !== 'revoke') throw new StorageError('invalid', 'bad');
+      const r = String(ref || '').trim(); if (!r || r.length > 120) throw new StorageError('invalid', 'bad');
+      const status = action === 'verify' ? 'verified' : 'revoked';
+      eligibility.set(userId, { status, verified_at: action === 'verify' ? new Date().toISOString() : null, verifier_ref: r, updated_at: new Date().toISOString() });
+      return status;
+    },
+    async listEligibility(actorId, limit = 50) {
+      if (!owners.has(actorId)) throw new StorageError('forbidden', 'Not allowed.');
+      return [...eligibility.entries()].slice(0, limit).map(([user_id, e]) => ({ user_id, username: null, ...e }));
+    },
     async getHistory(userId, limit = 40, conversationId = null) { return msgs.filter((m) => m.user_id === userId && (!conversationId || m.conversation_id === conversationId)).slice(-limit).map(pub); },
     async listPage(userId, { limit = 30, before = null, conversationId = null } = {}) {
       const all = msgs.filter((m) => m.user_id === userId && (!conversationId || m.conversation_id === conversationId) && (!before || m.created_at < before));
