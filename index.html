@@ -2563,26 +2563,40 @@ async function loadSocialHub(){
  const inbox=$('#bmnInbox'),notifications=$('#bmnNotifications'),counts=$('#bmnHubCounts');
  if(!inbox||!notifications)return;
  if(!bmnSession){inbox.innerHTML='<div class="backend-empty">Sign in to view your messages.</div>';notifications.innerHTML='<div class="backend-empty">Sign in to view notifications.</div>';if(counts)counts.textContent='Sign in to view your activity.';return}
- const uid=bmnSession.user.id;
+ const uid=bmnSession.user.id,msgKey='bmn-offline-messages-v1:'+uid,noteKey='bmn-offline-notifications-v1:'+uid;
+ let serverMsgs=[],notes=[];
  try{
-  const [mr,nr]=await Promise.all([
-   bmnSupabase.from('messages').select('id,sender_id,recipient_id,content,read_at,created_at').or('sender_id.eq.'+uid+',recipient_id.eq.'+uid).order('created_at',{ascending:false}).limit(50),
-   bmnSupabase.from('notifications').select('id,user_id,actor_id,post_id,type,message,read_at,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50)
-  ]);
-  if(mr.error)throw mr.error;if(nr.error)throw nr.error;
-  const serverMsgs=mr.data||[],pending=(window.bmnPendingMessages&&window.bmnPendingMessages(uid)||[]);
+  if(navigator.onLine&&bmnSupabase){
+   const [mr,nr]=await Promise.all([
+    bmnSupabase.from('messages').select('id,sender_id,recipient_id,content,read_at,created_at').or('sender_id.eq.'+uid+',recipient_id.eq.'+uid).order('created_at',{ascending:false}).limit(50),
+    bmnSupabase.from('notifications').select('id,user_id,actor_id,post_id,type,message,read_at,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50)
+   ]);
+   if(mr.error)throw mr.error;if(nr.error)throw nr.error;
+   serverMsgs=mr.data||[];notes=nr.data||[];
+   try{localStorage.setItem(msgKey,JSON.stringify({saved_at:Date.now(),rows:serverMsgs}));localStorage.setItem(noteKey,JSON.stringify({saved_at:Date.now(),rows:notes}))}catch(_){}
+  }else{
+   const mc=JSON.parse(localStorage.getItem(msgKey)||'null'),nc=JSON.parse(localStorage.getItem(noteKey)||'null');
+   serverMsgs=mc&&Array.isArray(mc.rows)?mc.rows:[];notes=nc&&Array.isArray(nc.rows)?nc.rows:[];
+  }
+  const pending=(window.bmnPendingMessages&&window.bmnPendingMessages(uid)||[]);
   const msgs=[...pending.filter(p=>!serverMsgs.some(m=>m.id===p.id)),...serverMsgs];
-  const notes=nr.data||[],unread=notes.filter(n=>!n.read_at).length+(msgs.filter(m=>m.recipient_id===uid&&!m.read_at&&!m.__bmnPending).length);
+  const unread=notes.filter(n=>!n.read_at).length+(msgs.filter(m=>m.recipient_id===uid&&!m.read_at&&!m.__bmnPending).length);
   if(counts)counts.textContent=unread+' unread · '+msgs.length+' messages · '+notes.length+' notifications'+(pending.length?' · '+pending.length+' waiting to send':'');
   inbox.innerHTML=msgs.length?msgs.map(m=>{
    const incoming=m.recipient_id===uid,p=bmnProfiles[incoming?m.sender_id:m.recipient_id]||{};
    const state=m.__bmnPending?' · Waiting to send':(incoming&&!m.read_at?' · Unread':'');
    return '<article class="bmn-hub-item"><div><strong>'+(incoming?'From ':'To ')+escapeHTML(p.display_name||p.username||'Community member')+'</strong><small>'+escapeHTML(shortDate(m.created_at))+state+'</small></div><p>'+escapeHTML(m.content)+'</p>'+(incoming&&!m.read_at&&!m.__bmnPending?'<button class="post-action bmn-read-message" data-id="'+escapeHTML(m.id)+'" type="button">Mark read</button>':'')+'</article>'
-  }).join(''):'<div class="backend-empty">'+(navigator.onLine?'Your inbox is empty for now.':'No saved messages yet. Messages will appear here after they have loaded online.')+'</div>';
-  notifications.innerHTML=notes.length?notes.map(n=>{const p=bmnProfiles[n.actor_id]||{};return '<article class="bmn-hub-item"><div><strong>'+escapeHTML(p.display_name||p.username||'BMN Community')+'</strong><small>'+escapeHTML(shortDate(n.created_at))+(n.read_at?'':' · Unread')+'</small></div><p>'+escapeHTML(n.message||('You have a new '+n.type+' notification.'))+'</p>'+(n.read_at?'':'<button class="post-action bmn-read-notification" data-id="'+escapeHTML(n.id)+'" type="button">Mark read</button>')+'</article>'}).join(''):'<div class="backend-empty">'+(navigator.onLine?'You’re all caught up.':'No saved notifications yet.')+'</div>';
+  }).join(''):'<div class="backend-empty">'+(navigator.onLine?'Your inbox is empty for now.':'No saved messages yet. Open conversations while online to make them available offline.')+'</div>';
+  notifications.innerHTML=notes.length?notes.map(n=>{const p=bmnProfiles[n.actor_id]||{};return '<article class="bmn-hub-item"><div><strong>'+escapeHTML(p.display_name||p.username||'BMN Community')+'</strong><small>'+escapeHTML(shortDate(n.created_at))+(n.read_at?'':' · Unread')+'</small></div><p>'+escapeHTML(n.message||('You have a new '+n.type+' notification.'))+'</p>'+(n.read_at?'':'<button class="post-action bmn-read-notification" data-id="'+escapeHTML(n.id)+'" type="button">Mark read</button>')+'</article>'}).join(''):'<div class="backend-empty">'+(navigator.onLine?'You’re all caught up.':'No saved notifications are available offline.')+'</div>';
  }catch(error){
-  inbox.innerHTML='<div class="backend-empty">'+(navigator.onLine?'Could not load inbox: '+escapeHTML(error.message):'Could not open saved messages on this device.')+'</div>';
-  notifications.innerHTML='<div class="backend-empty">'+(navigator.onLine?'Could not load notifications. Check your Supabase policies.':'No saved notifications are available offline.')+'</div>';
+  const mc=(()=>{try{return JSON.parse(localStorage.getItem(msgKey)||'null')}catch(_){return null}})();
+  const nc=(()=>{try{return JSON.parse(localStorage.getItem(noteKey)||'null')}catch(_){return null}})();
+  serverMsgs=mc&&Array.isArray(mc.rows)?mc.rows:[];notes=nc&&Array.isArray(nc.rows)?nc.rows:[];
+  const pending=(window.bmnPendingMessages&&window.bmnPendingMessages(uid)||[]);
+  const msgs=[...pending.filter(p=>!serverMsgs.some(m=>m.id===p.id)),...serverMsgs];
+  inbox.innerHTML=msgs.length?msgs.map(m=>'<article class="bmn-hub-item"><div><strong>'+(m.recipient_id===uid?'From ':'To ')+'Community member</strong><small>'+escapeHTML(shortDate(m.created_at))+(m.__bmnPending?' · Waiting to send':' · Saved offline')+'</small></div><p>'+escapeHTML(m.content)+'</p></article>').join(''):'<div class="backend-empty">No saved messages are available offline.</div>';
+  notifications.innerHTML=notes.length?notes.map(n=>'<article class="bmn-hub-item"><div><strong>BMN Community</strong><small>'+escapeHTML(shortDate(n.created_at))+' · Saved offline</small></div><p>'+escapeHTML(n.message||('You have a new '+n.type+' notification.'))+'</p></article>').join(''):'<div class="backend-empty">No saved notifications are available offline.</div>';
+  if(counts)counts.textContent=msgs.length+' saved messages · '+pending.length+' waiting to send';
  }
 }
 window.bmnLoadSocialHub=loadSocialHub;
