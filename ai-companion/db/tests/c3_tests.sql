@@ -66,4 +66,4 @@ SELECT pg_temp.expect_false((SELECT public.companion_is_eligible('0d0d0d0d-0000-
 
 -- deleting a profile removes the eligibility row
 DELETE FROM public.profiles WHERE id = '0c0c0c0c-0000-4000-8000-0000000000c3';
-SELECT pg_temp.expect_eq((SELECT COUNT(*) FROM public.companion_eligibility), 0, 'deleting a profile deletes its eligibility row');
+SELECT pg_temp.expect_eq((SELECT count(*) FROM public.companion_eligibility), 0, 'deleting a profile deletes its eligibility row');

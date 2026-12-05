@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs C1_companion_engine.sql, then C2_companion_conversations.sql, and their tests on a THROWAWAY local PostgreSQL 16. Never touches production or Supabase.
+# Runs C1_companion_engine.sql, C2_companion_conversations.sql and C3_companion_eligibility.sql, and their tests on a THROWAWAY local PostgreSQL 16. Never touches production or Supabase.
 # usage (repo root):  bash ai-companion/db/tests/run_c1_tests.sh      needs the postgresql-16 server binaries and root (or a postgres user)
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../../.." && pwd)"
@@ -31,6 +31,13 @@ q -f "$ROOT/ai-companion/db/proposed/C2_companion_conversations.sql" || echo "FA
 q -f "$ROOT/ai-companion/db/proposed/C2_companion_conversations.sql" || echo "FAILED C2 second run"
 echo "--- C2 tests"; OUT2=$(q -f "$HERE/c2_tests.sql"); echo "$OUT2" | grep -E "PASS|FAIL|ERROR"
 echo "C2 PASS count: $(echo "$OUT2" | grep -c PASS)   FAIL/ERROR count: $(echo "$OUT2" | grep -c -E 'FAIL|ERROR')"
+echo "--- apply C3 (first run, then second run: must be a no-op)"
+q -f "$ROOT/ai-companion/db/proposed/C3_companion_eligibility.sql" || echo "FAILED C3 first run"
+q -f "$ROOT/ai-companion/db/proposed/C3_companion_eligibility.sql" || echo "FAILED C3 second run"
+echo "--- C3 tests"; OUT3=$(q -f "$HERE/c3_tests.sql"); echo "$OUT3" | grep -E "PASS|FAIL|ERROR"
+echo "C3 PASS count: $(echo "$OUT3" | grep -c PASS)   FAIL/ERROR count: $(echo "$OUT3" | grep -c -E 'FAIL|ERROR')"
+q -f "$ROOT/ai-companion/db/proposed/C3_companion_eligibility.down.sql" >/dev/null
+echo "after C3 rollback: $(pg "$PSQL -d c1_t -At -c \"select count(*) from pg_tables where tablename like 'companion_eligibility%'\"") C3 tables left, $(pg "$PSQL -d c1_t -At -c \"select count(*) from pg_proc where proname in ('companion_is_owner','companion_is_eligible','companion_find_member','companion_set_eligibility','companion_list_eligibility')\"") C3 functions left"
 echo "--- C2 rollback (C1 must remain intact and usable)"
 q -f "$ROOT/ai-companion/db/proposed/C2_companion_conversations.down.sql" >/dev/null
 echo "after C2 rollback: $(pg "$PSQL -d c1_t -At -c \"select count(*) from pg_tables where tablename in ('companion_conversations','companion_profiles')\"") C2 tables left; conversation_id column left: $(pg "$PSQL -d c1_t -At -c \"select count(*) from information_schema.columns where table_name='companion_messages' and column_name='conversation_id'\"")"
@@ -41,4 +48,4 @@ q -f "$ROOT/ai-companion/db/proposed/C1_companion_engine.down.sql" >/dev/null
 echo "companion objects left after rollback: $(pg "$PSQL -d c1_t -At -c \"select count(*) from pg_tables where tablename like 'companion_%'\"") tables, $(pg "$PSQL -d c1_t -At -c \"select count(*) from pg_proc where proname like 'companion_%'\"") functions"
 snap > /tmp/c1_snap_after.txt
 diff /tmp/c1_snap_before.txt /tmp/c1_snap_after.txt >/dev/null && echo "existing tables/policies/functions/columns: IDENTICAL before and after (C1 changed nothing that existed)" || { echo "DIFFERENCE found:"; diff /tmp/c1_snap_before.txt /tmp/c1_snap_after.txt | head; }
-echo "--- re-apply after rollback"; q -f "$ROOT/ai-companion/db/proposed/C1_companion_engine.sql" && q -f "$ROOT/ai-companion/db/proposed/C2_companion_conversations.sql" && echo "re-apply of C1 then C2 OK"
+echo "--- re-apply after rollback"; q -f "$ROOT/ai-companion/db/proposed/C1_companion_engine.sql" && q -f "$ROOT/ai-companion/db/proposed/C2_companion_conversations.sql" && q -f "$ROOT/ai-companion/db/proposed/C3_companion_eligibility.sql" && echo "re-apply of C1, C2 then C3 OK"
