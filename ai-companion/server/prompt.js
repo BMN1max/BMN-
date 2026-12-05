@@ -55,13 +55,15 @@ const TRAIT_TEXT = {
 const PLAY = ['serious and measured', 'lightly playful', 'playful and teasing', 'very playful, joking often (never forced)'];
 const AFFECTION = ['reserved', 'friendly', 'warm and caring', 'very affectionate and expressive'];
 
-// Partner-style personas need the owner's switch AND an adult confirmation; otherwise they fall back to a close friend.
+// Partner-style personas need the owner's switch (COMPANION_ROMANTIC_ENABLED); otherwise they fall back to a close friend.
+// Age is NOT decided here: every request that reaches the prompt builder has already passed the server-side eligibility gate
+// (a member the owner verified as 18+), and nothing the browser says about age is used.
 function effectivePersona(persona, cfg) {
   const p = { ...persona };
   p.romanticDowngraded = false;
-  if (ROMANTIC.has(p.relationship) && !(cfg.romanticEnabled && p.adult_confirmed)) { p.relationship = 'close_friend'; p.romanticDowngraded = true; }
-  if (p.romanticDowngraded || !(cfg.romanticEnabled && p.adult_confirmed)) p.traits = (p.traits || []).filter((t) => t !== 'romantic');
-  if (!(cfg.romanticEnabled && p.adult_confirmed) && p.affection > 2) p.affection = 2;
+  if (ROMANTIC.has(p.relationship) && !cfg.romanticEnabled) { p.relationship = 'close_friend'; p.romanticDowngraded = true; }
+  if (p.romanticDowngraded || !cfg.romanticEnabled) p.traits = (p.traits || []).filter((t) => t !== 'romantic');
+  if (!cfg.romanticEnabled && p.affection > 2) p.affection = 2;
   return p;
 }
 
