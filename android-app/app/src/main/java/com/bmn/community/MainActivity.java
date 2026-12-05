@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.rgb(5, 7, 13));
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(5, 7, 13));
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
 
         statusPanel = new LinearLayout(this);
@@ -92,7 +93,7 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setSafeBrowsingEnabled(true);
-        s.setUserAgentString(s.getUserAgentString() + " BMNCommunityAndroid/1.0");
+        // Keep the stock Android WebView user agent. Some sites reject modified agents.
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -128,7 +129,8 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 handler.removeCallbacks(loadTimeout);
-                hideStatus();
+                // Do not hide the loading/error panel here; wait until content is committed.
+                if (view.getProgress() >= 100) hideStatus();
             }
 
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -161,13 +163,6 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
-            @Override public void onProgressChanged(WebView view, int progress) {
-                if (progress >= 100) {
-                    handler.removeCallbacks(loadTimeout);
-                    hideStatus();
-                }
-            }
-
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
