@@ -135,7 +135,10 @@ html.bmn-front body > #lgtt, html.bmn-front body #lgtt #lgttStage { padding: 0 !
 /* ---------- bottom dock: Telegram-like proportions (wider, taller, larger icons and labels) ---------- */
 html.bmn-front.bmn-community-app body #lgtt {
   --bf-dock-h: 64px;
-  --bf-dock-b: max(12px, calc(env(safe-area-inset-bottom, 0px) * .6));
+  /* Distance from the dock to the bottom of the app. --bf-ios-gap is the part of the screen iOS left outside the page
+     (home-screen app quirk, measured by bmn-front.js; 0 everywhere else), so the dock keeps its distance from the home
+     indicator instead of floating higher. Never below 8px inside the page. */
+  --bf-dock-b: max(8px, calc(max(12px, env(safe-area-inset-bottom, 0px) * .6) - var(--bf-ios-gap, 0px)));
   --lg-dock-space: calc(var(--bf-dock-h) + var(--bf-dock-b) + 14px) !important;
 }
 html.bmn-front body #lgtt #lgttDock.lgtt-dock {
