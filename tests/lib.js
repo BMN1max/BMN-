@@ -11,7 +11,8 @@ async function launch() { browser = browser || await chromium.launch(); return b
 async function newUser(uid, opts = {}) {
   const b = await launch();
   const dev = opts.device === 'desktop' ? { viewport: { width: 1280, height: 800 } } : opts.device === 'android' ? devices['Pixel 7'] : devices['iPhone 14'];
-  const ctx = await b.newContext({ ...dev, colorScheme: opts.scheme || 'dark', permissions: [] });
+  const ctx = await b.newContext({ ...dev, ...(opts.ctx || {}), colorScheme: opts.scheme || 'dark', permissions: [] });
+  if (opts.init) await ctx.addInitScript(opts.init);
   await ctx.addInitScript('window.__MOCK_UID=' + JSON.stringify(uid || null) + ';' + (opts.theme ? 'try{localStorage.setItem("bmn-theme-mode",' + JSON.stringify(opts.theme) + ')}catch(e){}' : ''));
   await ctx.addInitScript('try{["aaaaaaaa-0000-4000-8000-000000000001","bbbbbbbb-0000-4000-8000-000000000002","cccccccc-0000-4000-8000-000000000003","dddddddd-0000-4000-8000-000000000004"].forEach(function(i){localStorage.setItem("bmn-onboarded-"+i,"1")});localStorage.setItem("bmn-install-dismissed",String(Date.now()+99999999999))}catch(e){}');
   await ctx.addInitScript(mock);
