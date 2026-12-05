@@ -2518,10 +2518,16 @@ const bmnViewedPosts=new Set();let bmnViewObserver=null;function trackCommunityP
 function bmnScrollToSharedPost(){const match=location.hash.match(/^#post-(.+)$/);if(!match)return;let id='';try{id=decodeURIComponent(match[1])}catch(_){return}if(!id)return;/* Shared links should bypass the current search and feed filters. */bmnFeedMode='fyp';if(communitySearch)communitySearch.value='';document.querySelectorAll('#communityFilters .platform-filter').forEach(button=>button.classList.toggle('active',button.dataset.communityFilter==='all'));const tabs=$('#bmnFeedTabs');tabs?.querySelectorAll('[data-feed-mode]').forEach(button=>button.classList.toggle('active',button.dataset.feedMode==='fyp'));if(cachedPosts.length)renderCommunityPosts(cachedPosts,cachedLikes,cachedMyLikes);const target=communityFeed?.querySelector('[data-post-id="'+CSS.escape(id)+'"]');if(target){setTimeout(()=>target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}),180);target.setAttribute('tabindex','-1');setTimeout(()=>target.focus({preventScroll:true}),450)}}
 window.addEventListener('hashchange',()=>{if(/^#post-/.test(location.hash))bmnScrollToSharedPost()});
 const bmnWithTimeout=(promise,ms=10000)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error("The community service timed out. Please check your connection and try again.")),ms))]);
+/* BMN front: exact like counts for the posts on screen. Uses the baseline view post_like_counts (count per post) plus the
+   viewer's own likes. Falls back to the old row scan only if the view is unavailable. */
+async function bmnLoadLikeCounts(ids){const counts={},mine=new Set();const me=bmnSession?.user?.id;if(!ids.length)return {counts,mine,ok:true};
+ try{const r=await bmnWithTimeout(bmnSupabase.from('post_like_counts').select('post_id,like_count').in('post_id',ids));if(r.error)throw r.error;(r.data||[]).forEach(x=>{counts[x.post_id]=Number(x.like_count)||0});
+  if(me){const m=await bmnWithTimeout(bmnSupabase.from('likes').select('post_id').eq('user_id',me).in('post_id',ids));if(!m.error)(m.data||[]).forEach(x=>mine.add(x.post_id))}return {counts,mine,ok:true}}
+ catch(_){const r=await bmnWithTimeout(bmnSupabase.from('likes').select('post_id,user_id').in('post_id',ids).limit(20000));if(r.error)return {counts,mine,ok:false};(r.data||[]).forEach(l=>{counts[l.post_id]=(counts[l.post_id]||0)+1;if(me===l.user_id)mine.add(l.post_id)});return {counts,mine,ok:true}}}
 async function loadCommunityPosts(){if(!bmnSupabase){setBackendStatus('Connecting to community service…',true);return}if(communityFeed)communityFeed.innerHTML='<div class="backend-empty">Loading BMN Community…</div>';try{const {data:posts,error}=await bmnWithTimeout(bmnSupabase.from('posts').select('*').order('created_at',{ascending:false}).limit(100));if(error)throw error;cachedPosts=(posts||[]).map(p=>{const mediaUrl=p.media_url||p.video_url||p.mediaUrl||null;const kind=bmnMediaKind({media_url:mediaUrl,media_type:p.media_type||p.type||''});return {...p,media_url:mediaUrl,media_type:kind,content:p.content??p.caption??p.title??''}});window.cachedPosts=cachedPosts;bmnFollowing.clear();if(bmnSession?.user?.id){try{const followResult=await bmnSupabase.from('follows').select('following_id').eq('follower_id',bmnSession.user.id);if(!followResult.error)(followResult.data||[]).forEach(row=>bmnFollowing.add(row.following_id))}catch(_){}}bmnFollowers.clear();if(bmnSession?.user?.id){try{const followerResult=await bmnSupabase.from('follows').select('follower_id').eq('following_id',bmnSession.user.id);if(!followerResult.error)(followerResult.data||[]).forEach(row=>bmnFollowers.add(row.follower_id))}catch(_){}}const userIds=[...new Set(cachedPosts.map(p=>p.user_id).filter(Boolean))];if(bmnSession?.user?.id&&!userIds.includes(bmnSession.user.id))userIds.push(bmnSession.user.id);bmnProfiles={};if(userIds.length){const pr=await bmnWithTimeout(bmnSupabase.from('profiles').select('*').in('id',userIds));if(!pr.error)(pr.data||[]).forEach(p=>bmnProfiles[p.id]=p)}window.bmnProfiles=bmnProfiles;
 // Resolve private-bucket URLs for posts and avatars without making the bucket public.
 await Promise.all(cachedPosts.map(async p=>{p.media_type=bmnMediaKind({media_url:p.media_url,media_type:p.media_type});try{p.media_display_url=await resolveStorageUrl(p.media_url)}catch(error){p.media_display_url='';p.media_resolution_error=error?.message||'Media URL could not be resolved'};try{const thumb=p.thumbnail_url||p.thumbnail||p.poster_url||'';p.thumbnail_display_url=thumb?await resolveStorageUrl(thumb):''}catch(_){p.thumbnail_display_url=''}}));await Promise.all(Object.values(bmnProfiles).map(async p=>{try{p.avatar_display_url=await resolveStorageUrl(p.avatar_url)}catch(_){p.avatar_display_url=''}}));try{window.bmnRefreshDiscover&&window.bmnRefreshDiscover()}catch(_){}
-const likesRes=await bmnWithTimeout(bmnSupabase.from('likes').select('post_id,user_id').limit(5000));cachedLikes={};cachedMyLikes=new Set();if(!likesRes.error)(likesRes.data||[]).forEach(l=>{cachedLikes[l.post_id]=(cachedLikes[l.post_id]||0)+1;if(bmnSession?.user?.id===l.user_id)cachedMyLikes.add(l.post_id)});window.cachedLikes=cachedLikes;window.cachedMyLikes=cachedMyLikes;let commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,content,created_at').order('created_at',{ascending:true}).limit(1000));if(commentsRes.error){commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,body,created_at').order('created_at',{ascending:true}).limit(1000));if(!commentsRes.error)commentsRes.data=(commentsRes.data||[]).map(c=>({...c,content:c.body||''}));}cachedComments={};if(!commentsRes.error)(commentsRes.data||[]).forEach(c=>(cachedComments[c.post_id]||(cachedComments[c.post_id]=[])).push(c));window.cachedComments=cachedComments;if(communityFeed){renderCommunityPosts(cachedPosts,cachedLikes,cachedMyLikes);trackCommunityPostViews();bmnScrollToSharedPost()}if(bmnSession?.user?.id){fillProfileEditor(bmnProfiles[bmnSession.user.id]||{});updateAvatarEditor(bmnProfiles[bmnSession.user.id]||{});const select=$('#bmnMessageRecipient');if(select){const current=select.value;select.innerHTML='<option value="">Choose a creator</option>'+Object.values(bmnProfiles).filter(p=>p.id!==bmnSession.user.id).map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.display_name||p.username||'Creator')+' (@'+escapeHTML(p.username||'creator')+')</option>').join('');select.value=current}await loadSocialHub()}else{updateAvatarEditor({});loadSocialHub()}setBackendStatus(cachedPosts.length?'Community loaded · '+cachedPosts.length+' posts':'Community is ready. Be the first to post.');if(typeof window.bmnSyncLGTTRealData==='function')window.bmnSyncLGTTRealData();}catch(error){if(communityFeed)communityFeed.innerHTML='<div class="backend-empty">Could not load posts: '+escapeHTML(error.message||'Please reload and try again.')+'</div>';setBackendStatus('Could not load Community: '+(error.message||'check Supabase tables and permissions'),true)}}window.loadCommunityPosts=loadCommunityPosts;
+const __bmnIds=cachedPosts.map(p=>p.id).filter(Boolean).slice(0,300);const __lk=await bmnLoadLikeCounts(__bmnIds);cachedLikes=__lk.counts;cachedMyLikes=__lk.mine;window.__bmnLikesOk=__lk.ok;window.cachedLikes=cachedLikes;window.cachedMyLikes=cachedMyLikes;let commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,content,created_at').in('post_id',__bmnIds).order('created_at',{ascending:true}).limit(5000));if(commentsRes.error){commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,body,created_at').in('post_id',__bmnIds).order('created_at',{ascending:true}).limit(5000));if(!commentsRes.error)commentsRes.data=(commentsRes.data||[]).map(c=>({...c,content:c.body||''}));}cachedComments={};if(!commentsRes.error)(commentsRes.data||[]).forEach(c=>(cachedComments[c.post_id]||(cachedComments[c.post_id]=[])).push(c));window.cachedComments=cachedComments;window.__bmnCommentsOk=!commentsRes.error;if(communityFeed){renderCommunityPosts(cachedPosts,cachedLikes,cachedMyLikes);trackCommunityPostViews();bmnScrollToSharedPost()}if(bmnSession?.user?.id){fillProfileEditor(bmnProfiles[bmnSession.user.id]||{});updateAvatarEditor(bmnProfiles[bmnSession.user.id]||{});const select=$('#bmnMessageRecipient');if(select){const current=select.value;select.innerHTML='<option value="">Choose a creator</option>'+Object.values(bmnProfiles).filter(p=>p.id!==bmnSession.user.id).map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.display_name||p.username||'Creator')+' (@'+escapeHTML(p.username||'creator')+')</option>').join('');select.value=current}await loadSocialHub()}else{updateAvatarEditor({});loadSocialHub()}setBackendStatus(cachedPosts.length?'Community loaded · '+cachedPosts.length+' posts':'Community is ready. Be the first to post.');if(typeof window.bmnSyncLGTTRealData==='function')window.bmnSyncLGTTRealData();}catch(error){if(communityFeed)communityFeed.innerHTML='<div class="backend-empty">Could not load posts: '+escapeHTML(error.message||'Please reload and try again.')+'</div>';setBackendStatus('Could not load Community: '+(error.message||'check Supabase tables and permissions'),true)}}window.loadCommunityPosts=loadCommunityPosts;
 async function bmnCreateVideoThumbnail(file){
  if(!file||!String(file.type||'').startsWith('video/'))return null;
  return new Promise(resolve=>{
@@ -7143,7 +7149,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     const slideOfBase = b => slides.filter(s => s._post && baseId(s._post.id) === b);
     function refreshCounts(b) {
       const L = window.cachedLikes || {}, C = window.cachedComments || {};
-      const lk = Number(L[b]) || null, cm = Array.isArray(C[b]) && C[b].length ? C[b].length : null;
+      const lk = L[b] != null ? Number(L[b]) || 0 : (window.__bmnLikesOk ? 0 : null), cm = Array.isArray(C[b]) ? C[b].length : (window.__bmnCommentsOk ? 0 : null);
       POSTS.forEach(x => { if (baseId(x.id) === b) { x.likes = lk; x.comments = cm; } });
       slides.forEach(s => { if (s._post && baseId(s._post.id) === b) { s._post.likes = lk; s._post.comments = cm; } });
       syncPost(b);
@@ -7176,7 +7182,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
           act('share', 'share', countOf(p, 'shares'), 'lgtt-is-share', false, 'Share') +
           '<div class="lgtt-disc" aria-hidden="true">' + avatar(u) + '</div>' +
         '</div>' +
-        '<div class="lgtt-prog" data-nodrag role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="lgtt-prog-track"><div class="lgtt-prog-fill"></div><div class="lgtt-prog-thumb"></div></div><span class="lgtt-prog-time">0:00 / ' + fmtDur(p.dur || 15) + '</span></div>';
+        '<div class="lgtt-prog" data-nodrag role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="lgtt-prog-track"><div class="lgtt-prog-fill"></div><div class="lgtt-prog-thumb"></div></div><span class="lgtt-prog-time">0:00</span></div>'; /* BMN front: real duration appears once the video reports it */
       s.vid = $('video', s) || null;
       /* A failed load (network blip, expired link, slow R2 edge) is retried twice with a growing delay instead of leaving a dead frame. */
       if (s.vid) { let tries = 0; s.vid.addEventListener('error', () => { if (tries >= 2) return; tries++; setTimeout(() => { try { const v = s.vid; if (!v || !v.isConnected) return; v.load(); if (slides[idx] === s && !s._paused && !isBlocked()) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) { /* ignore */ } }, 900 * tries); }); }
@@ -7187,13 +7193,13 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     function act(name, icon, count, cls, on, label, fillable) {
       return '<div class="lgtt-act"><button type="button" class="lgtt-btn lgtt-round lgtt-lg lgtt-act-btn ' + cls + (on ? ' on' : '') + '" data-act="' + name + '"' +
         (name === 'like' ? ' data-haptic="none"' : '') + ' aria-label="' + label + '"' + (fillable ? ' aria-pressed="' + (on ? 'true' : 'false') + '"' : '') + '>' + ico(icon) + '</button>' +
-        '<span class="lgtt-act-n" data-n="' + name + '">' + fmt(count) + '</span></div>';
+        '<span class="lgtt-act-n' + (count == null ? ' is-word' : '') + '" data-n="' + name + '">' + (count == null ? ({ like: 'Like', comment: 'Comment', save: 'Save', share: 'Share' }[name] || '') : fmt(count)) + '</span></div>'; /* BMN front: a word, not a dash, when no real counter exists */
     }
     /** Refresh counters/state of every slide that shows this post (clones share state). */
     function syncPost(b) {
       slideOfBase(b).forEach(s => {
         const p = s._post, liked = isLiked(b), saved = !!S.saved[b];
-        const set = (name, val) => { const n = $('[data-n="' + name + '"]', s); if (n && n.textContent !== fmt(val)) { n.textContent = fmt(val); n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); } };
+        const set = (name, val) => { const n = $('[data-n="' + name + '"]', s); const txt = val == null ? ({ like: 'Like', comment: 'Comment', save: 'Save', share: 'Share' }[name] || '') : fmt(val); if (n) n.classList.toggle('is-word', val == null); if (n && n.textContent !== txt) { n.textContent = txt; n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); } };
         set('like', countOf(p, 'likes')); set('comment', countOf(p, 'comments')); set('save', countOf(p, 'saves')); set('share', countOf(p, 'shares'));
         const lb = $('[data-act="like"]', s), sb = $('[data-act="save"]', s);
         lb.classList.toggle('on', liked); lb.setAttribute('aria-pressed', liked); sb.classList.toggle('on', saved); sb.setAttribute('aria-pressed', saved);
@@ -7269,7 +7275,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     function reset(s) {
       s._t = 0; s._paused = false; s.classList.remove('is-paused'); const f = $('.lgtt-ppflash', s); f && f.classList.remove('hold', 'show');
       if (s.vid) { try { s.vid.pause(); s.vid.currentTime = 0; } catch (e) {} }
-      paint(s, 0, (s._post && s._post.dur) || 15);
+      paint(s, 0, s.vid ? s.vid.duration : ((s._post && s._post.dur) || 15));
     }
     const isBlocked = () => !ST.open || (R.stage && R.stage.classList.contains('bmn-inbox-open') || R.stage.classList.contains('bmn-cam-open')) || ST.view !== 'feed' || stack.some(l => l.kind === 'over' || l.el === R.Story || l.el === R.Live) || document.hidden;
     function applyPlayback() {
@@ -7309,11 +7315,12 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     function paint(s, t, dur) {
       // Slides can be replaced while the clock is active (for example when the real feed is empty).
       // Ignore a stale/incomplete slide instead of throwing from the animation frame loop.
-      if (!s || !s._fill || !s._thumb || !s._tc || !s._time || !s._prog) return;
-      const p = clamp(t / dur, 0, 1);
+      /* BMN front: the timecode element only exists on placeholder scenes, so it is optional (it used to stop every real video's bar). */
+      if (!s || !s._fill || !s._thumb || !s._time || !s._prog) return;
+      const known = Number.isFinite(dur) && dur > 0, p = known ? clamp(t / dur, 0, 1) : 0;
       s._fill.style.transform = 'scaleX(' + p.toFixed(4) + ')'; s._thumb.style.left = (p * 100).toFixed(2) + '%';
-      const sec = Math.floor(t);
-      if (s._sec !== sec) { s._sec = sec; s._tc.textContent = '00:' + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); s._time.textContent = fmtDur(t) + ' / ' + fmtDur(dur); s._prog.setAttribute('aria-valuenow', Math.round(p * 100)); }
+      const sec = Math.floor(t), key = sec + (known ? '/' + Math.round(dur) : '');
+      if (s._sec !== key) { s._sec = key; if (s._tc) s._tc.textContent = '00:' + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); s._time.textContent = fmtDur(t) + (known ? ' / ' + fmtDur(dur) : ''); s._prog.setAttribute('aria-valuenow', Math.round(p * 100)); }
     }
     function tick(now) {                                        // single rAF clock for the active slide
       /* BMN perf: nothing to animate (other view open, empty/paused feed, tab hidden) -> check again later instead of every frame. */
@@ -7327,7 +7334,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
       const dt = Math.min(0.1, (now - clockLast) / 1000); clockLast = now;
       const s = slides[idx]; if (!s || !s._post || s._paused || drag || blocked || s._seeking) return;
       let t, dur = s._post.dur || 15;
-      if (s.vid) { t = s.vid.currentTime; dur = s.vid.duration || dur; } else { s._t += dt; if (s._t >= dur) s._t = 0; t = s._t; }
+      if (s.vid) { t = s.vid.currentTime; dur = s.vid.duration; } else { s._t += dt; if (s._t >= dur) s._t = 0; t = s._t; }
       paint(s, t, dur);
     }
     function startClock() { if (!clockRaf && !clockTimer) { clockLast = performance.now(); clockRaf = requestAnimationFrame(tick); } }
@@ -7452,14 +7459,25 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
         e._post = null; slides = [e]; R.Track.appendChild(e); n = 1; idx = 0; pos = 0; layout(); activate(0, true); return;
       }
       posts.forEach(p => { const s = slideEl(p); slides.push(s); R.Track.appendChild(s); });
+      { const e = endSlide(); slides.push(e); R.Track.appendChild(e); }  /* BMN front: end-of-feed card */
       n = slides.length;
       let i = 0; if (startId) { const k = slides.findIndex(s => baseId(s._post.id) === baseId(startId)); if (k > -1) i = k; }
       idx = -1; pos = i; layout(); activate(i, true);
     }
-    function loadMore() {
-      if (n >= 80 || !posts.length) return; batch++;
-      list(mode, batch).forEach(p => { const s = slideEl(p); slides.push(s); R.Track.appendChild(s); }); n = slides.length;
+    /* BMN front: the feed used to clone the same posts (up to 80 slides) so a small feed repeated endlessly.
+       Every real post now appears once and the end card says so; more posts arrive through the normal real-time refresh. */
+    function loadMore() { /* intentionally no clones */ }
+    function endSlide() {
+      const e = el('article', 'lgtt-slide is-end');
+      e.style.display = 'none'; e._post = null; e.dataset.end = '1';
+      e.innerHTML = '<div class="lgtt-media"></div><div class="bmn-endcard" role="group" aria-label="End of feed">' +
+        '<span class="bmn-endcard-ic" aria-hidden="true">' + ico('check') + '</span>' +
+        '<b>You\u2019re all caught up</b><span>' + (mode === 'following' ? 'You\u2019ve seen every post from people you follow.' : 'You\u2019ve seen every video on BMN right now.') + '</span>' +
+        '<div class="bmn-endcard-acts"><button type="button" class="lgtt-btn lgtt-pill lgtt-primary" data-act="feed-restart">Watch from the start</button>' +
+        '<button type="button" class="lgtt-btn lgtt-pill" data-act="goto-discover">Explore Spotlight</button></div></div>';
+      return e;
     }
+    function restart() { if (!n) return; stopSpring(); const a = R.Track.animate ? R.Track.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-in' }) : null; const done = () => { jump(0); if (R.Track.animate) R.Track.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); }; if (a) a.finished.then(done, done); else done(); }
     async function setMode(m) {
       if (m === mode) { wobble(R.Tabs, { amp: 0.8 }); return; }
       haptic('select');
@@ -7495,7 +7513,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     }
 
     return {
-      bind, build, setMode, go, jump, startClock, stopClock, applyPlayback, togglePlay, setLike, toggleSave, follow, notInterested, syncPost, refreshCounts, refreshAll, isBlocked, activeVid: () => (slides[idx] && slides[idx].vid) || null,
+      bind, build, setMode, go, jump, restart, startClock, stopClock, applyPlayback, togglePlay, setLike, toggleSave, follow, notInterested, syncPost, refreshCounts, refreshAll, isBlocked, activeVid: () => (slides[idx] && slides[idx].vid) || null,
       mode: () => mode, idx: () => idx, cur: () => slides[idx] || null, slideOfBase,
       onLayersChanged() { applyPlayback(); },
       layout, relayout() { H = R.Feed.clientHeight || H; layout(); },
@@ -8304,6 +8322,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
         case 'close': Overlay.close(); break;
         case 'close-layer': { const L = a.closest('[data-layer]'); if (L) closeLayer(L); break; }
         case 'goto-discover': Views.set('discover'); break;
+        case 'feed-restart': Feed.restart(); break;
         case 'mute': S.settings.sound = !S.settings.sound; save(); applySettings(); wobble(R.Mute, { amp: 1.5, rot: 6 }); toast(S.settings.sound ? 'Sound on' : 'Sound off', S.settings.sound ? 'vol' : 'mute'); break;
         case 'like': post && Feed.setLike(post, !isLiked(baseId(post.id))); break;
         case 'comment': post && Comments.open(post); break;
@@ -8455,7 +8474,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     refreshProfile() { if (ST.view === 'profile') Profile.render(Profile.id()); },
     patchCounts() { Feed.refreshAll(); },
     profileId: () => Profile.id(),
-    audioState: () => ({ active: Feed.activeVid(), blocked: Feed.isBlocked() }),
+    audioState: () => ({ active: Feed.activeVid(), blocked: Feed.isBlocked(), sound: !!S.settings.sound }),
     setView: (v, u) => Views.set(v, u),
     openEdit: () => Edit.open(),
     openSettings: () => Settings.open(),
@@ -8601,8 +8620,8 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
      const video=!!raw&&!isImage&&!mediaType.startsWith('audio');
      const cap=String(p.caption||p.content||p.title||'');
      const id=String(p.id);
-     const likes=Object.prototype.hasOwnProperty.call(window.cachedLikes||{},p.id)?Number(window.cachedLikes[p.id]):null;
-     const comments=Array.isArray((window.cachedComments||{})[p.id])?(window.cachedComments[p.id].length):null;
+     const likes=Object.prototype.hasOwnProperty.call(window.cachedLikes||{},p.id)?Number(window.cachedLikes[p.id]):(window.__bmnLikesOk?0:null);
+     const comments=Array.isArray((window.cachedComments||{})[p.id])?(window.cachedComments[p.id].length):(window.__bmnCommentsOk?0:null);
      const currentId=String(window.bmnSession?.user?.id||'');
      return {id,u:(currentId&&String(p.user_id||'')===currentId)?'bmn':String(p.user_id||''),cap,music:'',dur:null,likes,comments,saves:null,shares:null,src:video?raw:'',poster:/^(https?:\/\/|blob:|data:)/i.test(String(p.thumbnail_display_url||''))?String(p.thumbnail_display_url):'',scene:{k:'aurora',a:'#111827',b:'#24324a',c:'#5a8dd8',g:'',kin:[]},created_at:p.created_at,realMediaType:mediaType,authorName:author.display_name||author.username||'BMN Community member'};
    }).filter(p=>p.src);
@@ -8881,9 +8900,11 @@ function patchVideoSlides(){
    const raw=p.src||'';if(/^https?:|^blob:|^data:/i.test(raw)){v.src=raw;v.load()}
  }});
 }
-function unlockAudio(){for(const v of $$('video.lgtt-vid')){v.muted=false;v.volume=1;v.play().catch(()=>{})}}
+/* BMN front: a tap may unlock sound only for the ACTIVE feed video, only while the feed is visible, and only when sound is on.
+   It never starts other videos (it used to play every loaded feed video unmuted on every tap, from any screen). */
+function unlockAudio(){try{const st=window.LGTT&&LGTT.audioState?LGTT.audioState():null;const v=st&&st.active;if(!v||st.blocked||!st.sound)return;if(v.muted){v.muted=false;v.volume=1}}catch(_){}}
 
-document.addEventListener('pointerdown',()=>{if(root.classList.contains('bmn-community-app'))unlockAudio()},{capture:true,passive:true});
+['pointerdown','pointerup','touchend'].forEach(ev=>document.addEventListener(ev,()=>{if(root.classList.contains('bmn-community-app'))unlockAudio()},{capture:true,passive:true}));/* iOS grants audio only on touchend/pointerup for touch */
 
 /* ---------- Chat wallpaper: upload + presets, per conversation ---------- */
 function installWallpaper(){
@@ -11960,6 +11981,10 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 })();
 </script>
 <script src="/bmn-spotlight.js" defer></script>
+<!-- BMN front page, Spotlight and Settings layer (Dec 2026). Each file can be removed on its own to roll back. -->
+<link rel="stylesheet" href="/bmn-front.css">
+<script src="/bmn-front.js" defer></script>
+<script src="/bmn-discover.js" defer></script>
 </body>
 </html>
 

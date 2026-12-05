@@ -1,0 +1,289 @@
+/* =====================================================================================================
+   BMN front page, Spotlight and Settings layer — styles (Dec 2026)
+   Loaded LAST by index.html, scoped to html.bmn-front (set by bmn-front.js). Open the site with
+   ?front=classic to switch this layer off on one device (?front=on switches it back on).
+   Direction: video first, quiet chrome. Glass stays on the floating controls that already use it
+   (dock, top bar); actions and captions sit directly on the video with shadow, not on glass plates.
+   ===================================================================================================== */
+
+html.bmn-front {
+  --bf-red: #ff3d57;            /* BMN red (likes, follow, primary) */
+  --bf-gold: #f5b942;           /* BMN gold (featured, owner) */
+  --bf-ink: #0b0d14;            /* midnight */
+  --bf-ink-2: #141824;
+  --bf-line: rgba(255,255,255,.10);
+  --bf-fg: #f4f6fb;
+  --bf-fg-2: rgba(244,246,251,.72);
+  --bf-fg-3: rgba(244,246,251,.5);
+  --bf-shadow-text: 0 1px 2px rgba(0,0,0,.55), 0 0 14px rgba(0,0,0,.35);
+  --bf-ease: cubic-bezier(.22,1,.36,1);
+}
+
+/* ---------- feed: legibility gradient (top and bottom only, the middle of the video stays clean) ---------- */
+html.bmn-front #lgtt .lgtt-slide .lgtt-shade {
+  background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 17%, rgba(0,0,0,0) 56%, rgba(0,0,0,.26) 70%, rgba(0,0,0,.72) 100%) !important;
+}
+html.bmn-front #lgtt .lgtt-slide .lgtt-media video.lgtt-vid { background: #000; }
+
+/* ---------- feed: right-hand actions — icons on the video, no glass plates ---------- */
+html.bmn-front #lgtt .lgtt-slide .lgtt-side { right: 8px !important; gap: 14px !important; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-act { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn {
+  width: 48px !important; height: 44px !important; min-width: 0 !important; padding: 0 !important;
+  background: none !important; border: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  color: #fff !important; filter: drop-shadow(0 1px 3px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(0,0,0,.25));
+  transition: transform .25s var(--bf-ease);
+}
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn::before,
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn::after { display: none !important; }
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn .lgtt-ico { width: 31px !important; height: 31px !important; stroke-width: 1.9; }
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn:active { transform: scale(.88); }
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn.lgtt-is-like.on { color: var(--bf-red) !important; }
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn.lgtt-is-like.on .lgtt-ico { fill: currentColor; }
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn.lgtt-is-save.on { color: var(--bf-gold) !important; }
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn.lgtt-is-save.on .lgtt-ico { fill: currentColor; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-act-n {
+  font: 600 12.5px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif !important;
+  letter-spacing: .01em; color: #fff !important; text-shadow: var(--bf-shadow-text) !important; min-height: 14px; margin: 0 !important;
+}
+html.bmn-front #lgtt .lgtt-slide .lgtt-act-n.is-word { font-weight: 500 !important; font-size: 11px !important; color: rgba(255,255,255,.88) !important; }
+
+/* creator avatar: clean ring, small follow badge that does not cover the face */
+html.bmn-front #lgtt .lgtt-slide .lgtt-av-wrap { position: relative; margin-bottom: 10px !important; width: 48px; height: 48px; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-av-wrap > button:first-child { width: 48px; height: 48px; padding: 0; border: 0; background: none; border-radius: 50%; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-av-wrap .lgtt-avatar,
+html.bmn-front #lgtt .lgtt-slide .lgtt-av-wrap img {
+  width: 48px !important; height: 48px !important; border-radius: 50% !important; box-shadow: 0 0 0 2px #fff, 0 4px 14px rgba(0,0,0,.4) !important;
+  font-size: 16px !important; transform: none !important;
+}
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-av-follow {
+  position: absolute !important; left: 50% !important; right: auto !important; top: auto !important; bottom: -9px !important;
+  width: 20px !important; height: 20px !important; margin: 0 0 0 -10px !important; padding: 0 !important; border-radius: 50% !important;
+  background: var(--bf-red) !important; color: #fff !important; border: 0 !important; box-shadow: 0 2px 6px rgba(0,0,0,.35) !important;
+  display: grid !important; place-items: center !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-av-follow .lgtt-ico { width: 13px !important; height: 13px !important; stroke-width: 3; }
+html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-av-follow.is-following { background: #fff !important; color: var(--bf-red) !important; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-disc { display: none !important; }   /* spinning record: decorative, removed for a calmer column */
+
+/* ---------- feed: creator + caption — text on the video, no pills ---------- */
+html.bmn-front #lgtt .lgtt-slide .lgtt-meta { right: 76px !important; text-shadow: var(--bf-shadow-text) !important; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-author {
+  background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  font: 700 16px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif !important; color: #fff !important; margin: 0 0 6px !important;
+  display: inline-flex !important; align-items: center; gap: 5px;
+}
+html.bmn-front #lgtt .lgtt-slide .lgtt-cap {
+  font: 400 14.5px/1.42 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif !important; color: rgba(255,255,255,.96) !important;
+  margin: 0 !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+html.bmn-front #lgtt .lgtt-slide .lgtt-cap.is-open { -webkit-line-clamp: unset; display: block; max-height: 38vh; overflow: auto; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-cap .tag {
+  display: inline !important; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 0 !important;
+  font: inherit !important; font-weight: 700 !important; color: #fff !important; text-shadow: inherit !important; pointer-events: auto; cursor: pointer;
+}
+html.bmn-front #lgtt .lgtt-slide .lgtt-cap-more { background: none !important; border: 0 !important; padding: 0 !important; color: #fff !important; font-weight: 700 !important; opacity: .85; pointer-events: auto; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-music {
+  background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 8px 0 0 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  font: 500 13px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif !important; color: rgba(255,255,255,.9) !important; max-width: calc(100% - 8px) !important;
+}
+html.bmn-front #lgtt .lgtt-slide .lgtt-music .lgtt-ico { width: 14px !important; height: 14px !important; }
+
+/* ---------- feed: progress — a hairline that grows while scrubbing; the time label appears only while scrubbing ---------- */
+html.bmn-front #lgtt .lgtt-slide .lgtt-prog { left: 0 !important; right: 0 !important; height: 18px !important; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-prog-track { height: 2px !important; border-radius: 0 !important; background: rgba(255,255,255,.22) !important; transition: height .2s var(--bf-ease); }
+html.bmn-front #lgtt .lgtt-slide .lgtt-prog-fill { background: rgba(255,255,255,.92) !important; box-shadow: none !important; border-radius: 0 !important; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-prog.is-seek .lgtt-prog-track { height: 6px !important; border-radius: 3px !important; }
+html.bmn-front #lgtt .lgtt-slide .lgtt-prog-time {
+  right: 50% !important; transform: translateX(50%); bottom: 26px !important; padding: 0 !important; background: none !important; border: 0 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; width: auto !important; height: auto !important;
+  font: 700 22px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif !important; font-variant-numeric: tabular-nums; letter-spacing: .02em;
+  opacity: 0 !important; transition: opacity .2s; pointer-events: none;
+}
+html.bmn-front #lgtt .lgtt-slide .lgtt-prog.is-seek .lgtt-prog-time { opacity: 1 !important; }
+
+/* ---------- feed: top bar — kept as is: the Following / For You switch is the genuine Liquid Glass segmented control (.bmn-gs-host). ---------- */
+
+/* The install chip floated over the middle of every video. It stays available in Profile and in Settings. */
+html.bmn-front #lgttStage:not([data-view="profile"]) #bmnInstallChip { display: none !important; }
+
+/* ---------- feed: end-of-feed card ---------- */
+html.bmn-front #lgtt .lgtt-slide.is-end { background: radial-gradient(120% 80% at 50% 0%, #1b2136 0%, var(--bf-ink) 62%) !important; }
+html.bmn-front #lgtt .bmn-endcard, #lgtt .bmn-endcard {
+  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 0 32px var(--lg-dock-space, 90px); text-align: center; color: #fff;
+}
+#lgtt .bmn-endcard-ic { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); margin-bottom: 6px; }
+#lgtt .bmn-endcard-ic .lgtt-ico { width: 26px; height: 26px; color: var(--bf-gold, #f5b942); }
+#lgtt .bmn-endcard b { font: 700 21px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif; letter-spacing: -.01em; }
+#lgtt .bmn-endcard > span { font-size: 14.5px; line-height: 1.45; color: rgba(255,255,255,.66); max-width: 290px; }
+#lgtt .bmn-endcard-acts { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; width: min(280px, 100%); }
+#lgtt .bmn-endcard-acts .lgtt-btn { width: 100%; justify-content: center; min-height: 46px; font-weight: 700; }
+
+/* =====================================================================================================
+   EDGE-TO-EDGE (iPhone first). Visual layers run to every screen edge; only interactive controls are placed
+   with the safe-area values. There is no global safe-area padding anywhere in this layer.
+   ===================================================================================================== */
+/* The old iOS "status bar fill" painted a solid black bar over the notch / Dynamic Island. Video now shows through. */
+html.bmn-front #bmnSbFill { display: none !important; }
+html.bmn-front body > #lgtt, html.bmn-front body #lgtt #lgttStage { padding: 0 !important; }
+
+/* ---------- bottom dock: Telegram-like proportions (wider, taller, larger icons and labels) ---------- */
+html.bmn-front.bmn-community-app body #lgtt {
+  --bf-dock-h: 64px;
+  --bf-dock-b: max(12px, calc(env(safe-area-inset-bottom, 0px) * .6));
+  --lg-dock-space: calc(var(--bf-dock-h) + var(--bf-dock-b) + 14px) !important;
+}
+html.bmn-front body #lgtt #lgttDock.lgtt-dock {
+  height: var(--bf-dock-h) !important; bottom: var(--bf-dock-b) !important;
+  width: min(420px, calc(100% - 32px)) !important; margin-left: calc(min(420px, 100% - 32px) / -2) !important;
+  padding: 5px !important; border-radius: 999px !important;
+}
+html.bmn-front body #lgtt #lgttDock.lgtt-dock .lgtt-dock-lens { top: 5px !important; bottom: 5px !important; left: 5px !important; width: calc((100% - 10px) / 5) !important; border-radius: 999px !important; }
+html.bmn-front body #lgtt #lgttDock .lgtt-dk { font-size: 12px !important; font-weight: 650 !important; letter-spacing: 0 !important; gap: 2px !important; min-height: 0 !important; }
+html.bmn-front body #lgtt #lgttDock .lgtt-dk .lgtt-ico, html.bmn-front body #lgtt #lgttDock .lgtt-dk svg { width: 26px !important; height: 26px !important; }
+@media (max-width: 359px) { html.bmn-front body #lgtt #lgttDock .lgtt-dk { font-size: 11px !important; } }
+
+/* =====================================================================================================
+   SPOTLIGHT (bmn-discover.js) — opens from the search icon and from #hashtags. Friends stays in the dock.
+   ===================================================================================================== */
+html.bmn-front #lgtt .bsp {
+  --sp-bg: #07080e; --sp-fg: #f4f6fb; --sp-fg2: rgba(244,246,251,.66); --sp-fg3: rgba(244,246,251,.42);
+  --sp-line: rgba(255,255,255,.09); --sp-field: rgba(255,255,255,.08); --sp-chip: rgba(255,255,255,.07); --sp-chip-on: #f4f6fb; --sp-chip-on-fg: #07080e;
+  --sp-sheet: #12141c;
+  position: absolute; inset: 0; z-index: 2; background: var(--sp-bg); color: var(--sp-fg);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif;
+}
+html.bmn-front[data-bmn-theme="light"] #lgtt .bsp, html.bmn-front[data-bmn-theme="light"] .bsp-sheet-wrap {
+  --sp-bg: #f6f7fa; --sp-fg: #10131a; --sp-fg2: rgba(16,19,26,.64); --sp-fg3: rgba(16,19,26,.42);
+  --sp-line: rgba(16,19,26,.08); --sp-field: rgba(16,19,26,.06); --sp-chip: rgba(16,19,26,.05); --sp-chip-on: #10131a; --sp-chip-on-fg: #fff; --sp-sheet: #fff;
+}
+html.bmn-front #lgtt .bsp[hidden] { display: none !important; }
+/* Background runs behind the status bar; the first control sits just below it. */
+html.bmn-front #lgtt .bsp .bsp-scroll {
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) 0 calc(var(--lg-dock-space, 96px) + 16px) !important;
+}
+.bsp-h { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 6px; height: 48px; }
+.bsp-h h2 { flex: 1; margin: 0; font: 760 22px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif; letter-spacing: -.02em; }
+.bsp-ib { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0; border: 0; border-radius: 20px; background: none; color: inherit; font: 650 14px/1 inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bsp-ib svg { width: 24px; height: 24px; }
+.bsp-ib:active { opacity: .55; }
+.bsp-manage { padding: 0 12px; color: var(--bf-gold, #f5b942); }
+.bsp-search { display: flex; align-items: center; gap: 8px; margin: 4px 16px 10px; height: 42px; padding: 0 6px 0 12px; border-radius: 12px; background: var(--sp-field); color: var(--sp-fg2); }
+.bsp-search > svg { width: 18px; height: 18px; flex: none; }
+.bsp-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--sp-fg); font: 400 16px/1 inherit; -webkit-appearance: none; appearance: none; }
+.bsp-search input::-webkit-search-cancel-button { display: none; }
+.bsp-search input::placeholder { color: var(--sp-fg3); }
+.bsp-clear { width: 32px; height: 32px; min-width: 32px; }
+.bsp-clear svg { width: 16px; height: 16px; }
+
+.bsp-sec { margin: 22px 0 0; }
+.bsp-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 16px; margin-bottom: 10px; }
+.bsp-sec-h h3 { margin: 0; font: 700 17px/1.2 inherit; letter-spacing: -.01em; }
+.bsp-sec-h span { font-size: 12.5px; color: var(--sp-fg3); }
+.bsp-link { border: 0; background: none; padding: 4px 0; color: var(--sp-fg2); font: 600 13px/1 inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bsp-note { margin: 6px 16px; color: var(--sp-fg2); font-size: 14px; line-height: 1.45; }
+.bsp-foot { margin: 10px 16px 0; color: var(--sp-fg3); font-size: 12px; }
+.bsp-empty { margin: 30px 24px 0; text-align: center; color: var(--sp-fg2); font-size: 14.5px; line-height: 1.5; }
+.bsp-badge { display: inline-block; align-self: flex-start; max-width: 100%; padding: 0; background: none; color: rgba(255,255,255,.82); font: 650 12px/1.3 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsp-badge.is-feat { padding: 3px 7px; border-radius: 6px; background: var(--bf-gold, #f5b942); color: #1a1204; font: 750 10.5px/1.2 inherit; letter-spacing: .03em; text-transform: uppercase; }
+
+/* Featured hero: one wide card, image or first frame, text on a bottom shade */
+.bsp-hero { position: relative; display: block; width: calc(100% - 32px); margin: 6px 16px 0; aspect-ratio: 16 / 11; border: 0; padding: 0; border-radius: 18px; overflow: hidden; background: #1a1d29; color: #fff; text-align: left; cursor: pointer; }
+.bsp-hero-m { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.bsp-hero-m.is-empty { background: radial-gradient(120% 90% at 20% 0%, #2a2f48, #10121b); }
+.bsp-hero-m.is-creator { display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 0%, #2c2540, #10121b); }
+.bsp-hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.78)); }
+.bsp-hero-t { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+.bsp-hero-t strong { font: 760 22px/1.15 -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif; letter-spacing: -.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bsp-hero-b { font-size: 13.5px; color: rgba(255,255,255,.8); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bsp-hero-cta { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: 4px; padding: 8px 14px 8px 11px; border-radius: 999px; background: #fff; color: #0b0d14; font: 700 13.5px/1 inherit; }
+.bsp-hero-cta svg { width: 15px; height: 15px; }
+
+/* Horizontal rails */
+.bsp-rail { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 0 16px 2px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.bsp-rail::-webkit-scrollbar { display: none; }
+.bsp-card { position: relative; flex: none; width: 132px; aspect-ratio: 9 / 15; border: 0; padding: 0; border-radius: 12px; overflow: hidden; background: #1a1d29; color: #fff; text-align: left; scroll-snap-align: start; cursor: pointer; }
+.bsp-card.is-link { width: 220px; aspect-ratio: 16 / 12; }
+.bsp-card-m { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; background: #1a1d29; }
+.bsp-card-m.is-empty { background: radial-gradient(120% 90% at 20% 0%, #2a2f48, #10121b); }
+.bsp-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.72)); pointer-events: none; }
+.bsp-card .bsp-badge { position: absolute; top: 8px; left: 8px; z-index: 2; }
+.bsp-card-t { position: absolute; left: 9px; right: 9px; bottom: 8px; z-index: 2; display: flex; flex-direction: column; gap: 2px; }
+.bsp-card-t strong { font: 650 13px/1.25 inherit; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bsp-card-t span { font-size: 11.5px; color: rgba(255,255,255,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsp-cr { position: relative; flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 2px; border: 0; background: none; color: inherit; text-align: center; scroll-snap-align: start; cursor: pointer; }
+.bsp-cr strong { max-width: 100%; margin-top: 4px; font: 650 13px/1.2 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsp-cr span { max-width: 100%; font-size: 11.5px; color: var(--sp-fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsp-cr .bsp-badge { position: absolute; top: 0; right: 10px; padding: 2px 5px; font-size: 9px; }
+.bsp-av { flex: none; width: var(--s, 44px); height: var(--s, 44px); border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg, #3a4370, #6b3e72); color: #fff; }
+.bsp-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bsp-av b { font: 700 calc(var(--s, 44px) * .4)/1 inherit; }
+
+/* Top Trends */
+.bsp-chips { display: flex; gap: 6px; overflow-x: auto; padding: 0 16px 2px; scrollbar-width: none; }
+.bsp-chips::-webkit-scrollbar { display: none; }
+.bsp-chips button { flex: none; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: var(--sp-chip); color: var(--sp-fg2); font: 650 13.5px/1 inherit; cursor: pointer; }
+.bsp-chips button[aria-selected="true"] { background: var(--sp-chip-on); color: var(--sp-chip-on-fg); }
+.bsp-rank { margin-top: 8px; }
+.bsp-list { list-style: none; margin: 0; padding: 0; }
+.bsp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 16px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.bsp-row:active { background: var(--sp-chip); }
+.bsp-n { flex: none; width: 22px; font: 760 17px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif; color: var(--sp-fg3); text-align: center; font-variant-numeric: tabular-nums; }
+.bsp-list li:nth-child(-n+3) .bsp-n { color: var(--bf-red, #ff3d57); }
+.bsp-row-m { flex: none; width: 52px; height: 68px; border-radius: 8px; object-fit: cover; display: block; background: #1a1d29; }
+.bsp-row-m.is-empty { background: radial-gradient(120% 90% at 20% 0%, #2a2f48, #10121b); }
+.bsp-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.bsp-row-t strong { font: 600 14.5px/1.3 inherit; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bsp-row-t span { font-size: 12.5px; color: var(--sp-fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsp-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
+.bsp-tags button { display: inline-flex; align-items: baseline; gap: 6px; height: 36px; padding: 0 13px; border: 0; border-radius: 10px; background: var(--sp-chip); color: var(--sp-fg); font: 650 14px/36px inherit; cursor: pointer; }
+.bsp-tags small { font-size: 11.5px; font-weight: 500; color: var(--sp-fg3); }
+
+/* Search results */
+.bsp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 0 2px; }
+.bsp-tile { position: relative; aspect-ratio: 3 / 4; border: 0; padding: 0; overflow: hidden; background: #1a1d29; cursor: pointer; }
+.bsp-tile-m { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.bsp-tile > span { position: absolute; left: 6px; right: 6px; bottom: 5px; color: #fff; font: 600 11px/1.2 inherit; text-shadow: 0 1px 2px rgba(0,0,0,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Sheets (info + owner manage): solid surface, not glass */
+.bsp-sheet-wrap { position: absolute; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center; --sp-fg: #f4f6fb; --sp-fg2: rgba(244,246,251,.7); --sp-fg3: rgba(244,246,251,.45); --sp-line: rgba(255,255,255,.1); --sp-field: rgba(255,255,255,.07); --sp-sheet: #12141c; }
+.bsp-sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .25s; }
+.bsp-sheet { position: relative; width: min(560px, 100%); max-height: 86%; display: flex; flex-direction: column; border-radius: 20px 20px 0 0; background: var(--sp-sheet); color: var(--sp-fg); transform: translateY(100%); transition: transform .38s var(--bf-ease, ease); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.bsp-sheet-wrap.is-in .bsp-sheet-bg { opacity: 1; }
+.bsp-sheet-wrap.is-in .bsp-sheet { transform: none; }
+.bsp-sheet-h { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px 18px; }
+.bsp-sheet-h h3 { margin: 0; font: 700 17px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; }
+.bsp-sheet-b { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 18px 22px; font: 400 14.5px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; }
+.bsp-sheet-b p { margin: 0 0 12px; color: var(--sp-fg2); }
+.bsp-sheet-b p strong { color: var(--sp-fg); }
+.bsp-sheet-b .bsp-note, .bsp-sheet-b .bsp-foot { margin-left: 0; margin-right: 0; }
+.bsp-mlist { display: flex; flex-direction: column; border-top: 1px solid var(--sp-line); }
+.bsp-mrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--sp-line); }
+.bsp-mrow > span:first-child { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bsp-mrow strong { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsp-mrow small { font-size: 12px; color: var(--sp-fg3); }
+.bsp-mrow b.st-published { color: #34c759; } .bsp-mrow b.st-paused { color: var(--bf-gold, #f5b942); } .bsp-mrow b.st-draft { color: var(--sp-fg2); }
+.bsp-mact { flex: none; display: flex; gap: 6px; }
+.bsp-mact button { height: 32px; padding: 0 11px; border: 0; border-radius: 8px; background: var(--sp-field); color: var(--sp-fg); font: 650 12.5px/1 inherit; cursor: pointer; }
+.bsp-mact button.is-danger { color: #ff6b6b; }
+.bsp-form { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.bsp-form h4 { margin: 0; font: 700 15px/1.2 inherit; }
+.bsp-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--sp-fg2); }
+.bsp-form label[hidden] { display: none; }
+.bsp-form input, .bsp-form select { height: 42px; padding: 0 11px; border: 1px solid var(--sp-line); border-radius: 10px; background: var(--sp-field); color: var(--sp-fg); font: 400 16px/1 inherit; min-width: 0; }
+.bsp-form-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bsp-err { margin: 0; color: #ff6b6b; font-size: 13px; }
+.bsp-primary { height: 46px; border: 0; border-radius: 12px; background: var(--bf-red, #ff3d57); color: #fff; font: 700 15px/1 inherit; cursor: pointer; }
+.bsp-primary:disabled { opacity: .5; }
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html.bmn-front body #lgtt #lgttStage .lgtt-slide .lgtt-side .lgtt-btn.lgtt-act-btn { transition: none !important; }
+  .bsp-sheet, .bsp-sheet-bg { transition: none !important; }
+}
