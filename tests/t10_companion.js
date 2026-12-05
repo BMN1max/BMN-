@@ -4,7 +4,7 @@ const L = require('./lib.js');
 const { check } = L;
 const SHOTS = process.env.SHOTS || '/tmp/claude-0/audit/';
 function fakeApi(opts = {}) {
-  const st = { enabled: true, configured: true, romantic: false, convs: [], msgs: {}, persona: null, reqs: [], failNext: null, n: 0 };
+  const st = { enabled: true, configured: true, eligible: true, romantic: false, convs: [], msgs: {}, persona: null, reqs: [], failNext: null, n: 0 };
   Object.assign(st, opts);
   const j = (route, code, body) => route.fulfill({ status: code, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: JSON.stringify(body) });
   st.handler = async (route) => {
@@ -13,7 +13,9 @@ function fakeApi(opts = {}) {
     const body = r.postData() ? JSON.parse(r.postData()) : null;
     st.reqs.push({ m, path, q: u.search, body, auth: r.headers().authorization });
     if (st.failNext && path === st.failNext.path) { const f = st.failNext; if (!f.keep) st.failNext = null; return j(route, f.code, f.body); }
-    if (path === '/status') return j(route, 200, { enabled: st.enabled, configured: st.configured, romantic_enabled: st.romantic, limits: { max_message_chars: 4000, per_minute: 12, daily_tokens: 50000, daily_requests: 200 }, usage: st.enabled ? { requests_used: 0 } : null });
+    if (path === '/status' && st.enabled && !st.eligible) return j(route, 200, { enabled: true, eligible: false, owner: false });   // like the server: an unverified member learns nothing more
+    if (path !== '/status' && !st.eligible) return j(route, 403, { error: 'not_eligible', message: 'The AI Companion is available to members whose 18+ status has been verified by BMN.' });
+    if (path === '/status') return j(route, 200, { enabled: st.enabled, eligible: true, configured: st.configured, romantic_enabled: st.romantic, limits: { max_message_chars: 4000, per_minute: 12, daily_tokens: 50000, daily_requests: 200 }, usage: st.enabled ? { requests_used: 0 } : null });
     if (path === '/profile' && m === 'GET') return j(route, 200, { persona: st.persona, romantic_available: st.romantic });
     if (path === '/profile' && m === 'PUT') { st.persona = body.persona; return j(route, 200, { persona: st.persona, romantic_available: st.romantic }); }
     if (path === '/conversations' && m === 'GET') return j(route, 200, { conversations: st.convs.slice().reverse(), has_more: false });
@@ -43,6 +45,32 @@ const type = async (p, t) => { await p.fill('#bmnCompanion textarea', t); };
 const nbub = (p) => p.evaluate(() => document.querySelectorAll('#bmnCompanion .bc-bubble').length);
 
 (async () => {
+  // ---------- 0. member who is NOT a verified adult (server says eligible:false): honest state, no composer, nothing but /status requested
+  {
+    const api = fakeApi({ eligible: false });
+    const u = await setup(L.U.A, {}, api); const p = u.p;
+    await openInboxSafe(u); await p.waitForTimeout(500);
+    check('ineligible: entry row says verified adults only', /verified adults only/.test(await txt(p, '.bc-entry small')), await txt(p, '.bc-entry small'));
+    await p.click('.bc-entry'); await p.waitForSelector('#bmnCompanion.open'); await p.waitForTimeout(400);
+    check('ineligible: screen explains the companion is for verified adults', /verified adults/.test(await txt(p, '#bmnCompanion .bc-state h2') || ''));
+    check('ineligible: no composer and no message bubbles', !(await vis(p, '#bmnCompanion .bc-composer')) && (await nbub(p)) === 0);
+    await p.click('#bmnCompanion .bc-circle[aria-label="Companion settings"]'); await p.waitForTimeout(200);
+    check('ineligible: settings show the same explanation, no form', !(await vis(p, '#bmnCompanion form.bc-set')) && /verified adults/.test(await txt(p, '#bmnCompanion .bc-state h2') || ''));
+    check('ineligible: only /status was requested (no chat, history, profile, conversations)', api.reqs.every(r => r.path === '/status') && api.reqs.length >= 1, JSON.stringify(api.reqs.map(r => r.path)));
+    check('ineligible: no page errors', u.errs.length === 0, u.errs.slice(0, 2).join(' || '));
+    await u.ctx.close();
+  }
+  // ---------- 0b. eligibility revoked while the chat is open: the next send shows the explanation and no stray bubbles remain
+  {
+    const api = fakeApi({});
+    const u = await setup(L.U.A, {}, api); const p = u.p;
+    await openInboxSafe(u); await p.click('.bc-entry'); await p.waitForSelector('#bmnCompanion .bc-composer'); await p.waitForTimeout(300);
+    api.eligible = false;
+    await type(p, 'hello'); await p.click('#bmnCompanion .bc-send'); await p.waitForTimeout(500);
+    check('revoked: next send shows the verified-adults explanation and hides the composer', /verified adults/.test(await txt(p, '#bmnCompanion .bc-state h2') || '') && !(await vis(p, '#bmnCompanion .bc-composer')));
+    check('revoked: the unsent message is not left as a bubble', (await nbub(p)) === 0);
+    await u.ctx.close();
+  }
   // ---------- 1. companion OFF (the default): honest unavailable state, no composer, no chat/profile requests
   {
     const api = fakeApi({ enabled: false, configured: false });
@@ -118,7 +146,7 @@ const nbub = (p) => p.evaluate(() => document.querySelectorAll('#bmnCompanion .b
     await p.fill('#bmnCompanion .bc-set input[maxlength="30"]', 'Mira');
     await p.click('#bmnCompanion .bc-opt:nth-child(2)'); await p.click('#bmnCompanion .bc-chip:nth-child(1)'); await p.screenshot({ path: SHOTS + 'c_settings.png', fullPage: false });
     await p.click('#bmnCompanion .bc-primary'); await p.waitForFunction(() => /Saved/.test((document.querySelector('#bmnCompanion .bc-savemsg') || {}).textContent || ''), null, { timeout: 3000 });
-    check('settings: saved through PUT /profile with the chosen values', api.persona && api.persona.companion_name === 'Mira' && api.persona.relationship === 'best_friend' && api.persona.traits[0] === 'funny' && api.persona.adult_confirmed === false, JSON.stringify(api.persona));
+    check('settings: saved through PUT /profile with the chosen values', api.persona && api.persona.companion_name === 'Mira' && api.persona.relationship === 'best_friend' && api.persona.traits[0] === 'funny' && !('adult_confirmed' in api.persona), JSON.stringify(api.persona));
     await p.click('#bmnCompanion .bc-circle[aria-label="Back to chat"]'); await p.waitForTimeout(150);
     check('settings: companion name now shows in the empty state', /Say hi to Mira/.test(await txt(p, '#bmnCompanion .bc-state h2') || ''));
     check('on: no page errors', u.errs.length === 0, u.errs.slice(0, 2).join(' || '));
@@ -176,7 +204,7 @@ const nbub = (p) => p.evaluate(() => document.querySelectorAll('#bmnCompanion .b
     if (dev === 'desktop') {
       await p.click('#bmnCompanion .bc-circle[aria-label="Companion settings"]'); await p.waitForSelector('#bmnCompanion form.bc-set');
       await p.click('#bmnCompanion .bc-opt:last-child');
-      check('desktop: partner-style options appear only when COMPANION_ROMANTIC_ENABLED is on, with an adult confirmation required', (await vis(p, '#bmnCompanion .bc-check')) && /Girlfriend/.test(await txt(p, '#bmnCompanion .bc-opts')));
+      check('desktop: partner-style options appear only when COMPANION_ROMANTIC_ENABLED is on, with no client-side age checkbox (the server decides eligibility)', !(await vis(p, '#bmnCompanion input[type=checkbox]')) && /Girlfriend/.test(await txt(p, '#bmnCompanion .bc-opts')));
     }
     check(dev + ': no page errors', u.errs.length === 0, u.errs.slice(0, 2).join(' || '));
     await u.ctx.close();
