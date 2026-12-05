@@ -76,7 +76,7 @@ function parseEligibilityBody(body) {
 }
 
 function parseProfileBody(body) {
-  if (!body || typeof body !== 'object' || !body.persona || typeof body.persona !== 'object' || Array.isArray(body.persona)) throw new ValidationError('Send your companion preferences as { "persona": { ... } }.', 'persona');
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !body.persona || typeof body.persona !== 'object' || Array.isArray(body.persona)) throw new ValidationError('Send your companion preferences as { "persona": { ... } }.', 'persona');
   return sanitizePersona(body.persona);
 }
 
