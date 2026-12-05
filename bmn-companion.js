@@ -23,7 +23,7 @@
   var ROMANTIC = [['girlfriend_style', 'Girlfriend-style (fictional)', 'Affectionate, PG'], ['boyfriend_style', 'Boyfriend-style (fictional)', 'Affectionate, PG']];
   var TRAITS = ['funny', 'intelligent', 'calm', 'supportive', 'sarcastic', 'energetic', 'professional', 'romantic'];
   var PLAY = ['Serious', 'Light', 'Playful', 'Very playful'], AFF = ['Reserved', 'Friendly', 'Warm', 'Very affectionate'];
-  var DEFAULT_PERSONA = { companion_name: 'BMN Companion', user_name: '', relationship: 'everyday_companion', traits: [], playfulness: 1, affection: 1, language: '', custom_notes: '', adult_confirmed: false };
+  var DEFAULT_PERSONA = { companion_name: 'BMN Companion', user_name: '', relationship: 'everyday_companion', traits: [], playfulness: 1, affection: 1, language: '', custom_notes: '' };
 
   var S = {
     built: false, open: false, view: 'chat', token: null,
@@ -183,7 +183,10 @@
   }
 
   /* ---------------------------------------------------------------- status (is the companion on?) */
-  function usable() { return !!(S.status && S.status.enabled && S.status.configured); }
+  function usable() { return !!(S.status && S.status.enabled && S.status.eligible === true && S.status.configured); }
+  // The server decides who is a verified adult (BMN-owner verified, checked on every request). This only shows the honest state.
+  function ineligible() { return !!(S.status && S.status.enabled && S.status.eligible !== true); }
+  var ADULTS_ONLY = ['The AI Companion is for verified adults', 'It is available to members whose 18+ status has been verified by BMN. Everything else on BMN works as usual.'];
   function refreshStatus(force) {
     if (S.loadingStatus) return Promise.resolve();
     if (!force && S.status && Date.now() - S.statusAt < 60000) { renderChat(); return Promise.resolve(); }
@@ -216,6 +219,7 @@
     if (S.statusErr && S.statusErr.code === 'signed_out') { R.msgs.appendChild(stateCard('Sign in to continue', 'The AI Companion is available to signed-in members.')); setComposer(false); return; }
     if (S.statusErr) { R.msgs.appendChild(stateCard('Can’t reach the companion', S.statusErr.message, 'Try again', function () { refreshStatus(true); })); setComposer(false); return; }
     if (!S.status) { setComposer(false); return; }
+    if (ineligible()) { R.msgs.appendChild(stateCard(ADULTS_ONLY[0], ADULTS_ONLY[1])); setComposer(false); return; }
     if (!usable()) {
       R.msgs.appendChild(stateCard('The AI Companion isn’t available yet', S.status.enabled ? 'It is being set up. Please check back soon.' : 'It hasn’t been switched on for BMN yet. When it is, you’ll be able to chat here.'));
       setComposer(false); return;
@@ -279,6 +283,7 @@
     }, function (e) {
       S.sending = false; R.input.disabled = false;
       var last = S.msgs[S.msgs.length - 1]; if (last && last.local) last.failed = true;
+      if (e.code === 'not_eligible' || e.code === 'eligibility_unavailable') { S.status = Object.assign({}, S.status, { eligible: false }); S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; renderChat(); return; }
       if (e.code === 'disabled' || e.code === 'not_configured' || e.code === 'not_ready') { S.status = Object.assign({}, S.status, { enabled: e.code !== 'disabled', configured: false }); S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; renderChat(); return; }
       var msg = e.message;
       if (e.code === 'rate_limited' && e.retryAfter) msg += ' (try again in ' + e.retryAfter + 's)';
@@ -322,6 +327,7 @@
   function renderHistory() {
     if (S.view !== 'history') return;
     var p = R.histPane; p.textContent = '';
+    if (ineligible()) { p.appendChild(stateCard(ADULTS_ONLY[0], ADULTS_ONLY[1])); return; }
     if (!usable()) { p.appendChild(stateCard('Nothing to show', 'The AI Companion isn’t available yet.')); return; }
     if (!S.convsLoaded) { p.appendChild(stateCard('Loading your chats…', '')); loadConvs(false).then(renderHistory); return; }
     if (S.convsErr) { p.appendChild(stateCard('Couldn’t load your chats', S.convsErr.message, 'Try again', function () { S.convsLoaded = false; renderHistory(); })); return; }
@@ -359,6 +365,7 @@
   /* ---------------------------------------------------------------- settings view */
   function renderSettings() {
     var p = R.setPane; p.textContent = '';
+    if (ineligible()) { p.appendChild(stateCard(ADULTS_ONLY[0], ADULTS_ONLY[1])); return; }
     if (!usable()) { p.appendChild(stateCard('Settings aren’t available yet', 'You can set up your companion’s name and personality as soon as the AI Companion is switched on.')); return; }
     var P = Object.assign({}, DEFAULT_PERSONA, S.persona || {}); P.traits = (P.traits || []).slice();
     var form = el('form', 'bc-set', null, { autocomplete: 'off' });
@@ -371,7 +378,7 @@
     // relationship
     var relSel = el('div', 'bc-opts', null, { role: 'radiogroup', 'aria-label': 'Relationship style' });
     var rels = REL.concat(S.romanticAvailable ? ROMANTIC : []);
-    var adultBox = el('label', 'bc-check'); var adult = el('input', null, null, { type: 'checkbox' }); adult.checked = !!P.adult_confirmed; adultBox.append(adult, el('span', null, 'I’m 18 or older and I choose this fictional style.'));
+    var adultBox = el('small', 'bc-adultnote', 'A fictional style. It is available because BMN has verified your 18+ status.');
     function paintRel() {
       relSel.textContent = '';
       rels.forEach(function (r) {
@@ -404,7 +411,7 @@
     form.append(msg, save);
     form.addEventListener('submit', function (e) {
       e.preventDefault(); save.disabled = true; save.textContent = 'Saving…'; msg.textContent = ''; msg.className = 'bc-savemsg';
-      var persona = { companion_name: name.value, user_name: me.value, relationship: P.relationship, traits: P.traits, playfulness: P.playfulness, affection: P.affection, language: lang.value, custom_notes: notes.value, adult_confirmed: !!(adult.checked && !adultBox.hidden) };
+      var persona = { companion_name: name.value, user_name: me.value, relationship: P.relationship, traits: P.traits, playfulness: P.playfulness, affection: P.affection, language: lang.value, custom_notes: notes.value };
       api('PUT', '/profile', { persona: persona }).then(function (j) {
         S.persona = Object.assign({}, DEFAULT_PERSONA, j.persona || persona); S.romanticAvailable = !!j.romantic_available;
         save.disabled = false; save.textContent = 'Save settings'; msg.textContent = 'Saved. Your companion will use this from your next message.'; msg.classList.add('ok');
@@ -416,7 +423,7 @@
   /* ---------------------------------------------------------------- entry point in Messages */
   function paintEntries() {
     var sub = D.querySelector('.bc-entry small'); if (!sub) return;
-    sub.textContent = !S.status ? 'Chat with your AI companion' : usable() ? 'Chat with your AI companion' : 'AI chat · not available yet';
+    sub.textContent = !S.status ? 'Chat with your AI companion' : usable() ? 'Chat with your AI companion' : ineligible() ? 'AI chat · verified adults only' : 'AI chat · not available yet';
   }
   function ensureEntry() {
     var sc = D.getElementById('bmListScroll'); if (!sc) return;
