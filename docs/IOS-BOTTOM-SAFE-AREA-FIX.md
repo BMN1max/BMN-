@@ -1,109 +1,126 @@
-# iPhone bottom safe-area strip: fix notes
+# iPhone: the page stops before the bottom of the screen
 
 Branch: `fix/ios-bottom-safe-area` (local, based on main `ef4570c`). Nothing has been committed, pushed or deployed.
-No database, Supabase, R2, Render or manifest changes were made.
+There are no backend, database, Supabase, R2, Render, manifest or `index.html` changes.
 
-## 1. Root cause
+## What is wrong
 
-When the Community app is open, the page canvas is forced to **pure black in both themes**:
+In the installed iPhone app the page ends 47pt above the bottom of the screen. Both of your screenshots end at exactly
+pixel row 2390 of 2532, which is 797pt on an 844pt screen. The strip under it is not part of the page; it only shows the
+page's background colour (`#000` before, the theme colour after the previous attempt).
 
-| Rule | Where |
+## Root cause
+
+1. **iOS behaviour.** WebKit lays out an installed home-screen app that uses `viewport-fit=cover` with the
+   `black-translucent` status bar **one status bar short** (`innerHeight` 797 instead of 844). Other projects report the same
+   thing (see Sources). It happens while the document is no taller than that short viewport.
+2. **BMN.** `index.html` pins the document to that short viewport:
+   `html.bmn-community-app, … body { position:static!important; height:100%!important; overflow:hidden!important }` (line ~9683).
+   The document therefore never grows past 797. The app shell (`#lgtt`) and the stage (`#lgttStage`) are sized by
+   `bmn-fullscreen-js` from `innerHeight` (797). Every page lives inside the stage: the feed, Profile, Messages (`#bmnMsg`,
+   `position:absolute; inset:0`), Spotlight and Inbox. So every page ends at 797.
+3. The Layout Lab option **"Extend app +47pt"** made the shell taller without making the document taller. iOS then cut the
+   shell, and the dock with it, at 797. That is the cut-off dock in your Messages screenshot. If that option is still on on
+   your phone, turn it off: triple-tap the top edge of the screen to open the Lab.
+
+## The fix (iPhone home-screen app only)
+
+**A. The document reaches the bottom of the screen** (`bmn-front.js`)
+- `html` and `body` get an inline `min-height` equal to the physical screen height. That is 844 in portrait, and in
+  landscape the short side of the screen.
+- This only applies when the device is iOS, the app is installed (standalone) and Community is open.
+- Per the reports, a document that is as tall as the screen is what makes WebKit give the app the full screen. Everything
+  then lays out to 844 on its own, and the dock returns to its normal place (20.4pt from the bottom, above the home indicator).
+
+**B. Safety net if a device still reports the short viewport** (`bmn-front.js` + `bmn-front.css`)
+- The app shell and stage are extended to the physical bottom through the existing `window.__bmnExtra` hook in
+  `bmn-fullscreen-js`, so the page itself (feed, Profile, Messages, Spotlight) runs on to the bottom edge.
+- The dock keeps exactly its current physical position, inside the area iOS reports (`--bf-ios-gap` and `--bf-ios-lift`), so it
+  can never be cut off.
+- Scroll areas keep their bottom padding for the dock, so their last items stay reachable above it.
+- The shell is extended only when iOS also reports the home-indicator inset. Without that inset, bars that pad themselves
+  with it could otherwise sit under the indicator.
+- The taller document is never left scrolled; only the keyboard may move it.
+- If a Layout Lab "Extend app" or "100lvh" experiment is on, the Lab wins and bmn-front does not add to it.
+
+**Unchanged**
+- Android, Safari tabs and desktop: none of this code runs there.
+- The dock's size, glass and interactions.
+- The home indicator. No bar or rectangle is added, and no backgrounds were changed for this fix.
+- The background-colour sync from the previous attempt stays only as a fallback colour behind the page.
+
+## Files
+
+| Path | Status |
 |---|---|
-| `html.bmn-community-app, html.bmn-community-app body { background:#000 !important }` | `index.html` line ~9203. This is the rule that wins. |
-| `html.bmn-community-app:not(.lab-blur) #lgtt { … background:#000 !important }` | `index.html` line ~9683 |
-| `html.bmn-community-app body { background:#05070d !important }` | `index.html` line 32 (overridden by 9203) |
+| `bmn-front.js` | MODIFIED (v1.2.0) |
+| `bmn-front.css` | MODIFIED |
+| `tests/lib.js` | MODIFIED (test only) |
+| `tests/front/iphone_env.js` | NEW (test only) |
+| `tests/front/t_bottom.js` | NEW (test only) |
+| `tests/front/t_probe_bottom.js` | NEW (test only) |
+| `tests/front/README.md` | MODIFIED (test only) |
+| `docs/IOS-BOTTOM-SAFE-AREA-FIX.md` | NEW |
 
-BMN's own layers (the feed, page surfaces and dock) paint correctly wherever they cover the screen. iOS, however, paints
-from the **page canvas** (html/body) in two places:
+## Tests
 
-- in any area it leaves outside the page's layout height (the home-screen-app quirk where `innerHeight` is shorter than the screen);
-- around the web view behind the home indicator.
+### Run here (Playwright Chromium emulation; NOT Safari, NOT a real iPhone)
 
-That canvas was `#000`, so the strip was black in light theme and a different black from the dark surface (`#05060d`) in dark theme.
+`tests/front/t_bottom.js`: **89 / 89**.
 
-The other suspects were checked and are **not** what paints the strip in the Community app:
+The real bug is emulated as a 797pt window on an 844pt screen, with a 47pt top inset and a 34pt bottom inset, in the
+installed-app mode. It runs in dark and light, on the feed, Profile, Messages and Spotlight.
+- The document, body, app shell and stage all measure 844.
+- Every full-width page layer at the bottom edge ends at 844 and none stops at 797. Messages (`#bmnMsg`) ends at 844.
+- The dock is 64pt tall at 789, inside the reported area, and the page does not scroll.
+- A forced scroll of the document is undone.
+- When the window then becomes the full 844, the extension is removed and the dock goes back to 20.4pt from the bottom.
+- With no bottom inset reported, the document is still full height but the shell is not extended.
+- With the Layout Lab extension on, the Lab is left in control.
+- The earlier checks also pass: the full-screen app in both themes, a live theme switch, rotation, returning to the app,
+  Safari tab mode, Android and desktop.
 
-- **`bmn-pwa-cross-device-dock-fix`** pads `#bmn-app-root`, which is the personal BMN page, not the Community app.
-- **`bmn-fyp-search-dock-spacing-fix`** positions the old `.app-dock`, which is hidden in the Community app. Its `--lg-dock-space` is already overridden by `bmn-front.css`.
-- **The manifest colours (`#070711`)** only affect the launch splash and the system background. A manifest cannot change with the theme.
-
-None of these was proven redundant, so all were left unchanged.
-
-The previous edge-to-edge attempt also contributed. It stretched `#lgtt` past the viewport (`window.__bmnExtra`), and if
-iOS does not paint below the layout viewport, that pushes the bottom of the dock into a clipped zone. That would match
-"the strip interrupts the dock". **The stretch is withdrawn.**
-
-## 2. Files changed
-
-| Path | Status | What |
-|---|---|---|
-| `bmn-front.js` | MODIFIED (v1.1.0) | The canvas follows the surface at the bottom edge. iOS gap is measured. Stretch withdrawn. |
-| `bmn-front.css` | MODIFIED | `--bf-dock-b` subtracts the measured iOS gap. The value is unchanged everywhere else. |
-| `tests/lib.js` | MODIFIED (test only) | `newUser` accepts `ctx` and `init` options (additive). |
-| `tests/front/iphone_env.js` | NEW (test only) | iPhone 390×844, safe-area insets, `navigator.standalone`. |
-| `tests/front/t_bottom.js` | NEW (test only) | 59-check regression test. |
-| `tests/front/t_probe_bottom.js` | NEW (test only) | Diagnostic that lists what paints the bottom band. |
-| `tests/front/README.md` | MODIFIED (test only) | How to run the new tests. |
-| `docs/IOS-BOTTOM-SAFE-AREA-FIX.md` | NEW | This note. |
-
-Not changed: `index.html`, `manifest.webmanifest`, `bmn-glass/*`, messaging, notifications, Spotlight logic, Settings and the database.
-
-## 3. Before / after behaviour
-
-**Canvas (html, body, #lgtt)**
-
-- **Before:** `#000 !important` in dark and light, regardless of the view.
-- **After:** `bmn-front.js` reads the first opaque surface at the bottom edge of the screen. It skips html, body, `#lgtt` and the dock. It sets that colour as an inline `!important` background on html, body and `#lgtt`.
-  - Light pages use `rgb(243,245,251)`. Dark pages use their own surface, for example `rgb(5,6,13)`. The feed uses the stage colour behind the video.
-  - If nothing opaque is found, it falls back to the theme colour.
-  - It re-runs on: view changes, sheets opening, theme changes (including System mode following the device), rotation, `pageshow`/return to the app, and a 1-second backstop.
-  - When the Community app closes, the inline styles are removed and the original rules apply again.
-  - On desktop, where the stage is a centred column, `#lgtt` is left untouched so the margins keep their look.
-
-**Dock**
-
-- **Before:** `bottom = max(12px, 0.6 × safe-area-bottom)` (20.4 px on a 34 px home indicator). `#lgtt` was stretched by `__bmnExtra`.
-- **After:** the same value whenever iOS gives the page the full screen, so dimensions, glass, indicator and position are unchanged. When iOS leaves a gap below the page (measured as `screen height − max(innerHeight, visualViewport.height)`, only on iOS home-screen apps, only 3–60 px, never while the keyboard is open), the dock offset becomes `max(8px, 20.4px − gap)`. The dock then stays about 42 px above the physical bottom instead of floating higher, and it is never clipped. `#lgtt` is no longer stretched.
-
-The home indicator is not hidden or covered. No HTML bar or rectangle was added, and the dock was not moved up.
-
-## 4. Tests
-
-### Run here (Playwright Chromium emulation; not Safari, not a real device)
+Regression suites:
 
 | Suite | Result |
 |---|---|
-| `tests/front/t_bottom.js`: iPhone standalone dark + light in feed, Discover, Profile, Spotlight and Inbox; live theme switch both ways; rotation; return to app; iOS gap case; Safari browser mode; Android; desktop | **59 / 59** |
-| `tests/front/t_front.js` (front page) | 17 / 17 |
-| `tests/front/t_spotlight.js`: iPhone / Android / desktop | 42 / 36 / 36 |
-| `tests/t1–t5` (messaging) | 27, 20, 23, 17, 15, all passed |
-| `tests/t9_notifications.js` | 65 / 65 |
-| `tests/t11_nav_back.js` | 11 / 11 |
+| Front page | 17 / 17 |
+| Spotlight on iPhone / Android / desktop | 42 / 36 / 36 |
+| Messaging t1–t5 | 27, 20, 23, 17, 15, all passed |
+| Notifications | 65 / 65 |
+| Back navigation | 11 / 11 |
 
-What `t_bottom.js` actually verifies in both themes:
+Limits of the emulator:
+- Chromium cannot reproduce WebKit's short-viewport behaviour itself.
+- It cannot screenshot pixels beyond the reported viewport.
+- So these results prove the layout (sizes and positions), not the final pixels on an iPhone.
 
-- the **computed** `background-color` of html, body and `#lgtt`;
-- the **decoded screenshot pixels** of the bottom 34 px (left of, right of and under the dock), compared with the page above;
-- that the light band is light (luminance > 200) and the dark band is the dark surface (not pure black);
-- that the dock is 64 px tall and sits 12–24 px from the bottom;
-- that `#lgtt` ends at the viewport bottom.
+### Needs a real installed iPhone app (not done here)
 
-### Needs a real device (not done; I have no iPhone or Android here)
+1. Update the files, then fully close the app (swipe it away) and reopen it.
+2. Open the Layout Lab (triple-tap the top edge) and check that "Extend app +47pt", "+34pt" and "100lvh" are **off**. Then read
+   the first lines of the readout:
+   - **Main fix worked:** `inner 390x844` and `screen 390x844`, and `overlay 0→844 stage 0→844`.
+   - **Safety net active:** `inner` still shows 797 while `overlay`/`stage` show `0→844`.
+3. In dark and light, on the feed, Profile, Messages and Spotlight: the page continues behind the home indicator with no
+   separate strip, and the dock is fully visible above the home indicator.
+4. Scroll Profile and Messages to the end: the last items are reachable above the dock.
+5. Open a chat and type: the composer and keyboard behave as before.
+6. Rotate, lock and unlock, and switch apps and come back.
 
-1. iPhone, Home Screen app, **dark** theme: the strip behind the home indicator matches the page in Profile, Discover, Inbox and Spotlight, and the video continues to the bottom on the feed.
-2. Same in **light** theme: there should be no black strip.
-3. Switch the theme in Settings, and with System mode switch iOS appearance in Control Centre, without reopening the app.
-4. Rotate to landscape and back. Lock the phone, unlock it, and swipe away and back to the app.
-5. The dock sits clearly above the home indicator and is not cut off at the bottom.
-6. Safari browser tab (not installed): there should be no black band above Safari's toolbar.
-7. Android Chrome (installed and in the browser) and desktop: unchanged.
+## Remaining iPhone-only uncertainty
 
-## 5. Remaining iPhone-only limitations
+- Part A relies on WebKit giving the full screen once the document is screen-tall. That is reported by other projects but not
+  verified on your device.
+- If it does not happen, part B draws the page under the home indicator. This assumes iOS draws document content there.
+  Your screenshots show the page's background colour there, which suggests the web view does cover it, but only the device
+  can confirm it.
+- If neither works, the remaining option is changing the status bar style from `black-translucent` to `black`. That needs an
+  `index.html` change and a reinstall of the app, and it gives up drawing under the clock. I did not make that change.
 
-- Chromium cannot render pixels outside the layout viewport. The iOS "page shorter than the screen" case is therefore verified through the computed canvas colour and the dock arithmetic, not through screenshot pixels. Only a real iPhone shows the final pixels there.
-- `manifest.webmanifest` `background_color` (`#070711`) cannot follow the theme. It affects the launch splash, and possibly the strip during the first frames before the page script runs.
-- In Safari browser mode, the toolbar and its background are drawn by Safari, not the page.
+## Sources
 
-## Not part of this fix
-
-In light theme, the empty-state heading "No videos yet" on Profile is white on the light page. This is visible in the test screenshots and already exists on main. It is left for the Settings/Profile batch.
+- [kirinnee/ferretry #668](https://github.com/kirinnee/ferretry/pull/668): document min-height fix for the short iOS standalone viewport.
+- [jamesroyston/CleanTube #8](https://github.com/jamesroyston/CleanTube/pull/8): same symptom, `100lvh` approach.
+- [mariusgassen/airtag-sentry #23](https://github.com/mariusgassen/airtag-sentry/pull/23): same symptom, status-bar-style approach.
+- [WebKit bug 301108](https://bugs.webkit.org/show_bug.cgi?id=301108): related iOS 26 viewport/safe-area regression (open).
