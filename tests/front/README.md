@@ -13,7 +13,7 @@ MEDIA_DIR=/path/to/media tests/front/run.sh t_spotlight.js              # Spotli
 DEVICE=android MEDIA_DIR=/path/to/media tests/front/run.sh t_spotlight.js
 DEVICE=desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_spotlight.js
 MEDIA_DIR=/path/to/media tests/front/run.sh t_probe_notch.js            # diagnostic: what paints over an emulated notch
-MEDIA_DIR=/path/to/media tests/front/run.sh t_bottom.js                 # iPhone bottom safe-area band, both themes (59 checks)
+MEDIA_DIR=/path/to/media tests/front/run.sh t_bottom.js                 # iPhone bottom edge: short iOS viewport + safe area, both themes (89 checks)
 MEDIA_DIR=/path/to/media tests/front/run.sh t_probe_bottom.js           # diagnostic: what paints the bottom band
 ```
 
@@ -22,7 +22,8 @@ If `run.sh` reports "Permission denied" (the executable bit can be lost on uploa
 `t_bottom.js` uses `iphone_env.js` (390×844 iPhone, safe-area top 47 / bottom 34, `navigator.standalone = true` for the
 home-screen app). It reads the computed background of `html`, `body` and `#lgtt` and decodes screenshot pixels of the
 bottom 34 px in every view, in dark and light, after a live theme switch, after rotation and after returning to the app.
-It also simulates the iOS case where the page is shorter than the screen (viewport 810 on an 844 screen).
+It also emulates the real installed-app bug, where iOS reports a viewport one status bar short (797 on an 844 screen), and checks
+that the document, app shell, stage and every page layer reach 844 while the dock stays inside the reported viewport.
 
 The iPhone notch is emulated with Chromium's `Emulation.setSafeAreaInsetsOverride` (top 59 px, bottom 34 px).
 That is not iOS Safari: real-device checks are listed in the delivery README.

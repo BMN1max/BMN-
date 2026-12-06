@@ -73,6 +73,8 @@ async function runIphoneStandalone(theme) {
   await view(p, 'feed'); const s = await state(p);
   check(tag + ': dock sits above the home indicator (≥ 12px from the bottom edge), 64px tall', s.dockBottomGap >= 12 && s.dockBottomGap <= 24 && s.dockH === 64, JSON.stringify(s));
   check(tag + ': app is not stretched past the viewport (no clipped dock)', s.lgttBottom === s.H && s.extra === 0, JSON.stringify(s));
+  const vp = await p.evaluate(() => window.BMNFront.viewport());
+  check(tag + ': full-screen viewport: document is screen height, no gap, nothing extended', vp.doc === IPHONE.h && vp.gap === 0 && !vp.extended, JSON.stringify(vp));
   check(tag + ': no page errors', u.errs.length === 0, u.errs.slice(0, 2).join(' || '));
   return u;
 }
@@ -107,16 +109,50 @@ async function runIphoneStandalone(theme) {
   // 2 + 3 + 4: light
   u = await runIphoneStandalone('light'); await u.ctx.close();
 
-  // iOS gap: the page is 34px shorter than the screen (home-screen quirk). Chromium cannot show pixels outside the page, so
-  // this checks what the outside area is painted with (the canvas) and where the dock ends up relative to the physical edge.
+  // The real iPhone bug (installed app, black-translucent status bar): iOS reports a viewport one status bar SHORT
+  // (844 - 47 = 797) while the document is no taller than that. Chromium cannot reproduce WebKit's behaviour, so the short
+  // viewport is emulated (window 797, screen 844) and the LAYOUT is checked: the document and every page layer must reach the
+  // physical bottom (844), the dock must stay inside the reported viewport, and nothing may scroll. Pixels beyond the reported
+  // viewport cannot be screenshotted in Chromium; only a real iPhone shows them.
+  const SHORT = IPHONE.h - IPHONE.top;
+  const layers = p => p.evaluate(() => {
+    const H = innerHeight, W = innerWidth, st = document.getElementById('lgttStage');
+    const big = [...new Set(document.elementsFromPoint(3, H - 3).concat(document.elementsFromPoint(W - 4, H - 3)))].filter(e => st.contains(e) && !e.closest('#lgttDock')).map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width >= W * .9 && r.height >= H * .5);
+    const d = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/)[0] : '');
+    const dk = document.getElementById('lgttDock').getBoundingClientRect(), r = e => Math.round(document.getElementById(e).getBoundingClientRect().bottom);
+    return { H, view: st.dataset.view, api: window.BMNFront.viewport(), docH: Math.round(document.documentElement.getBoundingClientRect().height), bodyMin: getComputedStyle(document.body).minHeight, lgtt: r('lgtt'), stage: r('lgttStage'), short: big.filter(([, b]) => b.bottom < screen.height - 1).map(([e, b]) => d(e) + '→' + Math.round(b.bottom)), n: big.length, dockBottom: Math.round(dk.bottom * 10) / 10, dockH: Math.round(dk.height), scrollY: window.scrollY, msg: (() => { const m = document.querySelector('#bmnMsg'); return m && getComputedStyle(m).display !== 'none' ? Math.round(m.getBoundingClientRect().bottom) : null; })() };
+  });
   for (const theme of ['dark', 'light']) {
-    u = await newUser(U.A, { settle: 3200, theme, scheme: theme, ctx: ctxOpts({ h: IPHONE.h - IPHONE.bottom }), init: standaloneInit });
+    u = await newUser(U.A, { settle: 3200, theme, scheme: theme, ctx: ctxOpts({ h: SHORT }), init: standaloneInit });
     p = u.p; await insets(p, IPHONE.top, IPHONE.bottom, true); await sleep(1800);
-    await view(p, 'profile'); const g = await state(p);
-    check('iOS gap (' + theme + '): the 34px outside the page is painted with the theme surface, not black', g.gap === 34 && g.html === g.surf && (theme === 'light' ? lum(rgb(g.html)) > 200 : near(rgb(g.html), [5, 6, 13], 6)), JSON.stringify(g));
-    check('iOS gap (' + theme + '): dock keeps its distance from the home indicator (not lifted, not clipped)', g.dockBottomGap === 8 && g.lgttBottom === g.H && g.dockBottomGap + g.gap >= 34, JSON.stringify(g));
+    const tag = 'short iOS viewport ' + SHORT + '/' + IPHONE.h + ' (' + theme + ')';
+    for (const v of ['feed', 'profile', 'inbox', 'spotlight']) {
+      await view(p, v); await sleep(500);
+      const L = await layers(p);
+      check(tag + ' / ' + v + ': document, app shell and stage reach the physical bottom (' + IPHONE.h + ')', L.docH === IPHONE.h && L.bodyMin === IPHONE.h + 'px' && L.lgtt === IPHONE.h && L.stage === IPHONE.h && L.api.extended && L.api.gap === IPHONE.top, JSON.stringify(L));
+      check(tag + ' / ' + v + ': every page layer at the bottom runs to the physical bottom (none stops at ' + SHORT + ')', L.n > 0 && L.short.length === 0 && (L.msg === null || L.msg === IPHONE.h), JSON.stringify(L));
+      check(tag + ' / ' + v + ': dock 64px, stays inside the reported viewport (8px above ' + SHORT + '), page does not scroll', L.dockH === 64 && L.dockBottom === SHORT - 8 && L.scrollY === 0, JSON.stringify(L));
+    }
+    // a programmatic scroll of the taller document is undone
+    await p.evaluate(() => window.scrollTo(0, 30)); await sleep(400);
+    check(tag + ': the taller document never stays scrolled', (await p.evaluate(() => window.scrollY)) === 0, '');
+    // WebKit then gives the app the full screen: everything returns to the normal layout, no extension left over
+    await p.setViewportSize({ width: IPHONE.w, height: IPHONE.h }); await p.evaluate(() => window.dispatchEvent(new Event('resize'))); await sleep(1500);
+    await view(p, 'profile'); const F = await layers(p), s2 = await state(p);
+    check(tag + ': when iOS reports the full screen, the extension is removed and the dock is at its normal place', F.api.gap === 0 && !F.api.extended && F.lgtt === IPHONE.h && s2.extra === 0 && Math.abs(s2.dockBottomGap - 20.4) < 0.6 && F.short.length === 0, JSON.stringify({ F, s2 }));
+    check(tag + ': no page errors', u.errs.length === 0, u.errs.slice(0, 2).join(' || '));
     await u.ctx.close();
   }
+  // Short viewport but iOS reports no home-indicator inset: the shell is not extended (bars could sit under the indicator)
+  u = await newUser(U.A, { settle: 3200, theme: 'dark', scheme: 'dark', ctx: ctxOpts({ h: SHORT }), init: standaloneInit });
+  p = u.p; await insets(p, IPHONE.top, 0, true); await sleep(1800); await view(p, 'profile');
+  { const L = await layers(p); check('short viewport without a bottom inset: document still full height, shell not extended, dock visible', L.docH === IPHONE.h && !L.api.extended && L.lgtt === SHORT && L.dockBottom === SHORT - 8, JSON.stringify(L)); }
+  await u.ctx.close();
+  // Layout Lab experiments ("Extend app", "100lvh") switched on: they win, bmn-front does not extend on top of them
+  u = await newUser(U.A, { settle: 3200, theme: 'dark', scheme: 'dark', ctx: ctxOpts({ h: SHORT }), init: standaloneInit + ';try{localStorage.setItem("bmn-lab",JSON.stringify({ext34:true}))}catch(e){}' });
+  p = u.p; await insets(p, IPHONE.top, IPHONE.bottom, true); await sleep(1800); await view(p, 'profile');
+  { const L = await layers(p); check('Layout Lab "Extend app" on: bmn-front leaves the extension to the Lab', !L.api.extended && L.lgtt === SHORT + 34, JSON.stringify(L)); }
+  await u.ctx.close();
 
   // 5: Safari browser mode (not installed): 390x664 page, Safari's own bars around it
   for (const theme of ['dark', 'light']) {
