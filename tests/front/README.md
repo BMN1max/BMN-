@@ -14,6 +14,7 @@ DEVICE=android MEDIA_DIR=/path/to/media tests/front/run.sh t_spotlight.js
 DEVICE=desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_spotlight.js
 MEDIA_DIR=/path/to/media tests/front/run.sh t_probe_notch.js            # diagnostic: what paints over an emulated notch
 MEDIA_DIR=/path/to/media tests/front/run.sh t_bottom.js                 # iPhone bottom edge: short iOS viewport + safe area, both themes (89 checks)
+MEDIA_DIR=/path/to/media tests/front/run.sh t_design.js                 # design phase: feed post age, profile (ordinary vs owner), Settings control centre, both themes (76 checks)
 MEDIA_DIR=/path/to/media tests/front/run.sh t_probe_bottom.js           # diagnostic: what paints the bottom band
 ```
 
