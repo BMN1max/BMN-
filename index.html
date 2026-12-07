@@ -12,6 +12,7 @@ html[data-theme="dark"] .bmn-creator-brand{color:#fff}
 <script id="bmn-creator-brand-js">
 (function(){var OW="d3ee407c-094a-47f0-b5f4-a9e589a4323d";
 window.bmnIsOwnerProfile=function(u){try{if(!u)return false;if(u.id===OW)return true;var s=window.bmnSession;return !!(u.me&&s&&s.user&&s.user.id===OW)}catch(e){return false}};
+window.bmnCreatorMarkSVG=function(){return '<svg class="bp-mark-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M13 31c3-9 8-14 15-16-2 3-2 5 0 7 3-1 5-3 6-6 1 8-3 16-12 18-5 1-8-1-9-3z" fill="currentColor"/></svg>'};
 window.bmnCreatorBrandHTML=function(){return '<div class="bmn-creator-brand" role="note"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".6"/><path d="M13 31c3-9 8-14 15-16-2 3-2 5 0 7 3-1 5-3 6-6 1 8-3 16-12 18-5 1-8-1-9-3z" fill="currentColor" opacity=".9"/></svg><div><b>BMN CREATOR</b><small>Creator \u00b7 Editor \u00b7 Storyteller</small></div></div>'};
 })();
 </script>
@@ -6738,10 +6739,14 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
         </header>
         <div class="lgtt-seg lgtt-seg-wide lgtt-seg-4" id="lgttSetTabs" role="tablist">
           <i class="lgtt-seg-ind"></i>
-          <button type="button" data-stab="account" class="on" role="tab" aria-selected="true">Account</button>
+          <button type="button" data-stab="account" role="tab" aria-selected="false">Account</button>
           <button type="button" data-stab="privacy" role="tab" aria-selected="false">Privacy</button>
           <button type="button" data-stab="notif" role="tab" aria-selected="false">Alerts</button>
           <button type="button" data-stab="app" role="tab" aria-selected="false">App</button>
+          <button type="button" data-stab="filters" role="tab" aria-selected="false">Filters</button>
+          <button type="button" data-stab="appearance" role="tab" aria-selected="false">Appearance</button>
+          <button type="button" data-stab="content" role="tab" aria-selected="false">Playback</button>
+          <button type="button" data-stab="data" role="tab" aria-selected="false">Data</button>
         </div>
         <div class="lgtt-scroll lgtt-set-scroll" id="lgttSetBody"></div>
       </aside>
@@ -7169,6 +7174,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
         '<div class="lgtt-ppflash" aria-hidden="true">' + ico('play') + '</div>' +
         '<div class="lgtt-meta">' +
           '<button type="button" class="lgtt-author" data-act="open-profile" data-u="' + esc(u.id) + '"><span class="lgtt-un">@' + esc(u.handle) + '</span>' + (window.bmnBadgeHTML ? window.bmnBadgeHTML(u) : '') + '</button>' +
+          (p.created_at && isFinite(new Date(p.created_at).getTime()) ? '<time class="lgtt-when" datetime="' + esc(new Date(p.created_at).toISOString()) + '">' + ago(Math.max(0, (Date.now() - new Date(p.created_at).getTime()) / 60000)) + '</time>' : '') +
           '<p class="lgtt-cap">' + capHTML(p.cap || '') + '</p>' +
           ((p.cap || '').length > 70 ? '<button type="button" class="lgtt-cap-more" data-act="cap-more">more</button>' : '') +
           '<div class="lgtt-music' + ((p.music || '').length > 24 ? ' is-long' : '') + '">' + ico('music') + '<span class="mq"><span>' + esc(p.music || 'Original sound') + '</span></span></div>' +
@@ -8059,18 +8065,33 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
       try { const realId = u && (u.me ? (window.bmnSession && window.bmnSession.user && window.bmnSession.user.id) : u.id); R.root.classList.toggle('lgtt-founder-profile', !!(realId && window.bmnFounderOwnerIds && window.bmnFounderOwnerIds.has(String(realId)))); } catch (_) {}
       const myStory = u.me && S.myStories.length;
       const followers = u.followers == null ? null : Number(u.followers) + (!u.me && f ? 1 : 0);
+      /* BMN identity layout (batch 3). Same data and same hooks as before: #lgttProfHead, .lgtt-prof-actions (Owner moderation, Spotlight and
+         Intelligence add their buttons there), data-act buttons, data-stat counters. Only real values are shown; anything missing is left out. */
+      const ownerProf = !!(window.bmnIsOwnerProfile && window.bmnIsOwnerProfile(u));
+      const realProf = (() => { try { const rid = u.me ? (window.bmnSession && window.bmnSession.user && window.bmnSession.user.id) : u.id; return (rid && (window.bmnProfiles || {})[rid]) || {}; } catch (_) { return {}; } })();
+      const hueOf = String(u.id || u.handle || '').split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
+      const joined = (() => { const d = realProf.created_at && new Date(realProf.created_at); return d && isFinite(d.getTime()) ? 'Joined ' + d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : ''; })();
+      const nVideos = POSTS.filter(x => x.u === u.id).length;
+      const facts = [
+        (u.me && S.settings.private ? '<span class="bp-fact bp-private">' + ico('lock') + 'Private account</span>' : ''),
+        (u.link ? '<a class="bp-fact bp-link lgtt-link" href="' + esc(u.linkHref || ('https://' + u.link)) + '" target="_blank" rel="noopener noreferrer">' + ico('link') + esc(u.link) + '</a>' : ''),
+        (nVideos ? '<span class="bp-fact">' + nVideos + (nVideos === 1 ? ' video' : ' videos') + '</span>' : ''),
+        (joined ? '<span class="bp-fact">' + esc(joined) + '</span>' : '')
+      ].filter(Boolean).join('');
+      R.ProfHead.classList.add('bp-head'); R.ProfHead.classList.toggle('bp-is-owner', ownerProf); R.ProfHead.style.setProperty('--bp-h', hueOf);
       R.ProfHead.innerHTML =
-        '<span class="lgtt-avatar-wrap">' + ringSVG(myStory ? S.myStories.length : 0, 0) + avatar(u, 'lgtt-lg') + '</span>' +
-        '<h2>' + esc(u.name) + (window.bmnBadgeHTML ? window.bmnBadgeHTML(u) : '') + '</h2>' +
-        '<div class="lgtt-handle">@' + esc(u.handle) + '</div>' +
-        (u.me && S.settings.private ? '<span class="lgtt-private-tag">' + ico('lock') + 'Private account</span>' : '') +
-        ((window.bmnIsOwnerProfile&&window.bmnIsOwnerProfile(u))?window.bmnCreatorBrandHTML():'<div class="lgtt-stats"><button type="button" class="lgtt-stat" data-stat><b data-to="' + u.following + '">0</b><span>Following</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + followers + '">0</b><span>Followers</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + u.likes + '">0</b><span>Likes</span></button></div>') +
-        '<div class="lgtt-prof-actions">' + (u.me
-          ? '<button type="button" class="lgtt-btn lgtt-pill" data-act="edit-profile">' + ico('edit') + 'Edit profile</button><button type="button" class="lgtt-btn lgtt-pill" data-act="share-profile">' + ico('share') + 'Share profile</button>'
-          : '<button type="button" class="lgtt-btn lgtt-pill' + (f ? '' : ' lgtt-primary') + '" data-act="follow" data-u="' + u.id + '">' + ico(f ? 'usercheck' : 'userplus') + (f ? 'Following' : 'Follow') + '</button><button type="button" class="lgtt-btn lgtt-pill" data-act="message" data-u="' + u.id + '">' + ico('mail') + 'Message</button>') + '</div>' +
-        '<p class="lgtt-bio">' + esc(u.bio || '').replace(/\n/g, '<br>') + '</p>' +
-        (u.link ? '<a class="lgtt-link" href="' + esc(u.linkHref || ('https://' + u.link)) + '" target="_blank" rel="noopener noreferrer">' + ico('link') + esc(u.link) + '</a>' : '') +
-        ''; 
+        '<div class="bp-cover" aria-hidden="true"><span class="bp-watermark">' + (ownerProf ? 'BMN' : esc((u.name || u.handle || 'B').trim().charAt(0).toUpperCase())) + '</span></div>' +
+        '<div class="bp-idrow"><span class="lgtt-avatar-wrap bp-avatar">' + ringSVG(myStory ? S.myStories.length : 0, 0) + avatar(u, 'lgtt-lg') + '</span>' +
+          '<div class="bp-id"><h2 class="bp-name">' + esc(u.name) + (window.bmnBadgeHTML ? window.bmnBadgeHTML(u) : '') + '</h2>' +
+          '<div class="lgtt-handle bp-handle">@' + esc(u.handle) + '</div></div></div>' +
+        (ownerProf ? '<p class="bp-roles">' + (window.bmnCreatorMarkSVG ? window.bmnCreatorMarkSVG() : '') + '<span>Creator</span><i>·</i><span>Editor</span><i>·</i><span>Storyteller</span></p>' : '') +
+        ((u.bio || '').trim() ? '<p class="lgtt-bio bp-bio">' + esc(u.bio).replace(/\n/g, '<br>') + '</p>' : '') +
+        (facts ? '<div class="bp-facts">' + facts + '</div>' : '') +
+        (ownerProf ? '' : '<div class="lgtt-stats bp-stats"><button type="button" class="lgtt-stat" data-stat><b data-to="' + u.following + '">0</b><span>Following</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + followers + '">0</b><span>Followers</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + u.likes + '">0</b><span>Likes</span></button></div>') +
+        '<div class="lgtt-prof-actions bp-actions">' + (u.me
+          ? '<button type="button" class="lgtt-btn lgtt-pill bp-primary" data-act="edit-profile">' + ico('edit') + 'Edit profile</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="share-profile">' + ico('share') + 'Share profile</button>'
+          : '<button type="button" class="lgtt-btn lgtt-pill bp-primary' + (f ? '' : ' lgtt-primary') + '" data-act="follow" data-u="' + u.id + '">' + ico(f ? 'usercheck' : 'userplus') + (f ? 'Following' : 'Follow') + '</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="message" data-u="' + u.id + '">' + ico('mail') + 'Message</button>') +
+          '<span class="bp-tools-label">Owner tools</span></div>';
       $$('[data-to]', R.ProfHead).forEach(n => { const value = Number(n.dataset.to); if (Number.isFinite(value) && value >= 0) countUp(n, value); else n.textContent = '—'; });
       $('#lgttProfBarTitle').textContent = '@' + u.handle; R.ProfMenu.style.visibility = u.me ? '' : 'hidden';
     }
@@ -8086,17 +8107,19 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     function renderTabs() {
       const u = user(), tabs = [['posts', 'grid', 'Posts']].concat(u.me ? [['reposts', 'repeat', 'Reposts'], ['liked', 'heart', 'Liked'], ['saved', 'lock', 'Favourites']] : []);
       if (!tabs.some(t => t[0] === ptab)) ptab = 'posts';
-      R.ProfTabs.innerHTML = '<i class="lgtt-seg-ind"></i>' + tabs.map(t => '<button type="button" role="tab" class="' + (t[0] === ptab ? 'on' : '') + '" data-ptab="' + t[0] + '" aria-selected="' + (t[0] === ptab) + '" aria-label="' + t[2] + '">' + ico(t[1]) + '</button>').join('');
+      R.ProfTabs.innerHTML = '<i class="lgtt-seg-ind"></i>' + tabs.map(t => '<button type="button" role="tab" class="' + (t[0] === ptab ? 'on' : '') + '" data-ptab="' + t[0] + '" aria-selected="' + (t[0] === ptab) + '" aria-label="' + t[2] + '">' + ico(t[1]) + '<span class="bp-tab-l">' + t[2] + '</span></button>').join('');
       requestAnimationFrame(() => moveInd(R.ProfTabs));
     }
     function renderGrid() {
       const list = postsFor(ptab), u = user();
-      R.ProfGrid.innerHTML = list.length ? list.map((p, i) => Discover.tile(p, i, u.me && ptab === 'posts' && p.id === 'p3')).join('')
-        : '<div class="lgtt-empty" style="grid-column:1/-1">' + ico(ptab === 'liked' ? 'heart' : ptab === 'saved' ? 'bookmark' : 'grid') + '<b>' + (ptab === 'posts' ? 'No videos yet' : 'Nothing here yet') + '</b><span>' + (ptab === 'liked' ? 'Videos you like will show up here.' : ptab === 'saved' ? 'Tap the bookmark on any video to save it.' : ptab === 'reposts' ? 'Reposted videos appear here.' : 'Videos will appear here.') + '</span></div>';
+      R.ProfGrid.classList.toggle('bp-mosaic', list.length >= 3);
+      R.ProfGrid.classList.remove('bp-swap'); void R.ProfGrid.offsetWidth; R.ProfGrid.classList.add('bp-swap');
+      R.ProfGrid.innerHTML = (list.length && ptab !== 'posts' ? '<p class="bp-note">' + ico('lock') + 'Only you can see this tab.</p>' : '') + (list.length ? list.map((p, i) => Discover.tile(p, i, u.me && ptab === 'posts' && p.id === 'p3')).join('')
+        : '<div class="lgtt-empty" style="grid-column:1/-1">' + ico(ptab === 'liked' ? 'heart' : ptab === 'saved' ? 'bookmark' : 'grid') + '<b>' + (ptab === 'posts' ? 'No videos yet' : 'Nothing here yet') + '</b><span>' + (ptab === 'liked' ? 'Videos you like will show up here.' : ptab === 'saved' ? 'Tap the bookmark on any video to save it.' : ptab === 'reposts' ? 'Reposted videos appear here.' : 'Videos will appear here.') + '</span></div>');
     }
     function render(id) { uid = id || uid; renderHead(); renderBmn(); renderTabs(); renderGrid(); R.ProfScroll.scrollTop = 0; setTimeout(() => { wobble(R.ProfHead, { amp: 0.7, rot: 0.2 }); wobble(R.Bmn, { amp: 0.7, rot: -0.2 }); }, 350); }
     function bind() {
-      R.ProfTabs.addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (!b) return; ptab = b.dataset.ptab; $$('[data-ptab]', R.ProfTabs).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); moveInd(R.ProfTabs); haptic('select'); renderGrid(); wobble(R.ProfGrid, { amp: 0.4, rot: 0 }); });
+      R.ProfTabs.addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (!b) return; ptab = b.dataset.ptab; $$('[data-ptab]', R.ProfTabs).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); moveInd(R.ProfTabs); haptic('select'); renderGrid(); });
       R.ProfHead.addEventListener('click', e => { const s = e.target.closest('[data-stat]'); if (s) wobble(s, { amp: 2, rot: 3 }); });
       scrollWobble(R.ProfScroll, () => [R.ProfHead, R.Bmn][Math.round(Math.random())], { amp: 0.7, rot: 0.2 });
     }
@@ -8107,53 +8130,109 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
      3.12c SETTINGS — slide-out drawer: Account · Privacy · Alerts · App
      --------------------------------------------------------------- */
   const Settings = (() => {
-    let tab = 'account';
+    let tab = 'hub';
     const T = (key, icon, c1, c2, title, desc) => ({ t: 'toggle', key, icon, c1, c2, title, desc });
     const O = (key, icon, c1, c2, title, desc, choices) => ({ t: 'opts', key, icon, c1, c2, title, desc, choices });
     const L = (id, icon, c1, c2, title, desc, val, danger) => ({ t: 'link', id, icon, c1, c2, title, desc, val, danger });
+    /* honest labels: a row is either live, saved on this device only, or not available yet */
+    const DEV = r => Object.assign(r, { tag: 'This device only', tagk: 'dev' });
+    const NA = r => Object.assign(r, { tag: 'Not available yet', tagk: 'na' });
+    const AREAS = [
+      { id: 'account', title: 'Account', icon: 'user', c1: '#58aaff', c2: '#9b6bff' },
+      { id: 'privacy', title: 'Privacy & security', icon: 'shield', c1: '#3ddc84', c2: '#59f1e6' },
+      { id: 'filters', title: 'Blocked & filters', icon: 'ban', c1: '#ff5c8a', c2: '#ff8a5c' },
+      { id: 'notif', title: 'Notifications', icon: 'bell', c1: '#ffd166', c2: '#ff8a5c' },
+      { id: 'appearance', title: 'Appearance & accessibility', icon: 'sliders', c1: '#b18cff', c2: '#58aaff' },
+      { id: 'content', title: 'Playback', icon: 'play', c1: '#59f1e6', c2: '#58aaff' },
+      { id: 'data', title: 'Storage & data', icon: 'download', c1: '#58aaff', c2: '#9b6bff' },
+      { id: 'app', title: 'Help, install & about', icon: 'info', c1: '#8a93b8', c2: '#5a6290' }
+    ];
+    const NOTES = {
+      privacy: 'Choices marked “This device only” are saved here and are not enforced for other people yet. Choices marked “Not available yet” do nothing.',
+      appearance: 'Appearance and accessibility choices are saved on this device.',
+      content: 'Playback choices are saved on this device.'
+    };
+    /* the signed-in member; falls back to the account's profile record while the app identity is still the guest placeholder */
+    function meNow() {
+      const su = window.bmnSession && window.bmnSession.user, p = su && (window.bmnProfiles || {})[su.id];
+      if (p && (!ME.handle || ME.handle === 'guest')) return Object.assign({}, ME, { name: p.display_name || p.full_name || p.username || ME.name, handle: p.username || ME.handle, avatar: p.avatar_display_url || ME.avatar });
+      return ME;
+    }
+    const themeMode = () => document.documentElement.dataset.bmnThemeMode || 'system';
+    const modeLabel = m => m === 'light' ? 'Light' : m === 'dark' ? 'Dark' : 'System';
+    function summary(id) {
+      const st = S.settings, em = window.bmnSession && window.bmnSession.user && window.bmnSession.user.email;
+      if (id === 'account') return em || 'Not signed in';
+      if (id === 'privacy') return 'Discoverability, interactions, safety';
+      if (id === 'filters') return S.blocked.length + ' blocked · ' + S.filterWords.length + ' hidden keyword' + (S.filterWords.length === 1 ? '' : 's');
+      if (id === 'notif') { try { return window.BMNNotify ? window.BMNNotify.statusText() : 'Sign in to manage notifications.'; } catch (_) { return 'Alerts and push'; } }
+      if (id === 'appearance') return modeLabel(themeMode()) + (st.highContrast ? ' · High contrast' : '') + (st.reduceMotion ? ' · Reduced motion' : '');
+      if (id === 'content') return 'Autoplay ' + (st.autoplay ? 'on' : 'off') + ' · Sound ' + (st.sound ? 'on' : 'off');
+      if (id === 'data') return 'Free up space, export, reset';
+      return 'Install, help, terms';
+    }
     function groups() {
-      const u = ME;
+      const u = meNow();
       if (tab === 'account') return [
- { prof: true },
- { h: 'Account', rows: [L('edit', 'user', '#58aaff', '#9b6bff', 'Display name', '', u.name), L('edit', 'sliders', '#59f1e6', '#58aaff', 'Username', '', '@' + u.handle), L('email', 'mail', '#ffd166', '#ff8a5c', 'Email', '', (window.bmnSession && window.bmnSession.user && window.bmnSession.user.email) || 'Not signed in'), L('pw', 'key', '#ffd166', '#ff8a5c', 'Password', '', 'Change'),
- L('verify', 'check', '#2dd4bf', '#0f766e', 'Get BMN verified', 'Request a verification badge', ''),
- ...(window.bmnIsOwner ? [L('owner', 'shield', '#f0cf7a', '#b98a2e', 'Owner console', 'Moderation, reports and verification', '')] : []),
- O('language', 'globe', '#b18cff', '#58aaff', 'Language', '', ['English', 'Pidgin', 'Yoruba'])] },
- { h: 'Session', rows: [L('switch', 'users', '#58aaff', '#59f1e6', 'Switch account', 'Sign out and sign in to another account', ''), L('logout', 'logout', '#ff8a5c', '#ff5c8a', 'Log out', 'Sign out of BMN on this device', ''), L('delete', 'trash', '#ff3b5c', '#ff6a88', 'Delete account', 'Permanently delete your account and data', '', true)] }
- ];
- if (tab === 'privacy') return [
-        { h: 'Discoverability', rows: [T('private', 'lock', '#58aaff', '#9b6bff', 'Private account', 'Saved on this device only. Not enforced for other people yet.'), T('suggest', 'users', '#59f1e6', '#58aaff', 'Suggest account to others', 'Saved on this device only. Not enforced for other people yet.'), T('activity', 'live', '#3ddc84', '#59f1e6', 'Activity status', 'Saved on this device only. Not enforced for other people yet.')] },
-        { h: 'Interactions', rows: [O('whoComment', 'comment', '#ffd166', '#ff8a5c', 'Who can comment', 'Saved on this device only. Not enforced for other people yet.', ['everyone', 'friends', 'none']), O('whoMessage', 'mail', '#b18cff', '#ff5c8a', 'Who can message me', 'Saved on this device only. Not enforced for other people yet.', ['everyone', 'friends', 'none']), T('downloads', 'download', '#58aaff', '#59f1e6', 'Allow downloads', 'Saved on this device only. Not enforced for other people yet.')] },
-        { h: 'Safety', rows: [T('twoStep', 'shield', '#3ddc84', '#59f1e6', 'Two-step verification', 'Not available yet. This switch does not secure your login.'), T('loginAlerts', 'bell', '#ffd166', '#ff8a5c', 'Login alerts', 'Not available yet. No alerts are sent.')] },
-        { kw: true }, { blocked: true },
-        { h: 'Data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Request a copy of your information', ''), L('policy', 'info', '#59f1e6', '#58aaff', 'Privacy policy', '', '')] }
+        { prof: true },
+        { h: 'Personal info', rows: [L('edit', 'user', '#58aaff', '#9b6bff', 'Display name', '', u.name), L('edit', 'sliders', '#59f1e6', '#58aaff', 'Username', '', '@' + u.handle), L('email', 'mail', '#ffd166', '#ff8a5c', 'Email', '', (window.bmnSession && window.bmnSession.user && window.bmnSession.user.email) || 'Not signed in'), L('pw', 'key', '#ffd166', '#ff8a5c', 'Password', '', 'Change')] },
+        { h: 'Verification & status', rows: [L('verify', 'check', '#2dd4bf', '#0f766e', 'Get BMN verified', 'Request a verification badge', ''), ...(window.bmnIsOwner ? [L('owner', 'shield', '#f0cf7a', '#b98a2e', 'Owner console', 'Moderation, reports and verification', '')] : [])] },
+        { h: 'Session', rows: [L('switch', 'users', '#58aaff', '#59f1e6', 'Switch account', 'Sign out and sign in to another account', ''), L('logout', 'logout', '#ff8a5c', '#ff5c8a', 'Log out', 'Sign out of BMN on this device', ''), L('delete', 'trash', '#ff3b5c', '#ff6a88', 'Delete account', 'Permanently delete your account and data', '', true)] }
       ];
+      if (tab === 'privacy') return [
+        { h: 'Discoverability', rows: [DEV(T('private', 'lock', '#58aaff', '#9b6bff', 'Private account', '')), DEV(T('suggest', 'users', '#59f1e6', '#58aaff', 'Suggest account to others', '')), DEV(T('activity', 'live', '#3ddc84', '#59f1e6', 'Activity status', ''))] },
+        { h: 'Interactions', rows: [DEV(O('whoComment', 'comment', '#ffd166', '#ff8a5c', 'Who can comment', '', ['everyone', 'friends', 'none'])), DEV(O('whoMessage', 'mail', '#b18cff', '#ff5c8a', 'Who can message me', '', ['everyone', 'friends', 'none'])), DEV(T('downloads', 'download', '#58aaff', '#59f1e6', 'Allow downloads', ''))] },
+        { h: 'Safety', rows: [NA(T('twoStep', 'shield', '#3ddc84', '#59f1e6', 'Two-step verification', 'This switch does not secure your login.')), NA(T('loginAlerts', 'bell', '#ffd166', '#ff8a5c', 'Login alerts', 'No alerts are sent.'))] }
+      ];
+      if (tab === 'filters') return [{ kw: true }, { blocked: true }];
       if (tab === 'notif') { try { window.BMNNotify && window.BMNNotify.syncFlags(S.settings); } catch (_) {} const ns = window.BMNNotify ? window.BMNNotify.statusText() : 'Sign in to manage notifications.'; return [{ h: 'Push notifications', rows: [T('notif', 'bell', '#58aaff', '#9b6bff', 'Push notifications', ns), L('pushtest', 'bell', '#59f1e6', '#58aaff', 'Send a test to this device', 'Checks that alerts reach you when BMN is closed', '')] }, { h: 'What to notify me about', rows: [T('nLikes', 'heart', '#ff5c8a', '#ff2d6f', 'Likes', ''), T('nComments', 'comment', '#59f1e6', '#58aaff', 'Comments', ''), T('nMentions', 'comment', '#b18cff', '#9b6bff', 'Mentions', ''), T('nReposts', 'repeat', '#59f1e6', '#3ddc84', 'Reposts', ''), T('nFollows', 'userplus', '#b18cff', '#58aaff', 'New followers', ''), T('nMessages', 'mail', '#ffd166', '#ff8a5c', 'Direct messages', 'Never shows the message text'), T('nSystem', 'info', '#58aaff', '#59f1e6', 'BMN announcements', 'Important security notices are always delivered')] }]; }
-      return [
-        { h: 'Feel', rows: [T('haptics', 'vibrate', '#b18cff', '#58aaff', 'Haptic feedback', HAS_VIBRATE ? 'Short pulses on taps, double pulse on likes' : 'This browser has no Vibration API (iOS Safari) — a subtle visual pulse is used instead'), T('wobble', 'zap', '#59f1e6', '#58aaff', 'Glass wobble', 'Springy physical motion on glass panels'), T('reduceMotion', 'eyeoff', '#8a93b8', '#5a6290', 'Reduce motion', 'Calmer animations everywhere')] },
-        { h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show captions when available'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Data saver', 'Lighter blur and effects')] },
-        { h: 'Accessibility', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read')] },
-        { h: 'Cache & data', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', ''), L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] },
- { h: 'Support & about', rows: [L('help', 'info', '#59f1e6', '#58aaff', 'Help center', '', ''), L('policy', 'shield', '#3ddc84', '#59f1e6', 'Privacy center', '', ''), L('terms', 'info', '#58aaff', '#9b6bff', 'Terms and policies', '', ''), L('about', 'info', '#58aaff', '#59f1e6', 'About BMN', '', 'v18')] }
- ];
+      if (tab === 'appearance') return [
+        { theme: true },
+        { h: 'Motion & feel', rows: [T('haptics', 'vibrate', '#b18cff', '#58aaff', 'Haptic feedback', HAS_VIBRATE ? 'Short pulses on taps, double pulse on likes' : 'This browser has no Vibration API (iOS Safari) — a subtle visual pulse is used instead'), T('wobble', 'zap', '#59f1e6', '#58aaff', 'Glass wobble', 'Springy physical motion on glass panels'), T('reduceMotion', 'eyeoff', '#8a93b8', '#5a6290', 'Reduce motion', 'Calmer animations everywhere')] },
+        { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Data saver', 'Lighter blur and effects')] },
+        { h: 'Language', rows: [NA(O('language', 'globe', '#b18cff', '#58aaff', 'Language', 'BMN is shown in English. This choice is saved but changes nothing yet.', ['English', 'Pidgin', 'Yoruba']))] }
+      ];
+      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), NA(T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Videos have no caption tracks yet, so this switch changes nothing.'))] }];
+      if (tab === 'data') return [
+        { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
+        { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
+      ];
+      return [{ h: 'Support & about', rows: [L('help', 'info', '#59f1e6', '#58aaff', 'Help center', '', ''), L('policy', 'shield', '#3ddc84', '#59f1e6', 'Privacy center', '', ''), L('terms', 'info', '#58aaff', '#9b6bff', 'Terms and policies', '', ''), L('about', 'info', '#58aaff', '#59f1e6', 'About BMN', '', 'v18')] }];
     }
     function rowHTML(r) {
-      const ic = '<span class="lgtt-set-ic" style="--c1:' + r.c1 + ';--c2:' + r.c2 + '">' + ico(r.icon) + '</span>', txt = '<span class="lgtt-set-txt"><strong>' + esc(r.title) + '</strong>' + (r.desc ? '<small>' + esc(r.desc) + '</small>' : '') + '</span>';
+      const ic = '<span class="lgtt-set-ic" style="--c1:' + r.c1 + ';--c2:' + r.c2 + '">' + ico(r.icon) + '</span>', txt = '<span class="lgtt-set-txt"><strong>' + esc(r.title) + (r.tag ? '<em class="bs-tag bs-tag-' + r.tagk + '">' + esc(r.tag) + '</em>' : '') + '</strong>' + (r.desc ? '<small>' + esc(r.desc) + '</small>' : '') + '</span>';
       if (r.t === 'toggle') return '<div class="lgtt-set-row">' + ic + txt + '<button type="button" class="lgtt-switch" role="switch" aria-label="' + esc(r.title) + '" aria-checked="' + !!S.settings[r.key] + '" data-set="' + r.key + '" data-haptic="none"></button></div>';
       if (r.t === 'opts') return '<div class="lgtt-set-row">' + ic + txt + '<span class="lgtt-opts" data-opt="' + r.key + '">' + r.choices.map(c => '<button type="button" class="' + (S.settings[r.key] === c ? 'on' : '') + '" data-v="' + c + '">' + (c === 'none' ? 'No one' : c[0].toUpperCase() + c.slice(1)) + '</button>').join('') + '</span></div>';
       return '<button type="button" class="lgtt-set-row' + (r.danger ? ' danger' : '') + '" data-link="' + esc(r.id) + '">' + ic + txt + '<span class="lgtt-set-val">' + esc(r.val || '') + ico('chev-r') + '</span></button>';
     }
+    function hubHTML() {
+      const me = meNow(), owner = !!window.bmnIsOwner;
+      const tile = a => '<button type="button" class="bs-tile" data-area="' + a.id + '" style="--c1:' + a.c1 + ';--c2:' + a.c2 + '"><span class="bs-tile-in"><span class="bs-ic">' + ico(a.icon) + '</span><strong>' + esc(a.title) + '</strong><small>' + esc(summary(a.id)) + '</small></span></button>';
+      return '<div class="bs-hub"><section class="bs-id' + (owner ? ' is-owner' : '') + '">' + avatar(me, 'lgtt-md') + '<div class="bs-id-t"><strong>' + esc(me.name) + '</strong><small>@' + esc(me.handle) + '</small>' + (owner ? '<span class="bs-id-badge">BMN owner</span>' : '') + '</div><button type="button" class="bs-id-edit" data-link="edit"><span>Edit profile</span></button></section>' +
+        '<div class="bs-grid">' + AREAS.map(tile).join('') + '</div>' +
+        (owner ? '<button type="button" class="bs-tile bs-wide bs-owner" data-link="owner" style="--c1:#f0cf7a;--c2:#b98a2e"><span class="bs-tile-in"><span class="bs-ic">' + ico('shield') + '</span><strong>Owner console</strong><small>Moderation, reports and verification</small></span></button>' : '') +
+        '<p class="lgtt-foot">Account details are saved to your account. Anything marked “This device only” is stored on this device.</p></div>';
+    }
     function render() {
+      const area = AREAS.find(a => a.id === tab), h2 = R.Settings.querySelector('.lgtt-over-h h2');
+      if (h2) h2.textContent = area ? area.title : 'Settings';
+      R.Settings.dataset.setArea = tab;
+      if (tab === 'hub') { R.SetBody.innerHTML = hubHTML(); return; }
       let n = 0;
       R.SetBody.innerHTML = groups().map(g => {
         const i = n++;
-        if (g.prof) return '<div class="lgtt-set-group" style="--n:' + i + '"><div class="lgtt-set-card lgtt-glass"><div class="lgtt-set-prof">' + avatar(ME, 'lgtt-md') + '<div style="flex:1"><strong>' + esc(ME.name) + '</strong><small>@' + esc(ME.handle) + '</small></div><button type="button" class="lgtt-btn lgtt-pill lgtt-sm" data-link="edit">Edit</button></div></div></div>';
+        if (g.prof) { const me = meNow(); return '<div class="lgtt-set-group" style="--n:' + i + '"><div class="lgtt-set-card lgtt-glass"><div class="lgtt-set-prof">' + avatar(me, 'lgtt-md') + '<div style="flex:1"><strong>' + esc(me.name) + '</strong><small>@' + esc(me.handle) + '</small></div><button type="button" class="lgtt-btn lgtt-pill lgtt-sm" data-link="edit">Edit</button></div></div></div>'; }
+        if (g.theme) { const m = themeMode(); return '<div class="lgtt-set-group" style="--n:' + i + '"><h4>Theme</h4><div class="lgtt-set-card lgtt-glass"><div class="lgtt-set-row"><span class="lgtt-set-ic" style="--c1:#b18cff;--c2:#58aaff">' + ico('sliders') + '</span><span class="lgtt-set-txt"><strong>Appearance</strong><small>System follows your device.</small></span><span class="lgtt-opts" data-theme-opts>' + ['system', 'light', 'dark'].map(x => '<button type="button" class="' + (m === x ? 'on' : '') + '" data-tm="' + x + '">' + modeLabel(x) + '</button>').join('') + '</span></div></div></div>'; }
         if (g.kw) return '<div class="lgtt-set-group" style="--n:' + i + '"><h4>Comment filter</h4><div class="lgtt-set-card lgtt-glass"><div class="lgtt-set-row" style="border:0"><span class="lgtt-set-ic" style="--c1:#ff5c8a;--c2:#ff8a5c">' + ico('ban') + '</span><span class="lgtt-set-txt"><strong>Hide comments with keywords</strong><small>Hidden in every comment drawer</small></span></div>' +
           '<div class="lgtt-kw">' + (S.filterWords.map((w, k) => '<span>' + esc(w) + '<button type="button" data-kw-del="' + k + '" aria-label="Remove ' + esc(w) + '">' + ico('x') + '</button></span>').join('') || '<small style="color:var(--lg-fg-3)">No keywords yet</small>') + '</div>' +
           '<form class="lgtt-kw-add" id="lgttKwForm"><input id="lgttKwInput" maxlength="24" placeholder="Add a keyword…" aria-label="New keyword"><button type="submit" class="lgtt-btn lgtt-pill lgtt-sm lgtt-primary">Add</button></form></div></div>';
         if (g.blocked) return '<div class="lgtt-set-group" style="--n:' + i + '"><h4>Blocked accounts</h4><div class="lgtt-set-card lgtt-glass">' + (S.blocked.length ? S.blocked.map(b => '<div class="lgtt-set-row"><span class="lgtt-set-ic" style="--c1:#8a93b8;--c2:#5a6290">' + ico('ban') + '</span><span class="lgtt-set-txt"><strong>@' + esc(b) + '</strong></span><button type="button" class="lgtt-btn lgtt-pill lgtt-sm" data-unblock="' + esc(b) + '">Unblock</button></div>').join('') : '<div class="lgtt-set-row"><span class="lgtt-set-txt"><small>You have not blocked anyone.</small></span></div>') + '</div></div>';
         return '<div class="lgtt-set-group" style="--n:' + i + '"><h4>' + esc(g.h) + '</h4><div class="lgtt-set-card lgtt-glass">' + g.rows.map(rowHTML).join('') + '</div></div>';
-      }).join('') + (tab === 'app' ? '<p class="lgtt-foot">Preferences on this tab are saved on this device. Account details are saved to your account.</p>' : '');
+      }).join('') + (NOTES[tab] ? '<p class="lgtt-foot">' + esc(NOTES[tab]) + '</p>' : '');
+    }
+    function setTab(id) {
+      tab = id; $$('#lgttSetTabs button').forEach(x => { const on = x.dataset.stab === id; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+      render(); R.SetBody.scrollTop = 0;
     }
     function apply() { App.applySettings(); Profile.refreshHead(); }
     function link(id) {
@@ -8178,7 +8257,13 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
       Stories.render(); Feed.build(Feed.mode()); render(); Profile.render(ME.id); Dm.badge(); haptic('success');
     }
     function bind() {
-      $('#lgttSetTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (!b) return; tab = b.dataset.stab; $$('#lgttSetTabs button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); moveInd($('#lgttSetTabs')); haptic('select'); render(); R.SetBody.scrollTop = 0; });
+      $('#lgttSetTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (!b) return; haptic('select'); setTab(b.dataset.stab); });
+      /* inside an area, the header back arrow returns to the settings home; from the home it closes settings as before */
+      R.Settings.addEventListener('click', e => { const b = e.target.closest('.lgtt-over-h [data-act="close-layer"]'); if (!b || tab === 'hub') return; e.stopPropagation(); e.preventDefault(); haptic('tap'); setTab('hub'); }, true);
+      R.SetBody.addEventListener('click', e => {
+        const ar = e.target.closest('[data-area]'); if (ar) { haptic('select'); setTab(ar.dataset.area); return; }
+        const tm = e.target.closest('[data-tm]'); if (tm) { window.bmnApplyAppearance && window.bmnApplyAppearance(tm.dataset.tm); $$('[data-tm]', tm.parentElement).forEach(x => x.classList.toggle('on', x === tm)); haptic('select'); }
+      });
       R.SetBody.addEventListener('click', e => {
         const sw = e.target.closest('[data-set]');
         if (sw) { const k = sw.dataset.set; S.settings[k] = !S.settings[k]; save(); sw.setAttribute('aria-checked', S.settings[k]); wobble(sw.closest('.lgtt-set-row'), { amp: 0.6, rot: 0.1 }); haptic(S.settings[k] ? 'success' : 'tap'); if (k === 'haptics' && S.settings.haptics) { lastHap = 0; haptic('success'); } if (window.BMNNotify && /^(notif|nLikes|nComments|nMentions|nReposts|nFollows|nMessages|nSystem)$/.test(k)) { window.BMNNotify.onToggle(k, S.settings[k], sw, v => { S.settings[k] = v; save(); }).then(() => { if (k === 'notif') render(); }); } apply(); return; }
@@ -8190,7 +8275,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
       R.SetBody.addEventListener('submit', e => { if (e.target.id !== 'lgttKwForm') return; e.preventDefault(); const v = $('#lgttKwInput').value.trim(); if (!v) return; if (!S.filterWords.includes(v)) S.filterWords.push(v); save(); haptic('success'); render(); $('#lgttKwInput').focus(); });
       scrollWobble(R.SetBody, () => R.SetBody.querySelector('.lgtt-set-card'), { amp: 0.6, rot: 0.1 });
     }
-    return { render, bind, open() { tab = 'account'; $$('#lgttSetTabs button').forEach(x => { const on = x.dataset.stab === 'account'; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); render(); openLayer(R.Settings, { kind: 'over' }); requestAnimationFrame(() => moveInd($('#lgttSetTabs'))); } };
+    return { render, bind, open() { setTab('hub'); openLayer(R.Settings, { kind: 'over' }); } };
   })();
 
   const Edit = {
@@ -8816,6 +8901,7 @@ function applyAppearance(mode,save=true){
  const b=$('#bmnThemeToggleV17');if(b){b.textContent=selected==='system'?'◐ System · '+(resolved==='light'?'Light':'Dark'):selected==='light'?'☾ Light':'☀ Dark';b.setAttribute('aria-label','Appearance '+selected)}
  const select=$('#bmnThemeModeSelectV17');if(select)select.value=selected;
 }
+window.bmnApplyAppearance=applyAppearance;
 function watchSystem(){if(appearanceListener)appearanceListener.removeEventListener?.('change',appearanceListener);if(!window.matchMedia)return;const mq=matchMedia('(prefers-color-scheme: light)');appearanceListener=()=>{if((root.dataset.bmnThemeMode||'system')==='system')applyAppearance('system',false)};mq.addEventListener?.('change',appearanceListener);if(!mq.addEventListener)mq.addListener?.(appearanceListener)}
 function installAppearance(){
  const panel=$('#lgttSettings'),body=$('#lgttSetBody');if(!panel||!body)return;
