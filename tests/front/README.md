@@ -16,6 +16,7 @@ MEDIA_DIR=/path/to/media tests/front/run.sh t_probe_notch.js            # diagno
 MEDIA_DIR=/path/to/media tests/front/run.sh t_bottom.js                 # iPhone bottom edge: short iOS viewport + safe area, both themes (89 checks)
 MEDIA_DIR=/path/to/media tests/front/run.sh t_design.js                 # design phase: feed post age, profile (ordinary vs owner), Settings control centre, both themes (76 checks)
 MEDIA_DIR=/path/to/media tests/front/run.sh t_probe_bottom.js           # diagnostic: what paints the bottom band
+MEDIA_DIR=/path/to/media tests/front/run.sh t_messaging_v2.js          # Messages redesign: Inbox, chat, swipe-back (CDP touch), history back, scroll memory, iPhone/Android/desktop, dark/light, reduced motion (108 checks)
 ```
 
 If `run.sh` reports "Permission denied" (the executable bit can be lost on upload), run it as `bash tests/front/run.sh …`.
@@ -31,3 +32,8 @@ That is not iOS Safari: real-device checks are listed in the delivery README.
 
 Database side (migration 004) is tested separately against a disposable local PostgreSQL:
 `spotlight/db/run_trends_tests.sh`.
+
+`t_messaging_v2.js` uses `msg_seed.js` (synthetic conversations, a 40-message thread, an image message) and re-seeds the fixture for every
+device/theme combination. Swipes are synthesised with the Chrome DevTools protocol (`Input.dispatchTouchEvent`), which produces genuine
+touch pointer events in Chromium. That is emulation: it is NOT iOS Safari and NOT an Android phone. See docs/MESSAGING-REDESIGN.md for the
+checks that still need a real device.
