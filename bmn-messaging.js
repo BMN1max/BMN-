@@ -39,7 +39,7 @@
     convs: new Map(), groups: new Map(), unreadTotal: 0, unreadFrom: null, newBelow: 0, tmp: 0, rpcInbox: null,
     ch: null, chUser: null, tick: 0, lastRT: 0, imgUrls: new Map(), query: '', lastList: 0, pollBusy: false, markTimer: 0,
     cap: { actions: null, groups: null, privacy: null, probed: 0 },
-    set: null, cs: new Map(), pres: new Map(), react: new Map(), pins: [], reqs: new Set(), members: new Map(),
+    set: null, cs: new Map(), mem: new Map(), pres: new Map(), react: new Map(), pins: [], reqs: new Set(), members: new Map(),
     reply: null, edit: null, sel: null, filter: 'all', arch: false, typingUntil: 0, typingSent: 0, typeCh: null, jump: null, blocked: new Set()
   };
   var R = {}; // dom refs
@@ -215,6 +215,7 @@
   function applyTheme() {
     if (!R.root) return;
     R.root.dataset.bmTheme = resolveTheme();
+    D.body.classList.toggle('bm-msg-light', R.root.dataset.bmTheme === 'light');   // the dock below needs dark labels on a light screen
     R.root.dataset.bmAccent = ACCENTS.indexOf(S.set.accent) >= 0 ? S.set.accent : 'bmn';
   }
   try {
@@ -669,7 +670,15 @@
     var chips = [['all', 'All'], ['unread', 'Unread']]; if (S.cap.groups !== false) chips.push(['groups', 'Groups']);
     R.chips.innerHTML = chips.map(function (c) { return '<button type="button" class="bm-chip' + (S.filter === c[0] && !S.arch ? ' on' : '') + '" data-chip="' + c[0] + '" aria-pressed="' + String(S.filter === c[0] && !S.arch) + '">' + c[1] + '</button>'; }).join('');
   }
+  function skelRows(n) { var o = ''; for (var i = 0; i < n; i++) o += '<div class="bm-skel" aria-hidden="true"><i class="bm-skel-av"></i><span><i class="bm-skel-l a"></i><i class="bm-skel-l b"></i></span></div>'; return '<div class="bm-skels" role="status" aria-label="Loading your messages">' + o + '</div>'; }
+  function skelThread() { return '<div class="bm-skels bm-skel-thread" role="status" aria-label="Loading conversation"><i class="bm-skel-b l"></i><i class="bm-skel-b r"></i><i class="bm-skel-b l s"></i><i class="bm-skel-b r s"></i><i class="bm-skel-b l"></i></div>'; }
+  /* the list keeps its scroll position when it is rebuilt (returning from a chat, new message, filter refresh) */
   function renderList() {
+    var sc = R.rows && R.rows.closest ? R.rows.closest('.bm-scroll') : null, top = sc ? sc.scrollTop : 0;
+    renderListInner();
+    if (sc && top) sc.scrollTop = top;
+  }
+  function renderListInner() {
     if (!R.rows) return;
     var me = meId();
     if (!me) { R.rows.innerHTML = '<div class="bm-empty"><strong>Sign in to use Messages</strong><p>Your messages stay connected to your BMN account.</p><button type="button" class="bm-btn" data-act="signin">Sign in</button></div>'; if (R.chips) R.chips.innerHTML = ''; return; }
@@ -689,7 +698,7 @@
         : S.filter === 'groups' ? '<div class="bm-empty"><div class="bm-empty-ic" aria-hidden="true">\u{1F465}</div><strong>No groups yet</strong><p>Create a group to chat with several people at once.</p><button type="button" class="bm-btn bm-primary" data-act="new-group">New group</button></div>'
         : S.filter === 'requests' || S.arch ? '<div class="bm-empty small"><p>Nothing here.</p></div>'
         : (S.lastList ? '<div class="bm-empty"><div class="bm-empty-ic" aria-hidden="true">\u{1F4AC}</div><strong>No messages yet</strong><p>Start a conversation with someone from the community.</p><button type="button" class="bm-btn bm-primary" data-act="new">New message</button></div>'
-                      : '<div class="bm-empty"><p>Loading your messages…</p></div>'));
+                      : skelRows(6)));
       return;
     }
     var pinned = v.items.filter(function (it) { return (S.cs.get(it.key) || {}).pinned_at; }).length, out = head;
@@ -776,7 +785,7 @@
     var prevTop = R.msgs.scrollTop, prevH = R.msgs.scrollHeight, stick = o.stick || nearBottom();
     if (!rows.length) {
       var who = S.gid ? 'the group' : (S.peer === me ? 'yourself' : nameOf(S.peer));
-      R.msgs.innerHTML = S.loadingThread ? '<div class="bm-empty bm-loading"><p>Loading…</p></div>' : '<div class="bm-empty"><div class="bm-empty-ic" aria-hidden="true">\u{1F44B}</div><strong>No messages yet</strong><p>Say hello to ' + esc(who) + '.</p></div>';
+      R.msgs.innerHTML = S.loadingThread ? skelThread() : '<div class="bm-empty"><div class="bm-empty-ic" aria-hidden="true">\u{1F44B}</div><strong>No messages yet</strong><p>Say hello to ' + esc(who) + '.</p></div>';
       return;
     }
     var out = S.hasMore ? '<button type="button" class="bm-more" data-act="older">' + (S.loadingMore ? 'Loading…' : 'Load earlier messages') + '</button>' : '';
@@ -802,7 +811,8 @@
     if (open) out += '</section>';
     R.msgs.innerHTML = out;
     hydrateImgs();
-    if (o.toUnread && $('#bmUnreadDiv', R.msgs)) { var d = $('#bmUnreadDiv', R.msgs); R.msgs.scrollTop = Math.max(0, d.offsetTop - 110); }
+    if (o.restoreTop != null) R.msgs.scrollTop = o.restoreTop;
+    else if (o.toUnread && $('#bmUnreadDiv', R.msgs)) { var d = $('#bmUnreadDiv', R.msgs); R.msgs.scrollTop = Math.max(0, d.offsetTop - 110); }
     else if (o.anchorOlder) R.msgs.scrollTop = prevTop + (R.msgs.scrollHeight - prevH);
     else if (stick) R.msgs.scrollTop = R.msgs.scrollHeight;
     else R.msgs.scrollTop = prevTop;
@@ -920,7 +930,7 @@
       S.rows = t.rows; S.hasMore = t.more; S.loadingThread = false;
       var first = t.rows.find(function (m) { return m.recipient_id === me && m.sender_id !== me && !m.read_at; });
       S.unreadFrom = first ? first.id : null;
-      renderThread({ toUnread: !!first, stick: !first });
+      renderThread(threadOpts(first, 'p:' + id));
       if (D.visibilityState !== 'hidden') scheduleMarkRead();
       loadExtras();
     } catch (e) {
@@ -928,7 +938,7 @@
       if (S.peer === id) R.msgs.innerHTML = '<div class="bm-empty"><strong>Could not load this conversation</strong><p>' + esc(e.message || 'Check your connection.') + '</p><button type="button" class="bm-btn" data-act="retry-thread">Try again</button></div>';
     }
     setBadge(S.unreadTotal);
-    if (window.matchMedia && matchMedia('(pointer:fine)').matches) setTimeout(function () { try { R.input.focus({ preventScroll: true }); } catch (_) {} }, 250);
+    if (window.matchMedia && matchMedia('(pointer:fine)').matches) setTimeout(function () { S.autoFocus = true; try { R.input.focus({ preventScroll: true }); } catch (_) {} setTimeout(function () { S.autoFocus = false; }, 500); }, 250);   // desktop: focus the box, but do not yank a restored reading position to the bottom
   }
   async function openGroup(gid) {
     var me = meId();
@@ -946,9 +956,9 @@
       if (S.gid !== gid) return;
       S.rows = t.rows; S.hasMore = t.more; S.loadingThread = false;
       if (unread) { var inc = t.rows.filter(function (m) { return m.sender_id !== me && !isSys(m); }); var f = inc[Math.max(0, inc.length - unread)]; S.unreadFrom = f ? f.id : null; }
-      renderThread({ toUnread: !!S.unreadFrom, stick: !S.unreadFrom });
+      var ro = threadOpts(S.unreadFrom, 'g:' + gid); renderThread(ro);
       if (D.visibilityState !== 'hidden') scheduleMarkRead();
-      await ensureProfiles(t.rows.map(function (m) { return m.sender_id; })); renderThread({ stick: !S.unreadFrom });
+      await ensureProfiles(t.rows.map(function (m) { return m.sender_id; })); renderThread(ro.restoreTop != null ? { restoreTop: ro.restoreTop } : { stick: !S.unreadFrom });
       loadExtras();
     } catch (e) {
       S.loadingThread = false;
@@ -956,7 +966,19 @@
     }
     setBadge(S.unreadTotal);
   }
+  /* remember where you were reading, so coming back to the same conversation lands in the same place */
+  function saveScroll() {
+    var k = curKey(); if (!k || !R.msgs || !S.rows.length) return;
+    var last = S.rows[S.rows.length - 1];
+    S.mem.set(k, { top: R.msgs.scrollTop, atBottom: nearBottom(), last: last && last.id, n: S.rows.length });
+  }
+  function threadOpts(first, key) {
+    var m = S.mem.get(key), last = S.rows[S.rows.length - 1];
+    if (!first && m && !m.atBottom && last && m.last === last.id && m.n === S.rows.length) return { restoreTop: m.top };
+    return { toUnread: !!first, stick: !first };
+  }
   function backToList() {
+    saveScroll();
     saveDraftNow();
     S.peer = null; S.gid = null; S.rows = []; S.unreadFrom = null; S.newBelow = 0; S.reply = null; S.edit = null; S.sel = null; S.typing = null; teardownTyping();
     var stage = D.getElementById('lgttStage'); if (stage) stage.classList.remove('bmn-chat-open');
@@ -1762,6 +1784,7 @@
    * Gestures (touch / pen): swipe a message right to reply, long-press for the menu,
    * swipe a conversation row, drag from the left edge to go back (the chat follows the finger)
    * ====================================================================== */
+  var BACK_EDGE = 28;   // px from the left edge where a rightward drag always means "back"
   function wireGestures() {
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     /* ---- messages ---- */
@@ -1770,6 +1793,7 @@
     R.msgs.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' || e.button > 0) return;
       var el = e.target.closest('.bm-msg[data-id]'); if (!el || e.target.closest('a,.bm-rx,.bm-quote,.bm-imgbtn[data-hold]')) { g = null; return; }
+      if (e.clientX - R.root.getBoundingClientRect().left <= BACK_EDGE) { g = null; return; }
       g = { el: el, id: el.dataset.id, x: e.clientX, y: e.clientY, dx: 0, mode: '', done: false };
       clearLP(); if (!S.sel) lpT = setTimeout(function () { if (g && g.mode === '') { g.mode = 'lp'; S.suppress = true; openCtx(g.id, g.el); } }, 460);
     }, { passive: true });
@@ -1837,32 +1861,65 @@
     R.rows.addEventListener('scroll', function () { clearTimeout(lp2); }, true);
     R.rows.addEventListener('contextmenu', function (e) { var el = e.target.closest('.bm-sw'); if (!el) return; e.preventDefault(); rowMenu(el.dataset.key); });
 
-    /* ---- edge swipe back (iPhone style) ---- */
+    /* ---- swipe right to go back (touch / pen), the conversation follows the finger ----
+       Starts: anywhere in the conversation, except on controls that own horizontal movement (text box, photo strips, open menus,
+       selection mode). While replying is available a rightward drag that starts ON a message means "reply", so on messages the
+       back gesture only starts from the left edge strip. Direction is locked after ~10px: a mostly horizontal drag to the right
+       becomes the back gesture, a mostly vertical one is left to the scroll view, a leftward one is ignored. Releasing past a third
+       of the width, or with a quick flick, goes back; otherwise the screen springs back. */
     var eg = null;
+    var NO_BACK = 'textarea,input,select,[contenteditable],[data-noswipe],.bm-imgs,.bm-lightbox,.bm-selbar,.bm-sheet:not([hidden]),.bm-ctx:not([hidden])';
+    var reduced = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
+    var cancelBack = function () { if (!eg) return; if (eg.mode === 'drag') settleBack(false); eg = null; };
+    var settleBack = function (go) {
+      R.root.classList.remove('dragging');
+      R.chat.style.willChange = ''; R.list.style.willChange = '';
+      R.chat.style.transition = reduced() ? 'none' : ''; R.list.style.transition = reduced() ? 'none' : '';
+      if (go) { backToList(); }
+      else { R.chat.style.transform = ''; R.list.style.transform = ''; R.list.style.opacity = ''; }
+      if (reduced()) setTimeout(function () { R.chat.style.transition = ''; R.list.style.transition = ''; }, 30);
+    };
     R.chat.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' || R.root.dataset.view !== 'chat') return;
-      var rr = R.root.getBoundingClientRect(); if (e.clientX - rr.left > 24 || S.sel) return;
-      eg = { x: e.clientX, y: e.clientY, t: Date.now(), w: rr.width, dx: 0, mode: '' };
+      if (eg) return;
+      if (e.pointerType === 'mouse' || e.button > 0 || R.root.dataset.view !== 'chat' || S.sel) return;
+      var rr = R.root.getBoundingClientRect(), x0 = e.clientX - rr.left, edge = x0 <= BACK_EDGE, t = e.target;
+      if (t.closest('.bm-lightbox,.bm-sheet:not([hidden]),.bm-ctx:not([hidden])')) return;
+      if (!edge) {
+        if (t.closest(NO_BACK)) return;
+        if (S.cap.actions !== false && t.closest('.bm-msg[data-id]')) return;   // message swipe = reply
+      }
+      eg = { id: e.pointerId, x: e.clientX, y: e.clientY, w: rr.width, dx: 0, max: 0, mode: '', s: [{ x: e.clientX, t: e.timeStamp }] };
     }, { passive: true });
     R.chat.addEventListener('pointermove', function (e) {
-      if (!eg) return; var dx = e.clientX - eg.x, dy = e.clientY - eg.y;
-      if (eg.mode === '') { if (Math.abs(dy) > 12 && Math.abs(dy) > dx) { eg = null; return; } if (dx > 8 && dx > Math.abs(dy)) { eg.mode = 'drag'; try { R.chat.setPointerCapture(e.pointerId); } catch (_) {} R.root.classList.add('dragging'); } }
-      if (eg.mode === 'drag') {
-        eg.dx = Math.max(0, dx); R.chat.style.transition = 'none'; R.list.style.transition = 'none';
-        R.chat.style.transform = 'translateX(' + eg.dx + 'px)'; var p = Math.min(1, eg.dx / eg.w);
-        R.list.style.transform = 'translateX(' + (-24 + 24 * p) + '%)'; R.list.style.opacity = String(0.4 + 0.6 * p);
+      if (!eg || e.pointerId !== eg.id) return;
+      var dx = e.clientX - eg.x, dy = e.clientY - eg.y;
+      if (eg.mode === '') {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (dx > 10 && dx > Math.abs(dy) * 1.6) {
+          eg.mode = 'drag'; try { R.chat.setPointerCapture(e.pointerId); } catch (_) {}
+          R.root.classList.add('dragging'); R.chat.style.willChange = 'transform'; R.list.style.willChange = 'transform,opacity';
+          try { R.input.blur(); } catch (_) {}
+        } else { eg = null; return; }   // vertical (scrolling) or leftward: not ours
       }
+      eg.s.push({ x: e.clientX, t: e.timeStamp }); if (eg.s.length > 8) eg.s.shift();
+      eg.dx = Math.max(0, dx); eg.max = Math.max(eg.max, eg.dx);
+      if (eg.max - eg.dx > 48) { cancelBack(); return; }   // the finger turned back: cancel cleanly
+      R.chat.style.transition = 'none'; R.list.style.transition = 'none';
+      R.chat.style.transform = 'translate3d(' + eg.dx + 'px,0,0)'; var p = Math.min(1, eg.dx / eg.w);
+      R.list.style.transform = 'translate3d(' + (-24 + 24 * p) + '%,0,0)'; R.list.style.opacity = String(0.4 + 0.6 * p);
     }, { passive: true });
-    var endEdge = function () {
-      if (!eg) return;
+    var endEdge = function (e) {
+      if (!eg || (e && e.pointerId !== eg.id)) return;
       if (eg.mode === 'drag') {
-        var v = eg.dx / Math.max(1, Date.now() - eg.t), go = eg.dx > eg.w * 0.33 || v > 0.55;
-        R.root.classList.remove('dragging'); R.chat.style.transition = ''; R.list.style.transition = '';
-        if (go) backToList(); else { R.chat.style.transform = ''; R.list.style.transform = ''; R.list.style.opacity = ''; }
+        var a = eg.s[0], z = eg.s[eg.s.length - 1], v = z.t > a.t ? (z.x - a.x) / (z.t - a.t) : 0;   // px per ms over the last few samples
+        var go = e && e.type !== 'pointercancel' && (eg.dx > eg.w * 0.35 || (v > 0.5 && eg.dx > 40)) && v > -0.2;
+        settleBack(!!go);
+        S.suppress = true; setTimeout(function () { S.suppress = false; }, 300);
       }
       eg = null;
     };
     R.chat.addEventListener('pointerup', endEdge); R.chat.addEventListener('pointercancel', endEdge);
+    R.chat.addEventListener('lostpointercapture', function (e) { if (e.target !== R.chat) return; /* the release of the implicit capture on the touched child bubbles up here: ignore it */ if (eg && eg.mode === 'drag' && e.pointerId === eg.id) endEdge(null); });
   }
 
   /* ======================================================================
@@ -1871,21 +1928,21 @@
   function build() {
     if (S.built) return;
     var root = D.createElement('section');
-    root.id = 'bmnMsg'; root.dataset.view = 'list'; root.setAttribute('aria-label', 'Messages');
+    root.id = 'bmnMsg'; root.className = 'bm-v2'; root.dataset.view = 'list'; root.setAttribute('aria-label', 'Messages');
     root.innerHTML =
       '<section class="bm-list" aria-label="Conversations">'
-      + '<header class="bm-bar"><button type="button" class="bm-circle bm-glass" id="bmClose" aria-label="Close messages">' + IC.back + '</button>'
-      + '<div class="bm-title bm-glass"><h1>Messages</h1><small id="bmSub" aria-live="polite"></small></div>'
-      + '<button type="button" class="bm-circle bm-glass" id="bmSettings" aria-label="Messaging settings">' + IC.gear + '</button>'
-      + '<button type="button" class="bm-circle bm-glass" id="bmSelf" aria-label="Saved messages (message yourself)">' + IC.self + '</button>'
-      + '<button type="button" class="bm-circle bm-glass bm-accent" id="bmNew" aria-label="New message">' + IC.compose + '</button></header>'
-      + '<div class="bm-scroll" id="bmListScroll"><div class="bm-filter"><label class="bm-search bm-glass">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label>'
-      + '<div class="bm-chips bm-glass" id="bmChips" role="group" aria-label="Filter conversations"></div></div>'
+      + '<header class="bm-bar"><button type="button" class="bm-circle bm-ib" id="bmClose" aria-label="Close messages">' + IC.back + '</button>'
+      + '<div class="bm-title"><h1>Messages</h1><small id="bmSub" aria-live="polite"></small></div>'
+      + '<button type="button" class="bm-circle bm-ib" id="bmSelf" aria-label="Saved messages (message yourself)">' + IC.self + '</button>'
+      + '<button type="button" class="bm-circle bm-ib" id="bmSettings" aria-label="Messaging settings">' + IC.gear + '</button>'
+      + '<button type="button" class="bm-circle bm-ib bm-accent" id="bmNew" aria-label="New message">' + IC.compose + '</button></header>'
+      + '<div class="bm-scroll" id="bmListScroll"><div class="bm-filter"><label class="bm-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label>'
+      + '<div class="bm-chips" id="bmChips" role="group" aria-label="Filter conversations"></div></div>'
       + '<div class="bm-rows" id="bmRows" role="list"></div><div id="bmPeople"></div></div></section>'
       + '<section class="bm-chat" id="bmChat" aria-label="Conversation" aria-hidden="true"><div class="bm-wall" id="bmWall" aria-hidden="true"></div>'
-      + '<header class="bm-chead"><button type="button" class="bm-circle bm-glass bm-backc" id="bmBack" aria-label="Back to messages">' + IC.back + '<b id="bmBackN" hidden></b></button>'
-      + '<button type="button" class="bm-pill bm-glass" id="bmWho" aria-haspopup="dialog" aria-label="Conversation options"><strong id="bmName"></strong><small id="bmSub2"></small></button>'
-      + '<button type="button" class="bm-circle bm-glass bm-avc" id="bmAv" aria-label="Conversation options"></button></header>'
+      + '<header class="bm-chead"><button type="button" class="bm-circle bm-ib bm-backc" id="bmBack" aria-label="Back to messages">' + IC.back + '<b id="bmBackN" hidden></b></button>'
+      + '<button type="button" class="bm-circle bm-avc" id="bmAv" aria-label="Conversation options"></button>'
+      + '<button type="button" class="bm-pill" id="bmWho" aria-haspopup="dialog" aria-label="Conversation options"><strong id="bmName"></strong><small id="bmSub2"></small></button></header>'
       + '<div class="bm-pinbar" id="bmPin" hidden></div>'
       + '<div class="bm-msgs" id="bmMsgs" role="log" aria-live="polite" aria-relevant="additions" tabindex="-1"></div>'
       + '<div class="bm-reqbar" id="bmReqBar" hidden></div>'
@@ -1894,8 +1951,8 @@
       + '<div class="bm-note" id="bmNote" role="status" aria-live="polite"></div>'
       + '<div id="bmReply" hidden></div><div class="bm-lock" id="bmLock" hidden></div>'
       + '<div class="bm-quick" id="bmQuick" role="group" aria-label="Quick reactions"><button type="button" data-q="❤️" aria-label="Send heart">❤️</button><button type="button" data-q="\u{1F602}" aria-label="Send laughing">\u{1F602}</button><button type="button" data-q="\u{1F44D}" aria-label="Send thumbs up">\u{1F44D}</button><button type="button" data-q="\u{1F44B}" aria-label="Send wave">\u{1F44B}</button></div>'
-      + '<div class="bm-cbar"><button type="button" class="bm-circle bm-glass" id="bmAttach" aria-label="Send a photo">' + IC.photo + '</button>'
-      + '<div class="bm-input bm-glass"><textarea id="bmInput" rows="1" maxlength="' + MAX_LEN + '" placeholder="Message" aria-label="Message" enterkeyhint="send"></textarea></div>'
+      + '<div class="bm-cbar"><button type="button" class="bm-circle bm-ib" id="bmAttach" aria-label="Send a photo">' + IC.photo + '</button>'
+      + '<div class="bm-input"><textarea id="bmInput" rows="1" maxlength="' + MAX_LEN + '" placeholder="Message" aria-label="Message" enterkeyhint="send"></textarea></div>'
       + '<button type="submit" class="bm-circle bm-send" id="bmSend" disabled aria-label="Send message">' + IC.send + '</button></div></form>'
       + '<div class="bm-selbar bm-glass" id="bmSelBar" hidden></div>'
       + '<input type="file" id="bmFile" accept="image/*" hidden><input type="file" id="bmWpFile" accept="image/*" hidden><input type="file" id="bmGFile" accept="image/*" hidden></section>'
@@ -1956,7 +2013,7 @@
     R.fab.onclick = function () { S.newBelow = 0; R.msgs.scrollTo({ top: R.msgs.scrollHeight, behavior: 'smooth' }); };
     R.input.addEventListener('input', function () { autosize(); syncSend(); onDraftInput(); if (R.input.value.trim()) sendTyping(); });
     R.input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia && matchMedia('(pointer:fine)').matches) { e.preventDefault(); submit(); } });
-    R.input.addEventListener('focus', function () { setTimeout(function () { R.msgs.scrollTop = R.msgs.scrollHeight; }, 320); });
+    R.input.addEventListener('focus', function () { if (S.autoFocus) return; setTimeout(function () { R.msgs.scrollTop = R.msgs.scrollHeight; }, 320); });
     R.form.onsubmit = function (e) { e.preventDefault(); submit(); };
     R.quick.addEventListener('click', function (e) { var b = e.target.closest('[data-q]'); if (!b || !(S.peer || S.gid) || !meId() || R.form.classList.contains('locked')) return; queue(b.dataset.q); });
     $('#bmAttach', root).onclick = function () { R.file.click(); };
@@ -1985,7 +2042,7 @@
     R.root.classList.remove('open'); S.open = false; S.peer = null; S.gid = null; S.rows = []; S.sel = null; S.reply = null; S.edit = null;
     var stage = D.getElementById('lgttStage');
     if (stage) { stage.classList.remove('bmn-inbox-open'); stage.classList.remove('bmn-chat-open'); }
-    D.body.classList.remove('bmn-real-inbox-open');
+    D.body.classList.remove('bmn-real-inbox-open'); D.body.classList.remove('bm-msg-light');
     R.root.dataset.view = 'list'; R.chat.setAttribute('aria-hidden', 'true'); R.chat.style.transform = ''; R.list.style.transform = ''; R.list.style.opacity = ''; closeSheet(); closeCtx();
     try { window.LGTT && window.LGTT.resume && window.LGTT.resume(); } catch (_) {}
     if (!q) { try { window.bmnSetDock && window.bmnSetDock(currentView()); } catch (_) {} }
