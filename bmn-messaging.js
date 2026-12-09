@@ -25,7 +25,7 @@
   var sess = function () { return (window.bmnSession && window.bmnSession.user) || null; };
   var meId = function () { var u = sess(); return u ? u.id : null; };
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  var IMGP = 'bmn-img:', UNSENT = 'bmn-unsent:', SYSP = 'bmn-sys:';
+  var IMGP = 'bmn-img:', UNSENT = 'bmn-unsent:', SYSP = 'bmn-sys:', AIP = 'bmn-ai:';
   var PAGE = 60, MAX_LEN = 5000, POLL_MS = 5000;
   var COLS = 'id,sender_id,recipient_id,content,created_at,read_at,deleted_by_sender,deleted_by_recipient';
   var COLS_X = COLS + ',reply_to_id,forwarded_from_user_id,forwarded_from_name,edited_at,unsent_at,expires_at';
@@ -49,11 +49,31 @@
   function prof(id) { return (window.bmnProfiles && window.bmnProfiles[id]) || {}; }
   function nameOf(id) { var p = prof(id); return p.display_name || p.full_name || p.username || 'BMN member'; }
   function handleOf(id) { var p = prof(id); return p.username ? '@' + p.username : ''; }
-  function avatarUrl(id) { var p = prof(id); return p.avatar_display_url || p.avatar_url || p.avatar || ''; }
+  var LOADABLE = /^(https?:|blob:|data:)/i;
+  /* profiles.avatar_url is a bare path in a PRIVATE bucket in production, so it is only usable once signed (avatar_display_url). Never hand a bare path to <img>. */
+  function avatarUrl(id) { var p = prof(id), c = [p.avatar_display_url, p.avatar_url, p.avatar]; for (var i = 0; i < c.length; i++) if (c[i] && LOADABLE.test(String(c[i]))) return String(c[i]); return ''; }
+  /* Sign any profile picture that is still a path, then paint it into avatars that are already on screen. Returns true when something changed. */
+  async function hydrateProfilePics(ids) {
+    var list = [], seen = {};
+    (ids || Object.keys(window.bmnProfiles || {})).forEach(function (id) { var p = window.bmnProfiles && window.bmnProfiles[id]; if (p && !seen[id] && p.avatar_url && !avatarUrl(id)) { seen[id] = 1; list.push(p); } });
+    if (!list.length) return false;
+    try { if (window.bmnSignAvatars) await window.bmnSignAvatars(list); else if (typeof window.resolveStorageUrl === 'function') await Promise.all(list.map(async function (p) { try { var u = await window.resolveStorageUrl(p.avatar_url); if (LOADABLE.test(String(u || ''))) p.avatar_display_url = u; } catch (_) {} })); } catch (_) {}
+    var any = list.some(function (p) { return !!avatarUrl(p.id); });
+    if (any) paintAvatars();
+    return any;
+  }
+  function paintAvatars() {
+    if (!R || !R.root) return;
+    Array.prototype.forEach.call(R.root.querySelectorAll('.bm-av[data-uid]'), function (el) {
+      if (el.querySelector('img')) return; var u = avatarUrl(el.dataset.uid); if (!u) return;
+      var img = D.createElement('img'); img.alt = ''; img.decoding = 'async'; img.src = u;
+      var t = el.firstChild; if (t && t.nodeType === 3) el.removeChild(t); el.insertBefore(img, el.firstChild);
+    });
+  }
   function hue(id) { var h = 0, s = String(id || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; }
   function avatarHTML(id, cls, dot) {
     var u = avatarUrl(id), ini = esc((nameOf(id).trim()[0] || 'B').toUpperCase());
-    return '<span class="bm-av ' + (cls || '') + '" style="--h:' + hue(id) + '">' + (u ? '<img src="' + esc(u) + '" alt="" loading="lazy" decoding="async">' : ini) + (dot ? '<i class="bm-dot" aria-hidden="true"></i>' : '') + '</span>';
+    return '<span class="bm-av ' + (cls || '') + '" data-uid="' + esc(id) + '" data-ini="' + ini + '" style="--h:' + hue(id) + '">' + (u ? '<img src="' + esc(u) + '" alt="" decoding="async">' : ini) + (dot ? '<i class="bm-dot" aria-hidden="true"></i>' : '') + '</span>';
   }
   function groupAvatarHTML(g, cls) {
     var u = g && g.avatar_url ? String(g.avatar_url) : '', ini = esc((String(g && g.name || 'G').trim()[0] || 'G').toUpperCase()), inner = ini;
@@ -93,6 +113,7 @@
   function isTableMissing(e) { var m = String(e && e.message || ''), c = e && e.code; return c === '42P01' || c === 'PGRST205' || /relation .* does not exist|could not find the table|schema cache/i.test(m); }
 
   var IC = {
+    spark: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
     compose: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     self: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
@@ -162,6 +183,7 @@
     if (t.indexOf(IMGP) === 0) p = '\u{1F4F7} Photo';
     else if (t.indexOf('bmn-voice:') === 0) p = '\u{1F3A4} Voice message';
     else if (parseShare(t)) p = '\u{1F3AC} Shared a post';
+    else if (t.indexOf(AIP) === 0) p = '\u2726 AI: ' + t.slice(AIP.length).replace(/\s+/g, ' ');
     else p = t.replace(/\s+/g, ' ');
     return (mine ? 'You: ' : '') + p;
   }
@@ -172,6 +194,7 @@
     if (c.indexOf(IMGP) === 0) return '\u{1F4F7} Photo';
     if (c.indexOf('bmn-voice:') === 0) return '\u{1F3A4} Voice message';
     if (parseShare(c)) return '\u{1F3AC} Shared a post';
+    if (c.indexOf(AIP) === 0) return '\u2726 AI: ' + c.slice(AIP.length).replace(/\s+/g, ' ').slice(0, 130);
     return c.replace(/\s+/g, ' ').slice(0, 140);
   }
   function bodyHTML(m) {
@@ -181,6 +204,7 @@
       var p = c.slice(IMGP.length), cached = S.imgUrls.get(p);
       return '<button type="button" class="bm-imgbtn" data-p="' + esc(p) + '" aria-label="Open photo"><img class="bm-img" data-p="' + esc(p) + '" alt="Photo"' + (cached ? ' src="' + esc(cached) + '"' : '') + '></button>';
     }
+    if (c.indexOf(AIP) === 0) return '<span class="bm-ailab">' + IC.spark + 'AI \u00b7 asked by ' + esc(m.sender_id === meId() ? 'you' : nameOf(m.sender_id)) + '</span>' + linkify(esc(c.slice(AIP.length)));
     var sh = parseShare(c);
     if (sh) return '<a class="bm-share" href="' + esc(sh.url) + '" data-share="1"><span class="bm-share-ic" aria-hidden="true">\u{1F3AC}</span><span><strong>Shared a BMN post</strong>' + (sh.caption ? '<small>' + esc(sh.caption) + '</small>' : '<small>Tap to open</small>') + '</span></a>';
     return linkify(esc(c));
@@ -305,12 +329,15 @@
   async function ensureProfiles(ids) {
     var s = sb(); if (!s) return;
     if (!window.bmnProfiles) window.bmnProfiles = {};
-    var miss = Array.from(new Set(ids.filter(function (id) { return id && UUID.test(String(id)) && !window.bmnProfiles[id]; })));
-    if (!miss.length) return;
-    try {
-      var r = await s.from('profiles').select('*').in('id', miss);
-      if (!r.error) (r.data || []).forEach(function (p) { window.bmnProfiles[p.id] = Object.assign({}, window.bmnProfiles[p.id] || {}, p); });
-    } catch (_) {}
+    var all = Array.from(new Set(ids.filter(function (id) { return id && UUID.test(String(id)); })));
+    var miss = all.filter(function (id) { return !window.bmnProfiles[id]; });
+    if (miss.length) {
+      try {
+        var r = await s.from('profiles').select('*').in('id', miss);
+        if (!r.error) (r.data || []).forEach(function (p) { window.bmnProfiles[p.id] = Object.assign({}, window.bmnProfiles[p.id] || {}, p); });
+      } catch (_) {}
+    }
+    hydrateProfilePics(all);   // not awaited: names and rows render at once, pictures fade in as soon as they are signed
   }
   async function verifiedSession() {
     var c = sb(); if (!c) return { err: 'Messaging is still connecting. Your text is kept. Try again in a moment.' };
@@ -448,12 +475,14 @@
       var viewing = S.open && D.visibilityState !== 'hidden';
       if (S.peer && viewing) { var cur = map.get(S.peer); if (cur) cur.unread = 0; }
       if (S.gid && viewing && res[1]) { var cg = res[1].get(S.gid); if (cg) cg.unread = 0; }
-      S.convs = map; if (res[1]) S.groups = res[1]; S.lastList = Date.now();
+      S.convs = map; if (res[1]) S.groups = res[1]; S.lastList = Date.now(); S.fromCache = false; netOK();
       var ids = Array.from(map.keys());
       S.groups.forEach(function (g) { if (g.last && g.last.sender_id) ids.push(g.last.sender_id); });
       await Promise.all([ensureProfiles(ids), fetchPresence(Array.from(map.keys()))]);
-      recount(); if (R.rows) renderList();
+      recount(); if (R.rows) renderList(); cacheSaveList();
     } catch (e) {
+      var offl = netFailed(e);
+      if (offl && S.convs.size) { if (R.rows) renderList(); return; }   // offline with a saved Inbox: keep showing it
       if (R.rows && !(opts && opts.silent)) R.rows.innerHTML = '<div class="bm-empty"><strong>Could not load your messages</strong><p>' + esc(e.message || 'Check your connection and try again.') + '</p><button type="button" class="bm-btn" data-act="retry-list">Try again</button></div>';
     }
   }
@@ -718,6 +747,7 @@
     var r = await s.from('profiles').select('*').or('username.ilike.%' + q + '%,display_name.ilike.%' + q + '%').neq('id', me).limit(15);
     if (r.error) throw r.error;
     (r.data || []).forEach(function (p) { if (!window.bmnProfiles) window.bmnProfiles = {}; window.bmnProfiles[p.id] = Object.assign({}, window.bmnProfiles[p.id] || {}, p); });
+    await hydrateProfilePics((r.data || []).map(function (p) { return p.id; }));
     return r.data || [];
   }
   function peopleHTML(list, sel) {
@@ -800,7 +830,7 @@
       var first = !sameP(prev, m), last = !sameP(m, next);
       var mine = m.sender_id === me, c = String(m.content || ''), un = isUnsent(m), img = !un && c.indexOf(IMGP) === 0, emo = !un && isEmojiOnly(c), share = !un && !!parseShare(c), quoted = !!m.reply_to_id && !un, fwd = !un && (m.forwarded_from_user_id || m.forwarded_from_name);
       var sel = S.sel && S.sel.has(m.id), gshow = S.gid && !mine;
-      out += '<div class="bm-msg' + (mine ? ' mine' : '') + (first ? ' g-first' : '') + (last ? ' g-last' : '') + (emo ? ' emoji' : '') + (img ? ' has-img' : '') + (share ? ' has-share' : '') + (un ? ' unsent' : '') + (m._pending ? ' pending' : '') + (m._failed ? ' failed' : '') + (sel ? ' sel' : '') + (S.sel ? ' selecting' : '') + (m.id === S.jump ? ' flash' : '') + '" data-id="' + esc(m.id) + '"' + (m._failed ? ' role="button" tabindex="0" aria-label="Message not sent. Tap to retry."' : '') + '>'
+      out += '<div class="bm-msg' + (mine ? ' mine' : '') + (first ? ' g-first' : '') + (last ? ' g-last' : '') + (emo ? ' emoji' : '') + (img ? ' has-img' : '') + (share ? ' has-share' : '') + (!un && c.indexOf(AIP) === 0 ? ' ai' : '') + (un ? ' unsent' : '') + (m._pending ? ' pending' : '') + (m._failed ? ' failed' : '') + (sel ? ' sel' : '') + (S.sel ? ' selecting' : '') + (m.id === S.jump ? ' flash' : '') + '" data-id="' + esc(m.id) + '"' + (m._failed ? ' role="button" tabindex="0" aria-label="Message not sent. Tap to retry."' : '') + '>'
         + (S.sel ? '<i class="bm-selbox' + (sel ? ' on' : '') + '" aria-hidden="true">' + IC.check + '</i>' : '')
         + (gshow ? (last ? '<span class="bm-gslot">' + avatarHTML(m.sender_id, 'bm-mini') + '</span>' : '<span class="bm-gslot"></span>') : '')
         + '<div class="bm-col">'
@@ -908,6 +938,7 @@
   function resetThread() {
     S.rows = []; S.hasMore = false; S.unreadFrom = null; S.newBelow = 0; S.loadingThread = true; S.reply = null; S.edit = null; S.sel = null;
     S.pins = []; S.pinIdx = 0; S.flags = null; S.react = new Map(); S.refs = new Map(); S.typing = null; S.jump = null;
+    AI.tray = false; AI.card = null; AI.ask = false; if (R.aitray) aiCardPaint();
   }
   function showChatView() {
     var stage = D.getElementById('lgttStage'); if (stage) stage.classList.add('bmn-chat-open');
@@ -924,18 +955,20 @@
     await ensureProfiles([id]);
     if (id !== me && !prof(id).id) { S.peer = null; S.loadingThread = false; toast('That member could not be found.'); return; }
     showChatView(); paintHeader(); applyWall(); restoreDraft(); renderThread(); renderPinned(); setupTyping();
+    cacheShowThread('p:' + id, function () { return S.peer === id; }).then(function () { paintNet(); });
     try {
       var t = await fetchThread();
       if (S.peer !== id) return;
-      S.rows = t.rows; S.hasMore = t.more; S.loadingThread = false;
+      S.rows = t.rows; S.hasMore = t.more; S.loadingThread = false; S.fromCache = false; netOK(); cacheSaveThread();
       var first = t.rows.find(function (m) { return m.recipient_id === me && m.sender_id !== me && !m.read_at; });
       S.unreadFrom = first ? first.id : null;
       renderThread(threadOpts(first, 'p:' + id));
       if (D.visibilityState !== 'hidden') scheduleMarkRead();
       loadExtras();
     } catch (e) {
-      S.loadingThread = false;
-      if (S.peer === id) R.msgs.innerHTML = '<div class="bm-empty"><strong>Could not load this conversation</strong><p>' + esc(e.message || 'Check your connection.') + '</p><button type="button" class="bm-btn" data-act="retry-thread">Try again</button></div>';
+      S.loadingThread = false; netFailed(e);
+      if (S.peer === id && S.rows.length) { renderThread(threadOpts(null, 'p:' + id)); paintNet(); }
+      else if (S.peer === id) R.msgs.innerHTML = '<div class="bm-empty"><strong>Could not load this conversation</strong><p>' + esc(e.message || 'Check your connection.') + '</p><button type="button" class="bm-btn" data-act="retry-thread">Try again</button></div>';
     }
     setBadge(S.unreadTotal);
     if (window.matchMedia && matchMedia('(pointer:fine)').matches) setTimeout(function () { S.autoFocus = true; try { R.input.focus({ preventScroll: true }); } catch (_) {} setTimeout(function () { S.autoFocus = false; }, 500); }, 250);   // desktop: focus the box, but do not yank a restored reading position to the bottom
@@ -951,18 +984,20 @@
     var unread = (S.groups.get(gid) || {}).unread || 0;
     S.gid = gid; S.peer = null; resetThread();
     showChatView(); paintHeader(); applyWall(); restoreDraft(); renderThread(); setupTyping();
+    cacheShowThread('g:' + gid, function () { return S.gid === gid; }).then(function () { paintNet(); });
     try {
       var t = await fetchThread();
       if (S.gid !== gid) return;
-      S.rows = t.rows; S.hasMore = t.more; S.loadingThread = false;
+      S.rows = t.rows; S.hasMore = t.more; S.loadingThread = false; S.fromCache = false; netOK(); cacheSaveThread();
       if (unread) { var inc = t.rows.filter(function (m) { return m.sender_id !== me && !isSys(m); }); var f = inc[Math.max(0, inc.length - unread)]; S.unreadFrom = f ? f.id : null; }
       var ro = threadOpts(S.unreadFrom, 'g:' + gid); renderThread(ro);
       if (D.visibilityState !== 'hidden') scheduleMarkRead();
       await ensureProfiles(t.rows.map(function (m) { return m.sender_id; })); renderThread(ro.restoreTop != null ? { restoreTop: ro.restoreTop } : { stick: !S.unreadFrom });
       loadExtras();
     } catch (e) {
-      S.loadingThread = false;
-      if (S.gid === gid) R.msgs.innerHTML = '<div class="bm-empty"><strong>Could not load this group</strong><p>' + esc(e.message || 'Check your connection.') + '</p><button type="button" class="bm-btn" data-act="retry-thread">Try again</button></div>';
+      S.loadingThread = false; netFailed(e);
+      if (S.gid === gid && S.rows.length) { renderThread(threadOpts(null, 'g:' + gid)); paintNet(); }
+      else if (S.gid === gid) R.msgs.innerHTML = '<div class="bm-empty"><strong>Could not load this group</strong><p>' + esc(e.message || 'Check your connection.') + '</p><button type="button" class="bm-btn" data-act="retry-thread">Try again</button></div>';
     }
     setBadge(S.unreadTotal);
   }
@@ -1017,7 +1052,8 @@
       if (curKey() !== tag) return;
       if (before !== sigOf(S.rows) || rb !== reactSig()) { renderThread({ stick: near }); renderPinned(); if (!near && incoming) { S.newBelow += incoming; updateFab(); } }
       if (incoming && D.visibilityState !== 'hidden') scheduleMarkRead();
-    } catch (_) {}
+      netOK(); cacheSaveThread();
+    } catch (e) { netFailed(e); }
   }
 
   /* ---------- drafts (this device) ---------- */
@@ -1111,6 +1147,7 @@
     if (S.edit) { var ed = S.edit; R.input.value = ''; autosize(); syncSend(); S.edit = null; paintComposerState(); doEdit(ed, text); return; }
     R.input.value = ''; autosize(); syncSend(); note(''); setDraft(S.gid ? 'grp' : 'dm', S.gid || S.peer, '');
     queue(text);
+    if (/(^|\s)@ai\b/i.test(text)) { if (aiJoined()) aiMention(text); else note('To let @ai answer, switch on "AI in this chat" in the \u2726 menu.'); }
     try { R.input.focus({ preventScroll: true }); } catch (_) {}
   }
   async function sendImage(file) {
@@ -1240,7 +1277,7 @@
   /* ======================================================================
    * Sheets, confirmations
    * ====================================================================== */
-  function closeSheet() { if (R.sheet) { R.sheet.hidden = true; R.sheet.innerHTML = ''; R.sheet.onclick = null; R.sheet.oninput = null; R.sheet.onchange = null; } }
+  function closeSheet() { S.aiDraftNext = false; if (R.sheet) { R.sheet.hidden = true; R.sheet.innerHTML = ''; R.sheet.onclick = null; R.sheet.oninput = null; R.sheet.onchange = null; } }
   function sheet(title, items, extra, opts) {
     opts = opts || {};
     R.sheet.hidden = false;
@@ -1532,7 +1569,7 @@
     R.sheet.onclick = function (e) {
       if (e.target.classList.contains('bm-scrim') || e.target.closest('[data-cancel]')) { closeSheet(); return; }
       if (e.target.closest('#bmNewGroup')) { newGroupSheet(); return; }
-      var b = e.target.closest('[data-peer]'); if (b) { var id = b.dataset.peer; closeSheet(); openChat(id); }
+      var b = e.target.closest('[data-peer]'); if (b) { var id = b.dataset.peer; closeSheet(); if (S.aiDraftNext) { S.aiDraftNext = false; aiOpenFor('p:' + id, null, true); } else openChat(id); }
     };
     setTimeout(function () { try { q.focus(); } catch (_) {} }, 120);
   }
@@ -1870,15 +1907,39 @@
     var eg = null;
     var NO_BACK = 'textarea,input,select,[contenteditable],[data-noswipe],.bm-imgs,.bm-lightbox,.bm-selbar,.bm-sheet:not([hidden]),.bm-ctx:not([hidden])';
     var reduced = function () { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); };
+    /* the dock follows the finger: it rises out of the bottom edge in step with the swipe and springs the rest of the way on release */
+    var dockPull = function (p) {
+      var dk = D.getElementById('lgttDock'); if (!dk) return;
+      if (p == null) { dockOn = false; dockRaf = 0; dk.style.removeProperty('transform'); dk.style.removeProperty('opacity'); dk.style.removeProperty('transition'); return; }
+      dockOn = true; dockP = 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 2);
+      if (dockRaf) return;
+      dockRaf = requestAnimationFrame(function () { dockRaf = 0; if (!dockOn) return; var q = dockP;   /* only the dock element is touched: no stage-wide style recalculation per move */
+        dk.style.setProperty('transition', 'none', 'important');
+        dk.style.setProperty('transform', 'translateY(' + ((1 - q) * 170).toFixed(1) + '%) scale(' + (0.86 + 0.14 * q).toFixed(3) + ',' + (0.7 + 0.3 * q).toFixed(3) + ')', 'important');
+        dk.style.setProperty('opacity', Math.min(1, q * 1.6).toFixed(3), 'important'); });
+    };
+    var dockRaf = 0, dockP = 0, dockOn = false;
     var cancelBack = function () { if (!eg) return; if (eg.mode === 'drag') settleBack(false); eg = null; };
     var settleBack = function (go) {
-      R.root.classList.remove('dragging');
+      R.root.classList.remove('dragging'); dockPull(null);
       R.chat.style.willChange = ''; R.list.style.willChange = '';
       R.chat.style.transition = reduced() ? 'none' : ''; R.list.style.transition = reduced() ? 'none' : '';
       if (go) { backToList(); }
       else { R.chat.style.transform = ''; R.list.style.transform = ''; R.list.style.opacity = ''; }
       if (reduced()) setTimeout(function () { R.chat.style.transition = ''; R.list.style.transition = ''; }, 30);
     };
+    /* iOS Safari starts its own "swipe back through history" from the very left edge. Inside an open conversation that traversal is
+       what used to flash a stale snapshot / reload the page. The app's own gesture (below) already handles that edge, so we claim a
+       touch that begins in the edge strip (never on a control or a text field) and let our gesture do the navigation. */
+    R.chat.addEventListener('touchstart', function (ev) {
+      try {
+        if (R.root.dataset.view !== 'chat' || !ev.cancelable || ev.touches.length !== 1) return;
+        var t0 = ev.touches[0], rr = R.root.getBoundingClientRect();
+        if (t0.clientX - rr.left > 20) return;
+        if (ev.target.closest && ev.target.closest('button,a,input,textarea,select,label,[contenteditable],.bm-lightbox,.bm-sheet:not([hidden]),.bm-ctx:not([hidden])')) return;
+        ev.preventDefault();
+      } catch (_) {}
+    }, { passive: false });
     R.chat.addEventListener('pointerdown', function (e) {
       if (eg) return;
       if (e.pointerType === 'mouse' || e.button > 0 || R.root.dataset.view !== 'chat' || S.sel) return;
@@ -1907,6 +1968,7 @@
       R.chat.style.transition = 'none'; R.list.style.transition = 'none';
       R.chat.style.transform = 'translate3d(' + eg.dx + 'px,0,0)'; var p = Math.min(1, eg.dx / eg.w);
       R.list.style.transform = 'translate3d(' + (-24 + 24 * p) + '%,0,0)'; R.list.style.opacity = String(0.4 + 0.6 * p);
+      dockPull(p);
     }, { passive: true });
     var endEdge = function (e) {
       if (!eg || (e && e.pointerId !== eg.id)) return;
@@ -1925,24 +1987,274 @@
   /* ======================================================================
    * Build + wiring
    * ====================================================================== */
+  /* ======================================================================
+   * Offline: keep the Inbox and the recent messages of every conversation you open on THIS device (IndexedDB),
+   * show them at once, and refresh when the network is back. Per signed-in member; wiped when a different member signs in.
+   * Only what the member's own account could already read is stored. Nothing is sent anywhere.
+   * ====================================================================== */
+  var OFF = { db: null, dbp: null, t: {}, timers: {}, netFail: false, N: 150 };
+  function idb() {
+    if (OFF.dbp) return OFF.dbp;
+    OFF.dbp = new Promise(function (res) {
+      try {
+        if (!window.indexedDB) return res(null);
+        var rq = indexedDB.open('bmn-msg-cache', 1);
+        rq.onupgradeneeded = function () { try { rq.result.createObjectStore('kv'); } catch (_) {} };
+        rq.onsuccess = function () { OFF.db = rq.result; res(rq.result); };
+        rq.onerror = rq.onblocked = function () { res(null); };
+      } catch (_) { res(null); }
+    });
+    return OFF.dbp;
+  }
+  function kvGet(k) { return idb().then(function (db) { return new Promise(function (res) { if (!db) return res(null); try { var r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = function () { res(r.result == null ? null : r.result); }; r.onerror = function () { res(null); }; } catch (_) { res(null); } }); }); }
+  function kvSet(k, v) { return idb().then(function (db) { return new Promise(function (res) { if (!db) return res(false); try { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = function () { res(true); }; tx.onerror = tx.onabort = function () { res(false); }; } catch (_) { res(false); } }); }); }
+  function kvClearAll() { return idb().then(function (db) { return new Promise(function (res) { if (!db) return res(); try { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').clear(); tx.oncomplete = tx.onerror = tx.onabort = function () { res(); }; } catch (_) { res(); } }); }); }
+  function ck(k) { return meId() + '|' + k; }
+  /* the cache belongs to one member: when someone else signs in on this device, drop it */
+  function cacheOwnerCheck() {
+    var me = meId(); if (!me) return Promise.resolve(false);
+    var o = lsGet('bmn-msg-cache-owner', '');
+    if (o && o !== me) { lsSet('bmn-msg-cache-owner', me); return kvClearAll().then(function () { return true; }); }
+    if (!o) lsSet('bmn-msg-cache-owner', me);
+    return Promise.resolve(true);
+  }
+  var SLIM = ['id', 'sender_id', 'recipient_id', 'group_id', 'content', 'created_at', 'read_at', 'reply_to_id', 'edited_at', 'unsent_at', 'expires_at', 'forwarded_from_user_id', 'forwarded_from_name', 'kind'];
+  function slimRow(m) { var o = {}; SLIM.forEach(function (k) { if (m[k] !== undefined) o[k] = m[k]; }); if (m._g) o._g = true; return o; }
+  var PSLIM = ['id', 'username', 'display_name', 'full_name', 'avatar_url', 'is_founder', 'is_owner', 'role'];
+  function slimProf(p) { var o = {}; PSLIM.forEach(function (k) { if (p[k] !== undefined && p[k] !== null) o[k] = p[k]; }); return o; }
+  function cacheSaveList() {
+    var me = meId(); if (!me) return;
+    clearTimeout(OFF.timers.list);
+    OFF.timers.list = setTimeout(function () {
+      var convs = [], groups = [], ids = {};
+      S.convs.forEach(function (c, id) { if (c && c.last) { convs.push({ peer: id, unread: c.unread || 0, last: slimRow(c.last) }); ids[id] = 1; } });
+      S.groups.forEach(function (g, id) { var o = {}; Object.keys(g).forEach(function (k) { if (k !== 'last' && typeof g[k] !== 'function') o[k] = g[k]; }); o.last = g.last ? slimRow(g.last) : null; groups.push(o); if (g.last && g.last.sender_id) ids[g.last.sender_id] = 1; });
+      var profs = {}; Object.keys(ids).forEach(function (id) { var p = window.bmnProfiles && window.bmnProfiles[id]; if (p) profs[id] = slimProf(p); });
+      var self = window.bmnProfiles && window.bmnProfiles[me]; if (self) profs[me] = slimProf(self);
+      kvSet(ck('list'), { t: Date.now(), convs: convs, groups: groups, profs: profs });
+    }, 400);
+  }
+  function cacheSaveThread() {
+    var key = curKey(), me = meId(); if (!key || !me) return;
+    clearTimeout(OFF.timers.thr);
+    OFF.timers.thr = setTimeout(function () {
+      var rows = S.rows.filter(function (m) { return !m._pending && !m._failed && String(m.id).indexOf('tmp-') !== 0; }).slice(-OFF.N).map(slimRow);
+      var ids = {}; rows.forEach(function (m) { ids[m.sender_id] = 1; });
+      var profs = {}; Object.keys(ids).forEach(function (id) { var p = window.bmnProfiles && window.bmnProfiles[id]; if (p) profs[id] = slimProf(p); });
+      if (S.peer && window.bmnProfiles && window.bmnProfiles[S.peer]) profs[S.peer] = slimProf(window.bmnProfiles[S.peer]);
+      kvSet(ck('t:' + key), { t: Date.now(), rows: rows, more: rows.length >= OFF.N, profs: profs });
+    }, 300);
+  }
+  function putProfs(profs) { if (!profs) return; if (!window.bmnProfiles) window.bmnProfiles = {}; Object.keys(profs).forEach(function (id) { window.bmnProfiles[id] = Object.assign({}, profs[id], window.bmnProfiles[id] || {}); }); }
+  /* paint the saved Inbox straight away (only while the live one has not arrived) */
+  async function cacheShowList() {
+    if (!meId()) return; await cacheOwnerCheck();
+    var c = await kvGet(ck('list')); if (!c || S.lastList) return;
+    putProfs(c.profs);
+    var m = new Map(); (c.convs || []).forEach(function (x) { m.set(x.peer, { peer: x.peer, unread: x.unread || 0, last: x.last }); });
+    var g = new Map(); (c.groups || []).forEach(function (x) { g.set(x.group_id, x); });
+    if (S.lastList) return; S.convs = m; if (g.size) S.groups = g; S.fromCache = true; recount();
+    if (R.rows) renderList(); hydrateProfilePics();
+  }
+  /* returns true when a saved copy of this conversation was shown */
+  async function cacheShowThread(key, isStill) {
+    await cacheOwnerCheck();
+    var c = await kvGet(ck('t:' + key)); if (!c || !c.rows || !c.rows.length || !isStill() || !S.loadingThread) return false;
+    putProfs(c.profs);
+    S.rows = c.rows.map(function (m) { return Object.assign({}, m); }); S.hasMore = !!c.more; S.loadingThread = false; S.fromCache = true;
+    renderThread(threadOpts(null, key)); hydrateProfilePics();
+    return true;
+  }
+  function paintNet() {
+    var off = (typeof navigator !== 'undefined' && navigator.onLine === false) || OFF.netFail;
+    if (!R.root) return;
+    R.root.classList.toggle('offline', !!off);
+    if (R.offline) R.offline.textContent = off ? (S.fromCache ? 'Offline. Showing saved messages.' : 'Offline.') : '';
+  }
+  function netFailed(e) { var m = String(e && (e.message || e.details) || ''); if (/Failed to fetch|NetworkError|network|Load failed|offline/i.test(m) || (typeof navigator !== 'undefined' && navigator.onLine === false)) { OFF.netFail = true; paintNet(); return true; } return false; }
+  function netOK() { if (OFF.netFail) { OFF.netFail = false; paintNet(); } }
+  function onBackOnline() {
+    OFF.netFail = false; S.fromCache = false; paintNet();
+    if (!S.open || !meId()) return;
+    loadConversations({ silent: true });
+    if (S.peer || S.gid) { refreshThread(); S.rows.filter(function (m) { return m._failed; }).forEach(function (m) { retry(m.id); }); }   // messages written offline go out now
+  }
+  window.addEventListener('online', onBackOnline);
+  window.addEventListener('offline', function () { paintNet(); });
+
+  /* ======================================================================
+   * AI tools (member-initiated only)
+   *   The AI reads a conversation ONLY when the member taps an AI action or writes @ai in a chat where they switched
+   *   "AI in this chat" on. Nothing is scanned in the background and nothing is sent unless one of those happens.
+   *   It talks to the existing AI Companion API (verified adults, server-checked). Replies are private to the member until
+   *   they choose "Share to chat"; shared replies are labelled "AI" for everyone in the chat.
+   * ====================================================================== */
+  var AI = { status: null, at: 0, err: null, busy: false, card: null, ask: false, tray: false };
+  var AIN = 20;   /* messages shared per request */
+  function aiBase() { return String(window.BMN_API_BASE_URL || window.BMN_R2_API_URL || 'https://bmn-r2-api-2026.onrender.com').replace(/\/+$/, '') + '/api/companion'; }
+  function isAI(m) { return String((m && m.content) || '').indexOf(AIP) === 0; }
+  function aiToken() { var c = sb(); if (!c || !c.auth) return Promise.resolve(window.bmnSession && window.bmnSession.access_token || null); return c.auth.getSession().then(function (r) { return (r && r.data && r.data.session && r.data.session.access_token) || (window.bmnSession && window.bmnSession.access_token) || null; }, function () { return null; }); }
+  function aiRequest(method, path, body) {
+    return aiToken().then(function (tok) {
+      if (!tok) { var e = new Error('Sign in to use AI.'); e.code = 'signed_out'; throw e; }
+      var ctl = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(function () { ctl && ctl.abort(); }, 45000);
+      var opt = { method: method, headers: { Authorization: 'Bearer ' + tok }, signal: ctl ? ctl.signal : undefined, cache: 'no-store' };
+      if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+      return fetch(aiBase() + path, opt).then(function (res) {
+        clearTimeout(t);
+        return res.json().catch(function () { return {}; }).then(function (j) { if (res.ok) return j; var e = new Error((j && j.message) || 'AI is not available right now.'); e.code = (j && j.error) || 'http_' + res.status; e.status = res.status; throw e; });
+      }, function (err) { clearTimeout(t); var e = new Error(err && err.name === 'AbortError' ? 'AI took too long. Try again.' : 'Could not reach AI. Check your connection.'); e.code = 'network'; throw e; });
+    });
+  }
+  async function aiStatus(force) {
+    if (!force && AI.status && Date.now() - AI.at < 60000) return AI.status;
+    try { AI.status = await aiRequest('GET', '/status'); AI.at = Date.now(); AI.err = null; } catch (e) { AI.err = e; AI.status = null; }
+    return AI.status;
+  }
+  function aiUsable() { var s = AI.status; return !!(s && s.enabled && s.eligible === true && s.configured); }
+  function aiWhy() {
+    if (AI.err) return AI.err.code === 'signed_out' ? 'Sign in to use AI.' : (AI.err.message || 'AI is not available right now.');
+    var s = AI.status; if (!s) return 'AI is not available right now.';
+    if (s.enabled && s.eligible !== true) return 'AI is for verified adults. Everything else on BMN works as usual.';
+    if (!s.enabled) return 'AI has not been switched on for BMN yet.';
+    return 'AI is being set up. Please check back soon.';
+  }
+  function aiLimit() { var s = AI.status; return (s && s.limits && s.limits.max_message_chars) || 4000; }
+  function aiContext(budget) {
+    var me = meId(), rows = S.rows.filter(function (m) { return isTextMsg(m) && !m._pending && !m._failed; }).slice(-AIN);
+    var lines = rows.map(function (m) { return (m.sender_id === me ? 'Me' : nameOf(m.sender_id)) + ': ' + String(m.content).replace(/\s+/g, ' ').slice(0, 400); });
+    var out = [], tot = 0; for (var i = lines.length - 1; i >= 0; i--) { if (tot + lines[i].length + 1 > budget) break; out.unshift(lines[i]); tot += lines[i].length + 1; }
+    return out.join('\n');
+  }
+  function aiKey() { return 'bmn-ai-ok:' + meId() + ':' + (curKey() || ''); }
+  function aiJoinKey() { return 'bmn-ai-join:' + meId() + ':' + (curKey() || ''); }
+  function aiJoined() { return lsGet(aiJoinKey(), '') === '1'; }
+  async function aiConsent() {
+    if (lsGet(aiKey(), '') === '1') return true;
+    var ok = await confirmSheet('Share recent messages with AI?', 'AI will read the last ' + AIN + ' text messages of this chat to answer. This only happens when you tap an AI action or write @ai. The request is saved in your private AI Companion history, which you can delete there. Photos are never sent.', 'Allow in this chat');
+    if (ok) lsSet(aiKey(), '1'); return ok;
+  }
+  function aiPrompt(kind, extra) {
+    var budget = Math.max(600, aiLimit() - 700), who = S.gid ? 'this group chat' : 'this chat';
+    if (kind === 'rewrite') return { p: 'Rewrite my draft message so it is clearer and friendlier. Keep the meaning and the language I wrote in. Reply with only the rewritten message, no quotes.\n\nMy draft:\n' + String(extra || '').slice(0, budget), ctx: false };
+    var ctx = aiContext(budget);
+    if (!ctx) return null;
+    if (kind === 'summarise') return { p: 'Summarise ' + who + ' in 3 or 4 short bullet points. Plain text, no preamble.\n\nMessages:\n' + ctx, ctx: true };
+    if (kind === 'reply') return { p: 'Suggest one short, natural reply that I ("Me") could send next in ' + who + '. Reply with only the message text, no quotes.\n\nMessages:\n' + ctx, ctx: true };
+    if (kind === 'translate') { var last = S.rows.slice().reverse().find(function (m) { return isTextMsg(m) && m.sender_id !== meId(); }); if (!last) return null; return { p: 'Translate this message into English. If it is already English, say so in a few words. Reply with only the translation.\n\n' + String(last.content).slice(0, budget), ctx: true }; }
+    if (kind === 'ask' || kind === 'mention') return { p: 'Using ' + who + ' as context, answer briefly and kindly. Plain text.\n\nQuestion: ' + String(extra || '').slice(0, 600) + '\n\nMessages:\n' + ctx, ctx: true };
+    return null;
+  }
+  function aiCardPaint() { var nb = R.msgs ? nearBottom() : false; aiCardPaint0(); if (nb && R.msgs) { R.msgs.scrollTop = R.msgs.scrollHeight; setTimeout(function () { if (R.msgs) R.msgs.scrollTop = R.msgs.scrollHeight; }, 60); } }
+  function aiCardPaint0() {
+    var t = R.aitray; if (!t) return;
+    var wasBottom = R.msgs ? nearBottom() : false;
+    R.chat.classList.toggle('ai-open', !!AI.tray);
+    t.hidden = !AI.tray; R.aibtn.setAttribute('aria-expanded', AI.tray ? 'true' : 'false'); R.aibtn.classList.toggle('on', aiJoined() || AI.tray);
+    if (!AI.tray) { t.innerHTML = ''; return; }
+    var chips = [['summarise', 'Summarise'], ['reply', 'Suggest a reply'], ['rewrite', 'Rewrite my draft'], ['translate', 'Translate last'], ['ask', 'Ask AI…']];
+    var h = '<div class="bm-aihead"><strong>' + IC.spark + 'AI for this chat</strong><button type="button" class="bm-aix" data-ai="close" aria-label="Close AI tools">' + IC.close + '</button></div>'
+      + '<div class="bm-aichips">' + chips.map(function (c) { return '<button type="button" class="bm-aichip2" data-ai="' + c[0] + '"' + (AI.busy ? ' disabled' : '') + '>' + c[1] + '</button>'; }).join('') + '</div>';
+    if (AI.ask) h += '<form class="bm-aiask" data-ai="askform"><input type="text" id="bmAiQ" maxlength="400" placeholder="Ask about this chat" aria-label="Ask AI about this chat" autocomplete="off"><button type="submit" class="bm-aigo" aria-label="Ask">' + IC.send + '</button></form>';
+    h += '<label class="bm-aijoin"><input type="checkbox" data-ai="join"' + (aiJoined() ? ' checked' : '') + '><span><b>AI in this chat</b><small>When on, a message with @ai gets an AI answer posted for everyone here. Off by default; AI never reads anything on its own.</small></span></label>';
+    var c = AI.card;
+    if (c) {
+      h += '<div class="bm-aicard' + (c.err ? ' err' : '') + '" role="status" aria-live="polite">' + (c.busy ? '<span class="bm-aidots" aria-label="Thinking"><i></i><i></i><i></i></span>' : '<p></p>')
+        + (c.busy || c.err ? '' : '<div class="bm-aiact">' + (c.kind !== 'summarise' && c.kind !== 'translate' ? '<button type="button" data-ai="use">Use as reply</button>' : '') + '<button type="button" data-ai="share">Share to chat</button><button type="button" data-ai="copy">Copy</button></div>') + '</div>';
+    }
+    t.innerHTML = h;
+    var p = $('.bm-aicard p', t); if (p && c && !c.busy) p.textContent = c.text || '';
+    var ep = $('.bm-aicard.err', t); if (ep && c) ep.textContent = c.err;
+    if (AI.ask) { var q = $('#bmAiQ', t); if (q) { q.value = AI.q || ''; q.oninput = function () { AI.q = q.value; }; } }
+  }
+  async function aiRun(kind, extra) {
+    if (AI.busy || !(S.peer || S.gid)) return;
+    AI.tray = true; AI.card = { busy: true }; AI.busy = true; aiCardPaint();
+    try {
+      await aiStatus(true);
+      if (!aiUsable()) throw Object.assign(new Error(aiWhy()), { soft: true });
+      if (kind === 'rewrite' && !String(extra || '').trim()) throw Object.assign(new Error('Type a message first, then tap Rewrite my draft.'), { soft: true });
+      var pr = aiPrompt(kind, extra);
+      if (!pr) throw Object.assign(new Error(kind === 'translate' ? 'There is no message from them to translate yet.' : 'There are no text messages to work with yet.'), { soft: true });
+      AI.card = { busy: true, kind: kind }; AI.busy = false; AI.busy = true;
+      if (pr.ctx) { AI.busy = false; var ok = await aiConsent(); AI.busy = true; if (!ok) { AI.card = null; AI.busy = false; aiCardPaint(); return; } }
+      var j = await aiRequest('POST', '/chat', { message: pr.p });
+      if (!j || j.ai !== true || !j.message || typeof j.message.content !== 'string') throw new Error('AI sent back something unexpected. Try again.');
+      AI.card = { text: j.message.content.trim().slice(0, 1800), kind: kind };
+    } catch (e) { AI.card = { err: e && e.message || 'AI is not available right now.' }; }
+    AI.busy = false; aiCardPaint();
+  }
+  /* "@ai" in a chat where the member switched AI on: the answer is posted into the chat, labelled AI, for everyone */
+  async function aiMention(text) {
+    var q = String(text).replace(/(^|\s)@ai\b/ig, ' ').replace(/\s+/g, ' ').trim() || 'Give a short, helpful comment on the conversation.';
+    var tag = curKey(); AI.tray = true; AI.card = { busy: true }; AI.busy = true; aiCardPaint();
+    try {
+      await aiStatus(true); if (!aiUsable()) throw new Error(aiWhy());
+      if (!(await aiConsent())) { AI.card = null; AI.busy = false; aiCardPaint(); return; }
+      var pr = aiPrompt('mention', q); if (!pr) throw new Error('There are no text messages for AI to use yet.');
+      var j = await aiRequest('POST', '/chat', { message: pr.p });
+      if (!j || j.ai !== true || !j.message || typeof j.message.content !== 'string') throw new Error('AI sent back something unexpected.');
+      if (curKey() !== tag) { AI.busy = false; return; }
+      AI.card = null; AI.busy = false; AI.tray = false; aiCardPaint();
+      queue(AIP + j.message.content.trim().slice(0, 1800));
+    } catch (e) { AI.busy = false; AI.card = { err: (e && e.message) || 'AI is not available right now.' }; aiCardPaint(); }
+  }
+  function aiTrayClick(e) {
+    var b = e.target.closest('[data-ai]'); if (!b) return; var a = b.dataset.ai;
+    if (a === 'close') { AI.tray = false; AI.ask = false; aiCardPaint(); return; }
+    if (a === 'join') { lsSet(aiJoinKey(), b.checked ? '1' : ''); aiCardPaint(); haptic('tap'); return; }
+    if (a === 'ask') { AI.ask = !AI.ask; aiCardPaint(); var q = $('#bmAiQ', R.aitray); if (q) q.focus(); return; }
+    if (a === 'summarise' || a === 'reply' || a === 'translate') { aiRun(a); return; }
+    if (a === 'rewrite') { aiRun('rewrite', R.input.value); return; }
+    var c = AI.card; if (!c || !c.text) return;
+    if (a === 'use') { R.input.value = c.text; autosize(); syncSend(); setDraft(S.gid ? 'grp' : 'dm', S.gid || S.peer, c.text); AI.tray = false; aiCardPaint(); try { R.input.focus(); } catch (_) {} return; }
+    if (a === 'share') { queue(AIP + c.text); AI.card = null; AI.tray = false; aiCardPaint(); return; }
+    if (a === 'copy') { copyText(c.text); return; }
+  }
+  function aiTrayForm(e) { var f = e.target.closest('form[data-ai="askform"]'); if (!f) return; e.preventDefault(); var q = $('#bmAiQ', f); var v = q && q.value.trim(); if (!v) return; AI.ask = false; AI.q = ''; aiRun('ask', v); }
+  /* Inbox shortcuts */
+  function aiRailPaint() {
+    if (!R.ai) return;
+    R.ai.innerHTML = '<button type="button" class="bm-aichip bm-glass" data-airail="ask">' + IC.spark + '<span>Ask AI</span></button>'
+      + '<button type="button" class="bm-aichip bm-glass" data-airail="unread">' + IC.unread + '<span>Summarise unread</span></button>'
+      + '<button type="button" class="bm-aichip bm-glass" data-airail="draft">' + IC.compose + '<span>Draft a message</span></button>'
+      + '<button type="button" class="bm-aichip bm-glass" data-airail="settings">' + IC.gear + '<span>AI settings</span></button>';
+  }
+  function aiRailClick(e) {
+    var b = e.target.closest('[data-airail]'); if (!b) return; var a = b.dataset.airail;
+    if (a === 'ask' || a === 'settings') { if (window.BMNCompanion && window.BMNCompanion.open) { try { window.BMNCompanion.open(); } catch (_) {} } else toast('The AI Companion is not loaded yet.'); return; }
+    if (a === 'unread') {
+      var items = listItems().filter(function (it) { return it.unread > 0 && !(it.kind === 'dm' && it.id === meId()); }).sort(function (x, y) { return y.t - x.t; });
+      if (!items.length) { toast('You have no unread conversations.'); return; }
+      sheet('Summarise unread', items.slice(0, 8).map(function (it) { return { label: itemName(it) + ' · ' + it.unread + ' unread', icon: IC.spark, run: function () { aiOpenFor(it.key, 'summarise'); } }; }));
+      return;
+    }
+    if (a === 'draft') { newMessageSheet(); S.aiDraftNext = true; return; }
+  }
+  function aiOpenFor(key, kind, ask) {
+    var op = key.charAt(0) === 'g' ? openGroup(key.slice(2)) : openChat(key.slice(2));
+    Promise.resolve(op).then(function () { setTimeout(function () { AI.tray = true; AI.card = null; AI.ask = !!ask; aiCardPaint(); if (kind) aiRun(kind); }, 450); });
+  }
+
   function build() {
     if (S.built) return;
     var root = D.createElement('section');
     root.id = 'bmnMsg'; root.className = 'bm-v2'; root.dataset.view = 'list'; root.setAttribute('aria-label', 'Messages');
     root.innerHTML =
       '<section class="bm-list" aria-label="Conversations">'
-      + '<header class="bm-bar"><button type="button" class="bm-circle bm-ib" id="bmClose" aria-label="Close messages">' + IC.back + '</button>'
-      + '<div class="bm-title"><h1>Messages</h1><small id="bmSub" aria-live="polite"></small></div>'
-      + '<button type="button" class="bm-circle bm-ib" id="bmSelf" aria-label="Saved messages (message yourself)">' + IC.self + '</button>'
-      + '<button type="button" class="bm-circle bm-ib" id="bmSettings" aria-label="Messaging settings">' + IC.gear + '</button>'
-      + '<button type="button" class="bm-circle bm-ib bm-accent" id="bmNew" aria-label="New message">' + IC.compose + '</button></header>'
-      + '<div class="bm-scroll" id="bmListScroll"><div class="bm-filter"><label class="bm-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label>'
-      + '<div class="bm-chips" id="bmChips" role="group" aria-label="Filter conversations"></div></div>'
+      + '<header class="bm-bar"><button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmClose" aria-label="Close messages">' + IC.back + '</button>'
+      + '<div class="bm-title bm-glass lgtt-compose-pill"><h1>Messages</h1><small id="bmSub" aria-live="polite"></small></div>'
+      + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmSettings" aria-label="Messaging settings">' + IC.gear + '</button>'
+      + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmSelf" aria-label="Saved messages (message yourself)">' + IC.self + '</button>'
+      + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-accent" id="bmNew" aria-label="New message">' + IC.compose + '</button></header>'
+      + '<div class="bm-scroll" id="bmListScroll"><div class="bm-filter"><label class="bm-search bm-glass lgtt-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label>'
+      + '<div class="bm-chips bm-glass" id="bmChips" role="group" aria-label="Filter conversations"></div></div>'
+      + '<div class="bm-ai" id="bmAi" role="group" aria-label="AI shortcuts"></div>'
       + '<div class="bm-rows" id="bmRows" role="list"></div><div id="bmPeople"></div></div></section>'
       + '<section class="bm-chat" id="bmChat" aria-label="Conversation" aria-hidden="true"><div class="bm-wall" id="bmWall" aria-hidden="true"></div>'
-      + '<header class="bm-chead"><button type="button" class="bm-circle bm-ib bm-backc" id="bmBack" aria-label="Back to messages">' + IC.back + '<b id="bmBackN" hidden></b></button>'
-      + '<button type="button" class="bm-circle bm-avc" id="bmAv" aria-label="Conversation options"></button>'
-      + '<button type="button" class="bm-pill" id="bmWho" aria-haspopup="dialog" aria-label="Conversation options"><strong id="bmName"></strong><small id="bmSub2"></small></button></header>'
+      + '<header class="bm-chead"><button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-backc" id="bmBack" aria-label="Back to messages">' + IC.back + '<b id="bmBackN" hidden></b></button>'
+      + '<button type="button" class="bm-pill bm-glass lgtt-compose-pill" id="bmWho" aria-haspopup="dialog" aria-label="Conversation options"><strong id="bmName"></strong><small id="bmSub2"></small></button>'
+      + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-avc" id="bmAv" aria-label="Conversation options"></button></header>'
       + '<div class="bm-pinbar" id="bmPin" hidden></div>'
       + '<div class="bm-msgs" id="bmMsgs" role="log" aria-live="polite" aria-relevant="additions" tabindex="-1"></div>'
       + '<div class="bm-reqbar" id="bmReqBar" hidden></div>'
@@ -1951,14 +2263,17 @@
       + '<div class="bm-note" id="bmNote" role="status" aria-live="polite"></div>'
       + '<div id="bmReply" hidden></div><div class="bm-lock" id="bmLock" hidden></div>'
       + '<div class="bm-quick" id="bmQuick" role="group" aria-label="Quick reactions"><button type="button" data-q="❤️" aria-label="Send heart">❤️</button><button type="button" data-q="\u{1F602}" aria-label="Send laughing">\u{1F602}</button><button type="button" data-q="\u{1F44D}" aria-label="Send thumbs up">\u{1F44D}</button><button type="button" data-q="\u{1F44B}" aria-label="Send wave">\u{1F44B}</button></div>'
-      + '<div class="bm-cbar"><button type="button" class="bm-circle bm-ib" id="bmAttach" aria-label="Send a photo">' + IC.photo + '</button>'
-      + '<div class="bm-input"><textarea id="bmInput" rows="1" maxlength="' + MAX_LEN + '" placeholder="Message" aria-label="Message" enterkeyhint="send"></textarea></div>'
+      + '<div class="bm-aitray bm-glass" id="bmAiTray" hidden></div>'
+      + '<div class="bm-cbar"><button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmAttach" aria-label="Send a photo">' + IC.photo + '</button>'
+      + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aibtn" id="bmAiBtn" aria-label="AI tools for this chat" aria-expanded="false">' + IC.spark + '</button>'
+      + '<div class="bm-input bm-glass lgtt-compose-pill"><textarea id="bmInput" rows="1" maxlength="' + MAX_LEN + '" placeholder="Message" aria-label="Message" enterkeyhint="send"></textarea></div>'
       + '<button type="submit" class="bm-circle bm-send" id="bmSend" disabled aria-label="Send message">' + IC.send + '</button></div></form>'
       + '<div class="bm-selbar bm-glass" id="bmSelBar" hidden></div>'
       + '<input type="file" id="bmFile" accept="image/*" hidden><input type="file" id="bmWpFile" accept="image/*" hidden><input type="file" id="bmGFile" accept="image/*" hidden></section>'
+      + '<div class="bm-offline bm-glass" id="bmOffline" role="status" aria-live="polite"></div>'
       + '<div class="bm-sheet" id="bmSheet" hidden></div><div class="bm-ctx" id="bmCtx" hidden></div>';
     (D.getElementById('lgttStage') || D.body).appendChild(root);
-    R = { root: root, list: $('.bm-list', root), rows: $('#bmRows', root), people: $('#bmPeople', root), search: $('#bmSearch', root), chips: $('#bmChips', root), sub: $('#bmSub', root), chat: $('#bmChat', root), wall: $('#bmWall', root),
+    R = { offline: $('#bmOffline', root), ai: $('#bmAi', root), aitray: $('#bmAiTray', root), aibtn: $('#bmAiBtn', root), root: root, list: $('.bm-list', root), rows: $('#bmRows', root), people: $('#bmPeople', root), search: $('#bmSearch', root), chips: $('#bmChips', root), sub: $('#bmSub', root), chat: $('#bmChat', root), wall: $('#bmWall', root),
       msgs: $('#bmMsgs', root), fab: $('#bmFab', root), fabN: $('#bmFabN', root), note: $('#bmNote', root), form: $('#bmForm', root), input: $('#bmInput', root), send: $('#bmSend', root),
       quick: $('#bmQuick', root), name: $('#bmName', root), sub2: $('#bmSub2', root), av: $('#bmAv', root), who: $('#bmWho', root), backN: $('#bmBackN', root), sheet: $('#bmSheet', root), ctx: $('#bmCtx', root),
       file: $('#bmFile', root), wpFile: $('#bmWpFile', root), gFile: $('#bmGFile', root), pinbar: $('#bmPin', root), reqbar: $('#bmReqBar', root), reply: $('#bmReply', root), lock: $('#bmLock', root), selbar: $('#bmSelBar', root) };
@@ -1996,6 +2311,12 @@
       var f = e.target.closest('.bm-msg.failed'); if (f) retry(f.dataset.id);
     });
     R.msgs.addEventListener('dblclick', function (e) { var el = e.target.closest('.bm-msg[data-id]'); if (!el || S.sel || e.target.closest('a,button')) return; var m = rowById(el.dataset.id); if (m && !isUnsent(m) && !isSys(m) && S.cap.actions !== false) doReact(m, EMOJIS[0]); });
+    R.aibtn.addEventListener('click', function () { AI.tray = !AI.tray; if (!AI.tray) AI.ask = false; aiCardPaint(); haptic('tap'); });
+    R.aitray.addEventListener('click', aiTrayClick); R.aitray.addEventListener('submit', aiTrayForm);
+    R.aitray.addEventListener('change', function (e) { if (e.target && e.target.dataset && e.target.dataset.ai === 'join') aiTrayClick(e); });
+    R.ai.addEventListener('click', aiRailClick); aiRailPaint();
+    /* A picture that fails to load (expired link, deleted file) falls back to the clean initial, never a broken-image icon. */
+    root.addEventListener('error', function (e) { var im = e.target; if (!im || im.tagName !== 'IMG' || !im.parentNode || !im.parentNode.classList || !im.parentNode.classList.contains('bm-av')) return; var av = im.parentNode, ini = av.dataset.ini || '?'; av.removeChild(im); av.insertBefore(D.createTextNode(ini), av.firstChild); }, true);
     R.msgs.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('failed')) { e.preventDefault(); retry(e.target.dataset.id); } });
     R.pinbar.addEventListener('click', function (e) { var b = e.target.closest('[data-jump]'); if (b) jumpTo(b.dataset.jump); });
     R.reqbar.addEventListener('click', function (e) {
@@ -2033,7 +2354,7 @@
     D.body.classList.add('bmn-real-inbox-open');
     try { window.LGTT && window.LGTT.resume && window.LGTT.resume(); } catch (_) {}
     if (!keepChat) { S.peer = null; S.gid = null; R.root.dataset.view = 'list'; R.chat.setAttribute('aria-hidden', 'true'); if (stage) stage.classList.remove('bmn-chat-open'); R.search.value = ''; S.query = ''; S.filter = 'all'; S.arch = false; R.people.innerHTML = ''; closeSheet(); closeCtx(); }
-    renderList(); loadConversations(); setupRT();
+    renderList(); cacheShowList(); loadConversations(); setupRT(); paintNet();
   }
   function close(quiet) {
     var q = quiet === true;

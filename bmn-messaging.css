@@ -286,35 +286,10 @@ html:has(#bmnMsg.open #bmSheet:not([hidden])) #lgttDock, html:has(#bmnMsg.open #
 /* ======================================================================
  * BMN Messages v2 (design phase): calmer, editorial Inbox and conversation.
  * Everything below is scoped to #bmnMsg.bm-v2. The class is set when the screen is built.
- * Rules: no backdrop-filter, no looping animation, no background pills behind plain controls,
- * solid screens, a gold-to-red hairline under each header (the BMN thread).
+ * Controls are the original BMN Liquid Glass: round buttons, title/name pills, search, composer pill. They float
+ * over the screen and the content scrolls underneath them. No backplates behind them.
  * ====================================================================== */
 html body #bmnMsg.bm-v2 { --bm-serif: Georgia, "Times New Roman", serif; --bm-thread: linear-gradient(90deg, #f4d07e, #ff3d5a 46%, rgba(255,61,90,0) 86%); }
-html body #bmnMsg.bm-v2 .bm-glass, html body #bmnMsg.bm-v2 .bm-quick button { -webkit-backdrop-filter: none; backdrop-filter: none; }
-
-/* plain icon buttons: no circle behind them */
-html body #bmnMsg.bm-v2 .bm-ib { width: 44px; height: 44px; flex: 0 0 44px; background: none !important; border: 0 !important; box-shadow: none !important; color: var(--bm-ink); border-radius: 50%; }
-html body #bmnMsg.bm-v2 .bm-ib svg { width: 23px; height: 23px; }
-html body #bmnMsg.bm-v2 .bm-ib:active { background: var(--bm-glass-in) !important; transform: none; }
-html body #bmnMsg.bm-v2 .bm-ib.bm-accent { width: 44px; height: 44px; flex-basis: 44px; margin: 0 2px 0 2px; color: #fff; background: var(--bm-mine) !important; }
-html body #bmnMsg.bm-v2 .bm-ib.bm-accent svg { width: 20px; height: 20px; }
-html body #bmnMsg.bm-v2 .bm-ib.bm-accent:active { background: var(--bm-mine) !important; transform: scale(.94); }
-
-/* ---------- Inbox header ---------- */
-html body #bmnMsg.bm-v2 .bm-bar { position: relative; gap: 0; padding: calc(var(--bm-safe-t) + 6px) 8px 10px 4px; }
-html body #bmnMsg.bm-v2 .bm-bar::after, html body #bmnMsg.bm-v2 .bm-chead::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--bm-thread); opacity: .6; pointer-events: none; }
-html body #bmnMsg.bm-v2 .bm-title { height: auto; padding: 0 6px; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; justify-content: center; }
-html body #bmnMsg.bm-v2 .bm-title h1 { font: 600 28px/1.08 var(--bm-serif); letter-spacing: -.015em; }
-html body #bmnMsg.bm-v2 .bm-title small { margin-top: 3px; font-size: 12.5px; font-weight: 650; letter-spacing: .01em; }
-
-/* ---------- search + filters ---------- */
-html body #bmnMsg.bm-v2 .bm-filter { padding: 12px 16px 8px; gap: 10px; background: var(--bm-bg); }
-html body #bmnMsg.bm-v2 .bm-search { height: 44px; border-radius: 14px; background: var(--bm-glass-in) !important; border: 1px solid var(--bm-line) !important; box-shadow: none !important; }
-html body #bmnMsg.bm-v2 .bm-search:focus-within { border-color: var(--bm-acc-t) !important; }
-html body #bmnMsg.bm-v2 .bm-chips { gap: 8px; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; }
-html body #bmnMsg.bm-v2 .bm-chip { min-height: 34px; padding: 0 16px; border-radius: 17px; border: 1px solid var(--bm-line) !important; background: none !important; box-shadow: none !important; font-size: 14px; }
-html body #bmnMsg.bm-v2 .bm-chip.on { background: var(--bm-mine) !important; color: #fff; border-color: transparent !important; }
-
 /* ---------- Notifications / AI Companion shortcuts ---------- */
 html body #bmnMsg.bm-v2 #bmListScroll > .bmnn-act, html body #bmnMsg.bm-v2 #bmListScroll > .bc-entry { display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 10px 16px 0; padding: 8px 14px 8px 10px; min-height: 54px; border-radius: 16px; background: var(--bm-bg2) !important; border: 1px solid var(--bm-line) !important; box-shadow: none !important; color: var(--bm-ink); text-align: left; }
 html body #bmnMsg.bm-v2 #bmListScroll > .bc-entry { margin-top: 8px; }
@@ -349,18 +324,9 @@ html body #bmnMsg.bm-v2 .bm-skel-b { height: 40px; width: 58%; border-radius: 18
 
 /* ---------- conversation header: solid, in the flow (nothing scrolls behind it) ---------- */
 html body #bmnMsg.bm-v2 .bm-chat { touch-action: pan-y; }
-html body #bmnMsg.bm-v2 .bm-chead { position: relative; flex: none; z-index: 4; gap: 2px; padding: calc(var(--bm-safe-t) + 4px) 8px 8px 4px; background: var(--bm-bg); pointer-events: auto; }
-html body #bmnMsg.bm-v2 .bm-avc { width: 44px; height: 44px; flex: 0 0 44px; margin: 0 6px 0 0; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; order: 0; }
-html body #bmnMsg.bm-v2 .bm-pill { height: 44px; padding: 0; align-items: flex-start; justify-content: center; text-align: left !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; }
-html body #bmnMsg.bm-v2 .bm-pill strong { font: 600 17px/1.15 var(--bm-serif); letter-spacing: -.005em; }
-html body #bmnMsg.bm-v2 .bm-pill small { font-size: 12px; margin-top: 1px; }
-html body #bmnMsg.bm-v2 .bm-pill.founder strong { font-family: var(--bm-serif); }
-html body #bmnMsg.bm-v2 .bm-backc b { top: 2px; right: 0; }
-html body #bmnMsg.bm-v2 .bm-pinbar { position: relative; flex: none; left: auto; right: auto; top: auto; margin: 8px 12px 0; z-index: 3; }
-html body #bmnMsg.bm-v2 .bm-pinbtn { background: var(--bm-bg2) !important; border: 1px solid var(--bm-line) !important; box-shadow: none !important; }
 html body #bmnMsg.bm-v2 .bm-msgs { padding: 0 12px 12px; }
-html body #bmnMsg.bm-v2 .bm-msgs::before { height: 6px; }
-html body #bmnMsg.bm-v2 .bm-day { top: 6px; padding: 10px 0 6px; }
+html body #bmnMsg.bm-v2 .bm-msgs::before { height: calc(var(--bm-safe-t) + 70px); }
+html body #bmnMsg.bm-v2 .bm-day { top: calc(var(--bm-safe-t) + 60px); padding: 10px 0 6px; }
 html body #bmnMsg.bm-v2 .bm-day span { padding: 4px 12px; border-radius: 12px; font-size: 11.5px; letter-spacing: .02em; background: var(--bm-bg); border: 1px solid var(--bm-line); box-shadow: none; }
 html body #bmnMsg.bm-v2 .bm-unread { margin: 14px -12px 8px; background: none; border-top: 1px solid var(--bm-line); border-bottom: 1px solid var(--bm-line); }
 
@@ -373,21 +339,6 @@ html body #bmnMsg.bm-v2 .bm-msg.mine .bm-bub { box-shadow: none; }
 html body #bmnMsg.bm-v2 .bm-meta2 { font-size: 10.5px; opacity: .62; margin-top: 6px; }
 html body #bmnMsg.bm-v2 .bm-msg.mine .bm-meta2 { opacity: .8; }
 html body #bmnMsg.bm-v2 .bm-msg.g-first { margin-top: 10px; }
-
-/* ---------- composer: compact, solid, no chrome around icons ---------- */
-html body #bmnMsg.bm-v2 .bm-composer { padding: 6px 8px calc(8px + var(--bm-safe-b)); background: var(--bm-bg) !important; border-top: 1px solid var(--bm-line) !important; }
-html body #bmnMsg.bm-v2.kb .bm-composer { padding-bottom: 6px; }
-html body #bmnMsg.bm-v2 .bm-cbar { gap: 4px; align-items: flex-end; }
-html body #bmnMsg.bm-v2 .bm-input { min-height: 42px; border-radius: 21px; padding: 0 16px; background: var(--bm-glass-in) !important; border: 1px solid var(--bm-line) !important; box-shadow: none !important; }
-html body #bmnMsg.bm-v2 .bm-input:focus-within { border-color: var(--bm-acc-t) !important; }
-html body #bmnMsg.bm-v2 .bm-input textarea { padding: 10px 0 !important; font-size: 16px; }
-html body #bmnMsg.bm-v2 .bm-send { width: 44px; height: 44px; flex-basis: 44px; margin: 0 0 0 4px; border: 0; background: var(--bm-mine) !important; box-shadow: none !important; }
-html body #bmnMsg.bm-v2 .bm-send svg { width: 20px; height: 20px; }
-html body #bmnMsg.bm-v2 .bm-quick { gap: 6px; padding: 2px 4px 8px; }
-html body #bmnMsg.bm-v2 .bm-quick button { width: 36px; height: 36px; font-size: 19px; background: none !important; border: 1px solid var(--bm-line) !important; box-shadow: none !important; }
-html body #bmnMsg.bm-v2.kb .bm-quick { display: none; }
-html body #bmnMsg.bm-v2 .bm-fab { background: var(--bm-bg2) !important; border: 1px solid var(--bm-line) !important; box-shadow: 0 4px 14px rgba(0,0,0,.28) !important; color: var(--bm-ink); }
-html body #bmnMsg.bm-v2 .bm-rbar { background: var(--bm-glass-in); }
 
 /* the drag-back keeps a soft edge on the sliding screen; reduced motion removes the slide animation */
 html body #bmnMsg.bm-v2.dragging .bm-chat { box-shadow: -8px 0 24px rgba(0,0,0,.28); }
@@ -403,3 +354,133 @@ html body.bmn-real-inbox-open.bm-msg-light #lgtt #lgttStage .lgtt-dock .lgtt-dk.
    With a LIGHT Messages screen open they were white on white, so give them dark ink. Dark Messages keeps the light ink. */
 html body.bmn-real-inbox-open.bm-msg-light.bm-msg-light.bm-msg-light #lgtt:has(#lgttStage) .bmn-gn .lg-track__item { color: rgba(17,20,28,.72) !important; text-shadow: none !important; }
 html body.bmn-real-inbox-open.bm-msg-light.bm-msg-light.bm-msg-light #lgtt:has(#lgttStage) .bmn-gn .lg-track__item[aria-selected="true"] { color: #d1323e !important; }
+
+/* =====================================================================================================
+ * Floating Liquid Glass layout (restored) + AI shortcuts + offline banner
+ * The controls carry the engine's own selector classes (lgtt-btn lgtt-round / lgtt-compose-pill / lgtt-search), so the
+ * existing BMN glass engine mounts real refraction on them. The CSS glass below is only the fallback underneath it.
+ * ===================================================================================================== */
+/* inbox: the title bar floats over the scrolling list; the list scrolls full-height underneath it */
+html body #bmnMsg.bm-v2 .bm-list { display: block; }
+html body #bmnMsg.bm-v2 .bm-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 6; pointer-events: none; padding: calc(var(--bm-safe-t) + 4px) 12px 8px; }
+html body #bmnMsg.bm-v2 .bm-bar > * { pointer-events: auto; }
+html body #bmnMsg.bm-v2 .bm-scroll { position: absolute; inset: 0; padding-top: calc(var(--bm-safe-t) + 62px); padding-bottom: calc(120px + var(--bm-safe-b)); }
+html body #bmnMsg.bm-v2 .bm-filter { top: calc(var(--bm-safe-t) + 58px); margin-top: calc(-1 * (var(--bm-safe-t) + 58px)); padding-top: 0; }
+html body #bmnMsg.bm-v2 .bm-filter { position: relative; top: auto; margin-top: 0; background: none; }
+/* soft scrim so rows fade out under the status bar and the floating controls without a hard header */
+html body #bmnMsg.bm-v2 .bm-list::before, html body #bmnMsg.bm-v2 .bm-chat::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: calc(var(--bm-safe-t) + 22px); z-index: 5; pointer-events: none; background: linear-gradient(var(--bm-bg), transparent); }
+/* glass geometry: the circles and pills keep their original proportions */
+html body #bmnMsg.bm-v2 .bm-circle { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; }
+html body #bmnMsg.bm-v2 .bm-glass { background: color-mix(in srgb, var(--bm-glass) 62%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.7) brightness(1.05); backdrop-filter: blur(14px) saturate(1.7) brightness(1.05); border: 1px solid var(--bm-edge); box-shadow: inset 0 1px 0 var(--bm-hi), inset 0 -1px 0 rgba(255,255,255,.06), 0 10px 28px rgba(0,0,0,.34); }
+html body #bmnMsg.bm-v2[data-bm-theme="light"] .bm-glass { box-shadow: inset 0 1px 0 var(--bm-hi), inset 0 -1px 0 rgba(255,255,255,.5), 0 10px 26px rgba(30,40,70,.16); }
+/* when the engine has mounted its own refracting surface it supplies blur and lighting: don't stack a second one */
+html body #bmnMsg.bm-v2 .bm-glass.lg-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: transparent; border-color: transparent; box-shadow: none; }
+/* the engine buttons bring a sheen of their own on pseudo elements; keep the glass clean and let the engine draw the edge light */
+html body #bmnMsg.bm-v2 .lgtt-btn::before, html body #bmnMsg.bm-v2 .lgtt-btn::after { content: none !important; }
+html body #bmnMsg.bm-v2 .bm-circle, html body #bmnMsg.bm-v2 .bm-pill, html body #bmnMsg.bm-v2 .bm-title, html body #bmnMsg.bm-v2 .bm-input, html body #bmnMsg.bm-v2 .bm-search { transition: transform .45s cubic-bezier(.34,1.7,.5,1), box-shadow .3s, background .3s; will-change: transform; }
+html body #bmnMsg.bm-v2 .bm-pill:active, html body #bmnMsg.bm-v2 .bm-title:active { transform: scale(.97, .94); }
+html body #bmnMsg.bm-v2 .bm-circle:active { transform: scale(.88); }
+html body #bmnMsg.bm-v2 .bm-input { border-radius: 22px; min-height: 44px; flex: 1; min-width: 0; display: flex; align-items: flex-end; padding: 0 14px; transition: transform .45s cubic-bezier(.34,1.7,.5,1), border-radius .3s, box-shadow .3s; }
+html body #bmnMsg.bm-v2 .bm-input:focus-within { transform: scale(1.012, 1.04); border-radius: 24px; }
+html body #bmnMsg.bm-v2 .bm-cbar { display: flex; align-items: flex-end; gap: 8px; }
+html body #bmnMsg.bm-v2 .bm-cbar .bm-circle { align-self: flex-end; }
+/* the chat header over the message list: transparent bar, content scrolls beneath the glass */
+html body #bmnMsg.bm-v2 .bm-chat { display: block; }
+html body #bmnMsg.bm-v2 .bm-chat .bm-msgs { position: absolute; inset: 0; }
+html body #bmnMsg.bm-v2 .bm-chat { display: flex; flex-direction: column; }
+html body #bmnMsg.bm-v2 .bm-chat .bm-msgs { position: relative; inset: auto; }
+html body #bmnMsg.bm-v2 .bm-msgs::before { height: calc(var(--bm-safe-t) + 62px); }
+html body #bmnMsg.bm-v2 .bm-day { top: calc(var(--bm-safe-t) + 58px); }
+
+/* ---------- full-screen on every viewport: no 450px column, no gaps ---------- */
+/* wide screens: the app normally shows a phone-width column. While Messages is open the column becomes the whole window. */
+html.bmn-community-app body.bmn-real-inbox-open #lgtt .lgtt-stage.bmn-inbox-open { width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important; border-radius: 0 !important; box-shadow: none !important; }
+@media (min-width: 760px) {
+  html body #bmnMsg.bm-v2 .bm-list, html body #bmnMsg.bm-v2 .bm-chat { max-width: none; }
+  html body #bmnMsg.bm-v2 .bm-rows, html body #bmnMsg.bm-v2 .bm-filter, html body #bmnMsg.bm-v2 .bm-ai { max-width: 760px; margin-left: auto; margin-right: auto; }
+  html body #bmnMsg.bm-v2 .bm-bar, html body #bmnMsg.bm-v2 .bm-chead { padding-left: max(12px, calc(50% - 380px)); padding-right: max(12px, calc(50% - 380px)); }
+  html body #bmnMsg.bm-v2 .bm-msgs { padding-left: max(12px, calc(50% - 380px)); padding-right: max(12px, calc(50% - 380px)); }
+  html body #bmnMsg.bm-v2 .bm-composer { padding-left: max(10px, calc(50% - 380px)); padding-right: max(10px, calc(50% - 380px)); }
+}
+
+/* ---------- AI shortcuts (inbox) ---------- */
+#bmnMsg .bm-ai { display: flex; gap: 8px; overflow-x: auto; padding: 2px 14px 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#bmnMsg .bm-ai::-webkit-scrollbar { display: none; }
+#bmnMsg .bm-ai:empty { display: none; }
+#bmnMsg .bm-aichip { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 19px; font-size: 14px; font-weight: 600; color: var(--bm-ink); white-space: nowrap; transition: transform .4s cubic-bezier(.34,1.7,.5,1); }
+#bmnMsg .bm-aichip svg { width: 16px; height: 16px; color: var(--bm-acc-t); }
+#bmnMsg .bm-aichip:active { transform: scale(.93, .88); }
+#bmnMsg .bm-aibtn svg { color: var(--bm-acc-t); }
+#bmnMsg .bm-aibtn[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--bm-acc-t), var(--bm-shadow); }
+
+/* ---------- AI tray (inside a chat) ---------- */
+#bmnMsg .bm-aitray { margin: 0 0 8px; border-radius: 22px; padding: 12px; display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; animation: bmTrayIn .45s cubic-bezier(.34,1.5,.5,1); transform-origin: bottom center; }
+@keyframes bmTrayIn { from { opacity: 0; transform: translateY(14px) scale(.94, .86); } to { opacity: 1; transform: none; } }
+#bmnMsg .bm-aihead { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+#bmnMsg .bm-aihead strong { display: inline-flex; align-items: center; gap: 7px; }
+#bmnMsg .bm-aihead svg { width: 16px; height: 16px; color: var(--bm-acc-t); }
+#bmnMsg .bm-aix { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--bm-glass-in); }
+#bmnMsg .bm-aichips { display: flex; flex-wrap: wrap; gap: 6px; }
+#bmnMsg .bm-aichip2 { min-height: 34px; padding: 0 13px; border-radius: 17px; font-size: 13.5px; font-weight: 600; background: var(--bm-glass-in); border: 1px solid var(--bm-line); transition: transform .35s cubic-bezier(.34,1.7,.5,1); }
+#bmnMsg .bm-aichip2:active { transform: scale(.92); }
+#bmnMsg .bm-aichip2:disabled { opacity: .5; }
+#bmnMsg .bm-aiask { display: flex; gap: 6px; }
+#bmnMsg .bm-aiask input { flex: 1; min-width: 0; height: 40px; border-radius: 20px; padding: 0 14px; background: var(--bm-glass-in); border: 1px solid var(--bm-line); color: var(--bm-ink); font: inherit; font-size: 16px; }
+#bmnMsg .bm-aigo { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--bm-mine); color: #fff; }
+#bmnMsg .bm-aijoin { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.35; cursor: pointer; }
+#bmnMsg .bm-aijoin input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--bm-a1); flex: none; }
+#bmnMsg .bm-aijoin b { display: block; font-weight: 650; }
+#bmnMsg .bm-aijoin small { display: block; color: var(--bm-sub); font-size: 12px; }
+#bmnMsg .bm-aicard { border-radius: 16px; padding: 12px 14px; background: var(--bm-glass-in); border: 1px solid var(--bm-line); font-size: 15px; line-height: 1.42; }
+#bmnMsg .bm-aicard p { white-space: pre-wrap; overflow-wrap: anywhere; }
+#bmnMsg .bm-aicard.err { color: var(--bm-danger); }
+#bmnMsg .bm-aiact { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+#bmnMsg .bm-aiact button { min-height: 32px; padding: 0 13px; border-radius: 16px; font-size: 13px; font-weight: 650; background: var(--bm-glass-in); border: 1px solid var(--bm-line); }
+#bmnMsg .bm-aiact button:first-child { background: var(--bm-mine); color: #fff; border-color: transparent; }
+#bmnMsg .bm-aidots { display: inline-flex; gap: 5px; }
+#bmnMsg .bm-aidots i { width: 7px; height: 7px; border-radius: 50%; background: var(--bm-acc-t); animation: bmDots 1.1s infinite ease-in-out; }
+#bmnMsg .bm-aidots i:nth-child(2) { animation-delay: .15s; } #bmnMsg .bm-aidots i:nth-child(3) { animation-delay: .3s; }
+@keyframes bmDots { 0%, 80%, 100% { transform: scale(.55); opacity: .5; } 40% { transform: scale(1); opacity: 1; } }
+
+/* AI message in a thread */
+#bmnMsg .bm-ailab { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; color: var(--bm-acc-t); }
+#bmnMsg .bm-ailab svg { width: 13px; height: 13px; }
+html body #bmnMsg.bm-v2 .bm-msg.ai .bm-bub { background: linear-gradient(135deg, color-mix(in srgb, var(--bm-a1) 20%, var(--bm-theirs)), color-mix(in srgb, var(--bm-a2) 16%, var(--bm-theirs))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bm-a1) 45%, transparent); color: var(--bm-theirs-ink); }
+
+/* ---------- offline banner ---------- */
+#bmnMsg .bm-offline { position: absolute; left: 50%; top: calc(var(--bm-safe-t) + 64px); z-index: 12; transform: translate(-50%, -14px) scale(.9); opacity: 0; pointer-events: none; padding: 7px 14px; border-radius: 16px; font-size: 12.5px; font-weight: 650; white-space: nowrap; max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; transition: transform .45s cubic-bezier(.34,1.6,.5,1), opacity .25s; }
+#bmnMsg.offline .bm-offline.on, #bmnMsg .bm-offline.on { transform: translate(-50%, 0); opacity: 1; }
+#bmnMsg .bm-offline:empty { display: none; }
+
+/* reduced motion: no springs, no wobble, no tray animation */
+@media (prefers-reduced-motion: reduce) {
+  html body #bmnMsg.bm-v2 .bm-circle, html body #bmnMsg.bm-v2 .bm-pill, html body #bmnMsg.bm-v2 .bm-title, html body #bmnMsg.bm-v2 .bm-input, html body #bmnMsg.bm-v2 .bm-aichip, #bmnMsg .bm-aichip2, #bmnMsg .bm-offline { transition: none !important; }
+  #bmnMsg .bm-aitray { animation: none; }
+  #bmnMsg .bm-aidots i { animation: none; opacity: .8; }
+}
+
+/* readable text on refracting glass: a light tint under the engine surface (the engine still refracts what is behind) */
+html body #bmnMsg.bm-v2 .bm-glass.lg-glass { background: color-mix(in srgb, var(--bm-bg) 34%, transparent); }
+html body #bmnMsg.bm-v2 .bm-pill strong, html body #bmnMsg.bm-v2 .bm-title h1 { text-shadow: 0 1px 8px color-mix(in srgb, var(--bm-bg) 80%, transparent); }
+#bmnMsg .bm-aijoin input { -webkit-appearance: checkbox; appearance: auto; color-scheme: dark; }
+#bmnMsg[data-bm-theme="light"] .bm-aijoin input { color-scheme: light; }
+#bmnMsg .bm-chat.ai-open .bm-quick { display: none; }
+
+/* content dims as it passes under the floating glass so the header text stays readable while still refracting */
+html body #bmnMsg.bm-v2 .bm-msgs, html body #bmnMsg.bm-v2 .bm-scroll {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.3) 0, rgba(0,0,0,.3) calc(var(--bm-safe-t) + 6px), #000 calc(var(--bm-safe-t) + 74px));
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,.3) 0, rgba(0,0,0,.3) calc(var(--bm-safe-t) + 6px), #000 calc(var(--bm-safe-t) + 74px)); }
+html body #bmnMsg.bm-v2 .bm-glass.lg-glass { background: color-mix(in srgb, var(--bm-bg) 42%, transparent); }
+
+/* ---------- dock: elastic, connected to the swipe-back finger ---------- */
+html body.bmn-real-inbox-open #lgtt .lgtt-stage .lgtt-dock { transition: transform .62s cubic-bezier(.3,1.6,.45,1), opacity .3s ease; transform-origin: 50% 100%; }
+html body.bmn-real-inbox-open #lgtt .lgtt-stage.bmn-chat-open .lgtt-dock { transform: translateY(170%) scale(.86, .7) !important; opacity: 0 !important; pointer-events: none !important; }
+/* while the finger drags, bmn-messaging.js writes transform/opacity straight onto the dock (inline, no transition) so it stays glued to the finger */
+@media (prefers-reduced-motion: reduce) {
+  html body.bmn-real-inbox-open #lgtt .lgtt-stage .lgtt-dock { transition: opacity .2s linear; }
+  html body.bmn-real-inbox-open #lgtt .lgtt-stage.bmn-chat-open .lgtt-dock { transform: translateY(170%) !important; }
+  html body.bmn-real-inbox-open #lgtt .lgtt-stage.bmn-chat-open.bm-dockpull .lgtt-dock { transform: translateY(170%) !important; opacity: 0 !important; }
+}
+
+/* LITE glass tier (low-power Android etc., decided by the existing engine policy): no backdrop-filter, solid tinted fallback */
+html.bmn-glass-lite body #bmnMsg.bm-v2 .bm-glass, html.bmn-android body #bmnMsg.bm-v2 .bm-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--bm-glass) 94%, transparent); }
