@@ -12,8 +12,8 @@ function fresh() {
   return {
     tables: {
       profiles: [
-        { id: U.A, username: 'alice_test', display_name: 'Alice Test' }, { id: U.B, username: 'bob_test', display_name: 'Bob Test' },
-        { id: U.C, username: 'cara_test', display_name: 'Cara Test' }, { id: U.D, username: 'dan_test', display_name: 'Dan Founder', is_founder: true }],
+        { id: U.A, username: 'alice_test', display_name: 'Alice Test' }, { id: U.B, username: 'bob_test', display_name: 'Bob Test', avatar_url: U.B + '/avatars/bob.png' },
+        { id: U.C, username: 'cara_test', display_name: 'Cara Test', avatar_url: U.C + '/avatars/cara.png' }, { id: U.D, username: 'dan_test', display_name: 'Dan Founder', is_founder: true }],
       messages: [], notifications: [], follows: [{ follower_id: U.A, following_id: U.B }]
     },
     events: [], seq: 0, flags: { rt: true, failInsert: false, rpcInbox: false, latency: 0, markReadRpc: true, offline: false }, storage: {}, log: []

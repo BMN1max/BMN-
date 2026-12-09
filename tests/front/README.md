@@ -17,6 +17,7 @@ MEDIA_DIR=/path/to/media tests/front/run.sh t_bottom.js                 # iPhone
 MEDIA_DIR=/path/to/media tests/front/run.sh t_design.js                 # design phase: feed post age, profile (ordinary vs owner), Settings control centre, both themes (76 checks)
 MEDIA_DIR=/path/to/media tests/front/run.sh t_probe_bottom.js           # diagnostic: what paints the bottom band
 MEDIA_DIR=/path/to/media tests/front/run.sh t_messaging_v2.js          # Messages redesign: Inbox, chat, swipe-back (CDP touch), history back, scroll memory, iPhone/Android/desktop, dark/light, reduced motion (108 checks)
+MEDIA_DIR=/path/to/media tests/front/run.sh t_repair.js                  # Messaging/glass/profile repair: full-screen, engine glass (CSS fallback in the lite tier), AI opt-in (stubbed /api/companion), swipe-back + finger-linked dock, browser back, avatars (bare path -> signed URL, broken-image fallback), offline cache + reconnect, profile grid tiles
 ```
 
 If `run.sh` reports "Permission denied" (the executable bit can be lost on upload), run it as `bash tests/front/run.sh …`.
