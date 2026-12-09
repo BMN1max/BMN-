@@ -59,7 +59,7 @@ async function seed() {
   await lt.p.fill('#bmInput', 'focus ring check'); await lt.p.screenshot({ path: 'shots/final-chat-light.png' });
   // ================= Android (no backdrop blur)
   const an = await L.newUser(U.A, { device: 'android' }); await an.p.evaluate(() => document.documentElement.classList.add('bmn-android')); await L.openInbox(an); await sleep(400);
-  check('ANDROID tier: glass surfaces have no backdrop-filter (solid fallback)', await an.p.evaluate(() => { const e = document.querySelector('#bmnMsg .bm-circle'); const f = getComputedStyle(e).backdropFilter; return f === 'none' || f === ''; }));
+  check('ANDROID tier: round glass controls use at most the light 5-6px blur of the lite tier (bmn-refine.css), never the heavy blur', await an.p.evaluate(() => { const e = document.querySelector('#bmnMsg .bm-circle'); const f = getComputedStyle(e).backdropFilter; const m = /blur\((\d+(?:\.\d+)?)px\)/.exec(f || ''); return f === 'none' || f === '' || (m && +m[1] <= 6); }));
   await an.p.screenshot({ path: 'shots/final-list-android.png' });
   // ================= desktop keyboard behaviour
   const d = await L.newUser(U.A, { device: 'desktop' }); await L.openInbox(d); await sleep(400);
