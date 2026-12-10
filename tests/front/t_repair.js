@@ -20,7 +20,10 @@ const openBob = async p => { await p.evaluate(() => document.querySelector('#bmn
     check(T + 'Messaging fills the whole window (no side column, no gaps)', Math.abs(g.w - g.vw) <= 1 && g.h >= g.vh - 1, JSON.stringify(g));
     check(T + (g.tier === 'lite' ? 'glass tier is LITE here (engine policy): controls use the light lite-tier blur (<=6px) or none' : 'floating glass controls are mounted on the BMN glass engine (real refraction surfaces)'), g.tier === 'lite' ? g.cssBlur : g.glass >= 3, 'tier=' + g.tier + ' engine surfaces=' + g.glass + ' cssBlur=' + g.cssBlur);
     check(T + 'inbox bar floats (no solid backplate behind the glass)', g.barPos === 'absolute' && /rgba\(0, 0, 0, 0\)|transparent/.test(g.barBg), g.barPos + ' ' + g.barBg);
-    check(T + 'AI shortcut chips are in the inbox', await p.evaluate(() => document.querySelectorAll('#bmAi .bm-aichip').length >= 2));
+    await p.evaluate(() => document.querySelector('#bmAi [data-airail="menu"]').click()); await sleep(500);
+    check(T + 'AI shortcuts: one button beside search opens a sheet with Ask AI / Summarise unread / Draft / AI settings', await p.evaluate(() => { const l = [...document.querySelectorAll('#bmSheet .bm-act[data-i]')].map(b => b.textContent.trim()); return l.length === 4 && /Ask AI/.test(l[0]) && /Summarise/.test(l[1]) && /Draft/.test(l[2]) && /settings/i.test(l[3]); }));
+    await p.evaluate(() => document.querySelector('#bmSheet .bm-act.cancel').click()); await sleep(300);
+    check(T + 'inbox is compact: Notifications and AI Companion share one row above the search', await p.evaluate(() => { const a = document.querySelector('#bmListScroll > .bmnn-act'), c = document.querySelector('#bmListScroll > .bc-entry'), s = document.querySelector('#bmnMsg .bm-search'); if (!a || !c) return true; const ra = a.getBoundingClientRect(), rc = c.getBoundingClientRect(), rs = s.getBoundingClientRect(); return Math.abs(ra.top - rc.top) < 2 && ra.height <= 48 && rs.top >= ra.bottom; }));
     // ---- avatars ----
     const av = await p.evaluate(() => [...document.querySelectorAll('#bmnMsg .bm-row[data-peer]')].map(r => { const i = r.querySelector('img'); return i ? i.getAttribute('src') : null; }));
     check(T + 'inbox rows show real profile pictures from signed URLs where a profile has one', av[0] && /^http/.test(av[0]) && !/^avatars\//.test(av[0]), JSON.stringify(av));

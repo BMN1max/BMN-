@@ -2,7 +2,7 @@
 const { newUser, check, sleep, summary, close } = require('../lib.js');
 const { seedMessages, U } = require('./msg_seed.js');
 
-const touch = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+const touch = (cdp, type, x, y, ts) => cdp.send('Input.dispatchTouchEvent', Object.assign({ type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] }, ts ? { timestamp: ts } : {}));
 async function drag(cdp, from, pts, gap = 16) { await touch(cdp, 'touchStart', from.x, from.y); for (const [x, y] of pts) { await touch(cdp, 'touchMove', x, y); await sleep(gap); } }
 const end = cdp => touch(cdp, 'touchEnd');
 const view = p => p.evaluate(() => document.getElementById('bmnMsg').dataset.view);
@@ -72,7 +72,8 @@ const chatX = p => p.evaluate(() => { const m = new DOMMatrix(getComputedStyle(d
     check(T + 'swipe right past the threshold returns to the Inbox (no reload, history intact)', (await view(p)) === 'list' && (await p.evaluate(() => window.__noReload)) === 'still-here' && (await chatX(p)) >= geo.w - 2);
     await openChat();
     // quick flick (short distance, high velocity)
-    await drag(cdp, { x: 14, y: y0 }, [[39, y0], [74, y0], [114, y0]], 6); await end(cdp); await sleep(900);
+    { const t0 = Date.now() / 1000;   // explicit event timestamps: the flick speed no longer depends on how busy the test machine is
+      await touch(cdp, 'touchStart', 14, y0, t0); for (const [i, x] of [39, 74, 114].entries()) await touch(cdp, 'touchMove', x, y0, t0 + 0.006 * (i + 1)); await touch(cdp, 'touchEnd', 0, 0, t0 + 0.03); await sleep(900); }
     check(T + 'a quick flick right goes back', (await view(p)) === 'list');
     await openChat();
     // short slow drag cancels
