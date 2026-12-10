@@ -2,7 +2,7 @@
    Real pointer taps + history.back(). Run: node t11_nav_back.js */
 const L = require('./lib.js'); const { check } = L;
 const st = (p) => p.evaluate(() => { const vis = (s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden'; };
-  const stg = document.getElementById('lgttStage'); return { lgtt: !!document.querySelector('#lgtt.open, #lgtt[data-open="1"], #lgttStage') && vis('#lgttStage'), view: stg && stg.dataset.view, inbox: vis('#bmnMsg'), board: vis('#bmnBoard'), create: vis('#bmnCV20'), companion: vis('#bmnCompanion'), msgView: (document.getElementById('bmnMsg') || { dataset: {} }).dataset.view }; });
+  const stg = document.getElementById('lgttStage'); return { lgtt: !!document.querySelector('#lgtt.open, #lgtt[data-open="1"], #lgttStage') && vis('#lgttStage'), view: stg && stg.dataset.view, inbox: vis('#bmnMsg'), board: vis('#bmnBoard'), create: vis('#bmnCV20') || vis('#bmnStudio'), companion: vis('#bmnCompanion'), msgView: (document.getElementById('bmnMsg') || { dataset: {} }).dataset.view }; });
 const dockTap = async (p, d) => { const pt = await p.evaluate((d) => { const b = document.querySelector('#lgttDock [data-dock="' + d + '"]'); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, d); await p.mouse.click(pt.x, pt.y); await p.waitForTimeout(1100); };
 const back = async (p) => { await p.evaluate(() => history.back()); await p.waitForTimeout(1200); };
 (async () => {
