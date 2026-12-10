@@ -2117,6 +2117,7 @@
     var s = AI.status; if (!s) return 'AI is not available right now.';
     if (s.enabled && s.eligible !== true) return 'AI is for verified adults. Everything else on BMN works as usual.';
     if (!s.enabled) return 'AI has not been switched on for BMN yet.';
+    if (s.owner) return 'AI is switched on, but the server has no working AI provider yet. In Render set AI_PROVIDER, AI_MODEL and that provider\'s API key (AI_API_KEY, AI_GEMINI_API_KEY or AI_GROQ_API_KEY), then redeploy.';
     return 'AI is being set up. Please check back soon.';
   }
   function aiLimit() { var s = AI.status; return (s && s.limits && s.limits.max_message_chars) || 4000; }
@@ -2215,13 +2216,19 @@
   /* Inbox shortcuts */
   function aiRailPaint() {
     if (!R.ai) return;
-    R.ai.innerHTML = '<button type="button" class="bm-aichip bm-glass" data-airail="ask">' + IC.spark + '<span>Ask AI</span></button>'
-      + '<button type="button" class="bm-aichip bm-glass" data-airail="unread">' + IC.unread + '<span>Summarise unread</span></button>'
-      + '<button type="button" class="bm-aichip bm-glass" data-airail="draft">' + IC.compose + '<span>Draft a message</span></button>'
-      + '<button type="button" class="bm-aichip bm-glass" data-airail="settings">' + IC.gear + '<span>AI settings</span></button>';
+    R.ai.innerHTML = '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aimenu" data-airail="menu" aria-haspopup="dialog" aria-label="AI shortcuts">' + IC.spark + '</button>';
   }
-  function aiRailClick(e) {
-    var b = e.target.closest('[data-airail]'); if (!b) return; var a = b.dataset.airail;
+  function aiRailClick(e) { var b = e.target.closest('[data-airail]'); if (b) aiRailDo(b.dataset.airail); }
+  function aiRailDo(a) {
+    if (a === 'menu') {
+      sheet('AI shortcuts', [
+        { label: 'Ask AI', icon: IC.spark, run: function () { aiRailDo('ask'); } },
+        { label: 'Summarise unread', icon: IC.unread, run: function () { aiRailDo('unread'); } },
+        { label: 'Draft a message', icon: IC.compose, run: function () { aiRailDo('draft'); } },
+        { label: 'AI settings', icon: IC.gear, run: function () { aiRailDo('settings'); } }
+      ]);
+      return;
+    }
     if (a === 'ask' || a === 'settings') { if (window.BMNCompanion && window.BMNCompanion.open) { try { window.BMNCompanion.open(); } catch (_) {} } else toast('The AI Companion is not loaded yet.'); return; }
     if (a === 'unread') {
       var items = listItems().filter(function (it) { return it.unread > 0 && !(it.kind === 'dm' && it.id === meId()); }).sort(function (x, y) { return y.t - x.t; });
@@ -2247,9 +2254,8 @@
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmSettings" aria-label="Messaging settings">' + IC.gear + '</button>'
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmSelf" aria-label="Saved messages (message yourself)">' + IC.self + '</button>'
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-accent" id="bmNew" aria-label="New message">' + IC.compose + '</button></header>'
-      + '<div class="bm-scroll" id="bmListScroll"><div class="bm-filter"><label class="bm-search bm-glass lgtt-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label>'
+      + '<div class="bm-scroll" id="bmListScroll"><div class="bm-filter"><div class="bm-srow"><label class="bm-search bm-glass lgtt-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label><div class="bm-ai" id="bmAi" role="group" aria-label="AI shortcuts"></div></div>'
       + '<div class="bm-chips bm-glass" id="bmChips" role="group" aria-label="Filter conversations"></div></div>'
-      + '<div class="bm-ai" id="bmAi" role="group" aria-label="AI shortcuts"></div>'
       + '<div class="bm-rows" id="bmRows" role="list"></div><div id="bmPeople"></div></div></section>'
       + '<section class="bm-chat" id="bmChat" aria-label="Conversation" aria-hidden="true"><div class="bm-wall" id="bmWall" aria-hidden="true"></div>'
       + '<header class="bm-chead"><button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-backc" id="bmBack" aria-label="Back to messages">' + IC.back + '<b id="bmBackN" hidden></b></button>'

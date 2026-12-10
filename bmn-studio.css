@@ -1,0 +1,136 @@
+/* BMN Create Studio. Pairs with bmn-studio.js. Everything is scoped to #bmnStudio.
+ * Own identity: deep-navy stage, BMN blue→violet accent, light glass panels (one 14px blur, no engine overlays, nothing animated per frame).
+ * Safe areas: env(safe-area-inset-*). Keyboard: --st-vh is set from visualViewport so the publish form never hides behind it. */
+#bmnStudio { --st-bg: #070a16; --st-ink: #f4f7ff; --st-sub: rgba(235,240,255,.64); --st-line: rgba(255,255,255,.14); --st-fill: rgba(255,255,255,.07); --st-fill2: rgba(255,255,255,.12);
+  --st-acc: #58aaff; --st-acc2: #8e6bff; --st-grad: linear-gradient(135deg, #58aaff, #8e6bff); --st-danger: #ff7a8a; --st-vh: 100dvh;
+  position: fixed; inset: 0; z-index: 2147483000; display: none; color: var(--st-ink); background: var(--st-bg); height: var(--st-vh); overflow: hidden;
+  font: 500 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+#bmnStudio.open { display: block; }
+#bmnStudio *, #bmnStudio *::before, #bmnStudio *::after { box-sizing: border-box; }
+#bmnStudio [hidden] { display: none !important; }
+#bmnStudio button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; appearance: none; touch-action: manipulation; }
+#bmnStudio button:disabled { opacity: .4; cursor: default; }
+#bmnStudio button:focus-visible, #bmnStudio input:focus-visible, #bmnStudio textarea:focus-visible { outline: 2px solid var(--st-acc); outline-offset: 2px; }
+#bmnStudio svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#bmnStudio .st-bgfx { position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 0%, rgba(88,170,255,.16), transparent 60%), radial-gradient(90% 60% at 95% 100%, rgba(142,107,255,.14), transparent 60%); pointer-events: none; }
+#bmnStudio .st-screen { position: absolute; inset: 0; display: none; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+#bmnStudio[data-step="select"] .st-select, #bmnStudio[data-step="edit"] .st-edit, #bmnStudio[data-step="publish"] .st-publish { display: flex; }
+
+/* ---------- shared bits ---------- */
+#bmnStudio .st-top { display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 60px; flex: none; }
+#bmnStudio .st-top h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; text-align: center; letter-spacing: .01em; }
+#bmnStudio .st-ib { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--st-fill); border: 1px solid var(--st-line); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); flex: none; transition: transform .15s; }
+#bmnStudio .st-ib:active { transform: scale(.92); }
+#bmnStudio .st-pill { min-height: 44px; padding: 0 18px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; background: var(--st-fill); border: 1px solid var(--st-line); white-space: nowrap; }
+#bmnStudio .st-pri { background: var(--st-grad); border-color: rgba(255,255,255,.3); color: #fff; }
+#bmnStudio .st-note { font-size: 13px; color: var(--st-sub); }
+#bmnStudio .st-err { color: var(--st-danger); }
+#bmnStudio .st-glass { background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.03)), rgba(20,26,46,.55); border: 1px solid var(--st-line); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 14px 40px rgba(2,6,20,.45); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); }
+
+/* ---------- step 1: select ---------- */
+#bmnStudio .st-sel-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px; width: min(100%, 640px); margin: 0 auto; }
+#bmnStudio .st-src { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#bmnStudio .st-srcb { min-height: 76px; border-radius: 20px; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; text-align: left; font-weight: 650; }
+#bmnStudio .st-srcb small { font-weight: 500; font-size: 12px; color: var(--st-sub); }
+#bmnStudio .st-srcb.wide { grid-column: 1 / -1; background: var(--st-grad); border-color: rgba(255,255,255,.3); color: #fff; }
+#bmnStudio .st-srcb.wide small { color: rgba(255,255,255,.85); }
+#bmnStudio .st-resume { border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+#bmnStudio .st-resume .row { display: flex; gap: 8px; flex-wrap: wrap; }
+#bmnStudio .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+#bmnStudio .st-tile { position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: #111628; border: 1px solid var(--st-line); }
+#bmnStudio .st-tile img, #bmnStudio .st-tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#bmnStudio .st-tile .n { position: absolute; left: 6px; top: 6px; min-width: 22px; height: 22px; border-radius: 11px; padding: 0 6px; background: rgba(0,0,0,.55); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+#bmnStudio .st-tile .d { position: absolute; right: 6px; bottom: 34px; font-size: 11px; font-weight: 650; padding: 2px 6px; border-radius: 8px; background: rgba(0,0,0,.55); }
+#bmnStudio .st-tile .acts { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; padding: 4px; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+#bmnStudio .st-tile .acts button { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: rgba(0,0,0,.5); }
+#bmnStudio .st-tile .acts svg { width: 16px; height: 16px; }
+#bmnStudio .st-tile .x { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: rgba(0,0,0,.55); }
+#bmnStudio .st-tile .x svg { width: 16px; height: 16px; }
+#bmnStudio .st-foot { flex: none; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; justify-content: space-between; width: min(100%, 640px); margin: 0 auto; }
+#bmnStudio .st-foot .st-note { flex: 1; min-width: 0; }
+
+/* ---------- step 2: edit ---------- */
+#bmnStudio .st-ed { flex: 1; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+#bmnStudio .st-ctl, #bmnStudio .st-panel, #bmnStudio .st-stagewrap { min-width: 0; }
+#bmnStudio .st-stagewrap { min-height: 0; display: grid; place-items: center; padding: 4px 12px 8px; position: relative; }
+#bmnStudio .st-stage { position: relative; border-radius: 18px; overflow: hidden; background: #000; max-width: 100%; max-height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; box-shadow: 0 16px 50px rgba(0,0,0,.55); }
+#bmnStudio .st-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#bmnStudio .st-playbtn { pointer-events: none; position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; display: grid; place-items: center; background: rgba(10,14,30,.45); border: 1px solid rgba(255,255,255,.4); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: opacity .2s; }
+#bmnStudio .st-playbtn svg { width: 28px; height: 28px; fill: currentColor; stroke: none; }
+#bmnStudio .st-playbtn.hide { opacity: 0; pointer-events: none; }
+#bmnStudio .st-time { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 10px; background: rgba(0,0,0,.55); font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; pointer-events: none; }
+#bmnStudio .st-busy { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.4); font-size: 13px; }
+#bmnStudio .st-stage.loading .st-busy { display: grid; }
+#bmnStudio .st-ctl { display: flex; flex-direction: column; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
+#bmnStudio .st-scrub { padding: 0 16px; }
+#bmnStudio input[type=range] { width: 100%; min-height: 32px; accent-color: var(--st-acc); background: transparent; margin: 0; }
+#bmnStudio .st-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 14px 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#bmnStudio .st-strip::-webkit-scrollbar { display: none; }
+#bmnStudio .st-clip { position: relative; flex: none; width: 52px; height: 68px; border-radius: 12px; overflow: hidden; border: 2px solid transparent; background: #111628; }
+#bmnStudio .st-clip.on { border-color: var(--st-acc); }
+#bmnStudio .st-clip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#bmnStudio .st-clip span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; font-weight: 700; text-align: center; background: rgba(0,0,0,.55); padding: 1px 0; }
+#bmnStudio .st-add { flex: none; width: 52px; height: 68px; border-radius: 12px; display: grid; place-items: center; border: 1px dashed var(--st-line); color: var(--st-sub); }
+#bmnStudio .st-panel { padding: 4px 16px 10px; display: flex; flex-direction: column; gap: 10px; max-height: 34vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#bmnStudio .st-panel label.row, #bmnStudio .st-panel .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+#bmnStudio .st-panel .row b { font-variant-numeric: tabular-nums; font-weight: 650; }
+#bmnStudio .st-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+#bmnStudio .st-chip { min-height: 38px; padding: 0 14px; border-radius: 19px; background: var(--st-fill); border: 1px solid var(--st-line); font-weight: 600; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; }
+#bmnStudio .st-chip[aria-pressed="true"] { background: var(--st-grad); border-color: rgba(255,255,255,.35); color: #fff; }
+#bmnStudio .st-filters { display: flex; gap: 10px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#bmnStudio .st-filters::-webkit-scrollbar { display: none; }
+#bmnStudio .st-flt { flex: none; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--st-sub); }
+#bmnStudio .st-flt img { width: 64px; height: 80px; object-fit: cover; border-radius: 12px; border: 2px solid transparent; background: #111628; }
+#bmnStudio .st-flt[aria-pressed="true"] { color: var(--st-ink); }
+#bmnStudio .st-flt[aria-pressed="true"] img { border-color: var(--st-acc); }
+#bmnStudio .st-tabs { display: flex; gap: 2px; overflow-x: auto; padding: 4px 8px 8px; scrollbar-width: none; justify-content: flex-start; }
+#bmnStudio .st-tabs::-webkit-scrollbar { display: none; }
+#bmnStudio .st-tab { flex: 1 0 56px; min-height: 52px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 650; color: var(--st-sub); }
+#bmnStudio .st-tab[aria-selected="true"] { color: var(--st-ink); background: var(--st-fill2); }
+#bmnStudio .st-tab[aria-selected="true"] svg { color: var(--st-acc); }
+#bmnStudio .st-swatches { display: flex; gap: 8px; }
+#bmnStudio .st-sw { width: 30px; height: 30px; border-radius: 15px; border: 2px solid rgba(255,255,255,.35); }
+#bmnStudio .st-sw[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--st-acc); }
+#bmnStudio .st-in, #bmnStudio .st-ta { width: 100%; border-radius: 16px; border: 1px solid var(--st-line); background: var(--st-fill); color: var(--st-ink); padding: 12px 14px; font: 500 16px/1.35 inherit; outline: none; -webkit-appearance: none; appearance: none; }
+#bmnStudio .st-ta { min-height: 84px; resize: vertical; }
+#bmnStudio .st-in::placeholder, #bmnStudio .st-ta::placeholder { color: var(--st-sub); }
+
+/* ---------- step 3: publish ---------- */
+#bmnStudio .st-pub-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 14px; width: min(100%, 640px); margin: 0 auto; }
+#bmnStudio .st-card { border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+#bmnStudio .st-card h4 { margin: 0; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--st-sub); font-weight: 700; }
+#bmnStudio .st-covers { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#bmnStudio .st-covers::-webkit-scrollbar { display: none; }
+#bmnStudio .st-cv { flex: none; width: 70px; height: 100px; border-radius: 12px; overflow: hidden; border: 2px solid transparent; background: #111628; position: relative; display: grid; place-items: center; color: var(--st-sub); font-size: 11px; font-weight: 650; text-align: center; }
+#bmnStudio .st-cv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#bmnStudio .st-cv[aria-pressed="true"] { border-color: var(--st-acc); }
+#bmnStudio .st-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+#bmnStudio .st-tag { min-height: 32px; padding: 0 10px; border-radius: 16px; background: var(--st-fill2); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+#bmnStudio .st-tag svg { width: 14px; height: 14px; }
+#bmnStudio .st-bar { height: 8px; border-radius: 4px; background: var(--st-fill); border: 1px solid var(--st-line); overflow: hidden; }
+#bmnStudio .st-bar i { display: block; height: 100%; width: 0; background: var(--st-grad); transition: width .2s; }
+#bmnStudio .st-prog { display: none; flex-direction: column; gap: 8px; }
+#bmnStudio.busy .st-prog { display: flex; }
+#bmnStudio .st-mini { display: flex; gap: 12px; align-items: center; }
+#bmnStudio .st-mini canvas, #bmnStudio .st-mini img { width: 64px; height: 88px; border-radius: 12px; object-fit: cover; background: #111628; flex: none; }
+
+/* ---------- dialogs / toast ---------- */
+#bmnStudio .st-dlg { position: absolute; inset: 0; z-index: 8; display: none; place-items: center; padding: 20px; background: rgba(3,6,16,.6); }
+#bmnStudio .st-dlg.open { display: grid; }
+#bmnStudio .st-dlg > div { width: min(380px, 100%); border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+#bmnStudio .st-dlg .row { display: flex; gap: 10px; justify-content: flex-end; }
+#bmnStudio .st-toast { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: 90%; padding: 12px 16px; border-radius: 18px; z-index: 9; font-size: 14px; text-align: center; }
+
+/* ---------- wide screens: stage left, tools right ---------- */
+@media (min-width: 900px) {
+  #bmnStudio .st-ed { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) 400px; }
+  #bmnStudio .st-ctl { border-left: 1px solid var(--st-line); overflow-y: auto; padding-top: 8px; }
+  #bmnStudio .st-panel { max-height: none; flex: 1; overflow: visible; }
+  #bmnStudio .st-tabs { flex-wrap: wrap; }
+}
+@media (max-height: 560px) and (orientation: landscape) { #bmnStudio .st-ed { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) 340px; } #bmnStudio .st-ctl { overflow-y: auto; } #bmnStudio .st-panel { max-height: none; } }
+@media (prefers-reduced-motion: reduce) { #bmnStudio *, #bmnStudio *::before, #bmnStudio *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { #bmnStudio .st-glass, #bmnStudio .st-ib, #bmnStudio .st-playbtn { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1a2036; } }
+html.bmn-android #bmnStudio .st-glass, html.bmn-android #bmnStudio .st-ib, html.bmn-android #bmnStudio .st-playbtn { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1a2036; }
+#bmnStudio .st-media { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; left: 0; top: 0; }
+#bmnStudio .st-media video, #bmnStudio .st-media audio { width: 1px; height: 1px; }

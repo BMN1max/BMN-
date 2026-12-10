@@ -524,3 +524,34 @@ html.bmn-front body #lgtt .bs-tag-dev { color: #8a93b8; }
 html.bmn-front body #lgtt .bs-tag-na { color: #e0a23b; }
 html[data-bmn-theme="light"].bmn-front body #lgtt .bs-tag-dev { color: #566087; }
 html[data-bmn-theme="light"].bmn-front body #lgtt .bs-tag-na { color: #9a5b00; }
+
+/* =====================================================================================================
+   DOCK SURFACE RESTORE (dock only)
+   The unified glass engine makes the dock element itself transparent (bmn-glass.css: background/border/shadow/backdrop-filter
+   all none) and paints only a 6px blur + thin rim in its own overlay, which reads as an almost invisible dock over video.
+   This restores the dock's earlier surface (the legacy iOS "liquid" dock of the same index.html, measured from
+   index.html?glass=off): tinted fill (the dark surface also over the always-dark feed in light theme, the light surface on the light screens), 22px blur + saturation, 1px edge, inset highlights, soft depth shadow and the top sheen.
+   Only #lgttDock is touched. The engine overlay (selection lens, icons, press feel) keeps running on top.
+   ===================================================================================================== */
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #lgtt #lgttDock.lgtt-dock {
+  background-color: rgba(12, 14, 24, .30) !important;
+  background-image: linear-gradient(135deg, rgba(255,255,255,.20), rgba(255,255,255,.06) 46%, rgba(255,255,255,.12)) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.06) !important; backdrop-filter: blur(22px) saturate(1.9) brightness(1.06) !important;
+  border: 1px solid rgba(255,255,255,.22) !important;
+  box-shadow: inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.62), inset -1px -1.5px 2px -.5px rgba(255,255,255,.35), inset 0 0 18px rgba(255,255,255,.07), 0 14px 38px -10px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.2) !important;
+  isolation: isolate;
+}
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgtt .lgtt-stage:not([data-view="feed"]) #lgttDock.lgtt-dock {
+  background-color: rgba(255,255,255,.46) !important; background-image: none !important;
+  border: 1px solid rgba(255,255,255,.75) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 10px 30px rgba(0,0,0,.14) !important;
+}
+/* specular sheen across the top edge (the same layer the earlier dock had), above the fill and below the icons */
+html.bmn-glass-on body #lgtt #lgttDock.lgtt-dock::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; opacity: .7; mix-blend-mode: soft-light;
+  background: radial-gradient(120px 70px at 50% 0%, rgba(255,255,255,.28), transparent 70%), linear-gradient(180deg, rgba(255,255,255,.14), transparent 38%);
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #lgtt #lgttDock.lgtt-dock { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background-color: rgba(24,26,36,.94) !important; }
+  html.bmn-glass-on.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgtt .lgtt-stage:not([data-view="feed"]) #lgttDock.lgtt-dock { background-color: rgba(250,251,255,.96) !important; }
+}

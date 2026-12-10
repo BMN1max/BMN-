@@ -98,10 +98,12 @@
 #bmnMsg .bm-row.unread .bm-top strong { font-weight: 750; }
 #bmnMsg .bm-row.unread .bm-top time { color: var(--bm-acc-t); font-weight: 600; }
 #bmnMsg .bm-row.unread .bm-bot small { color: var(--bm-ink); }
-#bmnMsg .bm-badge { flex: none; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--bm-mine); color: #fff; font-size: 12.5px; font-weight: 700; display: grid; place-items: center; font-style: normal; }
+#bmnMsg .bm-badge { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bm-mine); color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center; font-style: normal; }
 #bmnMsg .bm-badge.muted { background: var(--bm-sub); }
 #bmnMsg[data-bm-theme="light"] .bm-badge.muted { background: #6b7280; }
-#bmnMsg .bm-row.founder .bm-av { box-shadow: 0 0 0 2px #ffd58a, 0 0 0 4px rgba(255,90,90,.55); background: linear-gradient(135deg, #ff6a5c, #f5b445); }
+#bmnMsg .bm-row.founder .bm-av { box-shadow: inset 0 0 0 3px var(--bm-bg); background: linear-gradient(135deg, #ff6a5c, #f5b445); }
+#bmnMsg .bm-row.founder .bm-av::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ffc46b; pointer-events: none; }
+#bmnMsg .bm-row.founder .bm-av img { inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
 #bmnMsg .bm-sec { padding: 14px 18px 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--bm-sub); }
 #bmnMsg .bm-banner { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 18px; font-size: 15.5px; font-weight: 600; border-bottom: 1px solid var(--bm-line); color: var(--bm-ink); }
 #bmnMsg .bm-banner em { margin-left: auto; font-style: normal; color: var(--bm-sub); font-weight: 500; }
@@ -291,21 +293,28 @@ html:has(#bmnMsg.open #bmSheet:not([hidden])) #lgttDock, html:has(#bmnMsg.open #
  * ====================================================================== */
 html body #bmnMsg.bm-v2 { --bm-serif: Georgia, "Times New Roman", serif; --bm-thread: linear-gradient(90deg, #f4d07e, #ff3d5a 46%, rgba(255,61,90,0) 86%); }
 /* ---------- Notifications / AI Companion shortcuts ---------- */
-html body #bmnMsg.bm-v2 #bmListScroll > .bmnn-act, html body #bmnMsg.bm-v2 #bmListScroll > .bc-entry { display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 10px 16px 0; padding: 8px 14px 8px 10px; min-height: 54px; border-radius: 16px; background: var(--bm-bg2) !important; border: 1px solid var(--bm-line) !important; box-shadow: none !important; color: var(--bm-ink); text-align: left; }
-html body #bmnMsg.bm-v2 #bmListScroll > .bc-entry { margin-top: 8px; }
-html body #bmnMsg.bm-v2 .bmnn-act-ic, html body #bmnMsg.bm-v2 .bc-entry-ic { width: 36px; height: 36px; border-radius: 11px; }
-html body #bmnMsg.bm-v2 .bmnn-act-t strong, html body #bmnMsg.bm-v2 .bc-entry-t strong { font-size: 15px; font-weight: 650; }
-html body #bmnMsg.bm-v2 .bmnn-act-t small, html body #bmnMsg.bm-v2 .bc-entry-t small { font-size: 12.5px; color: var(--bm-sub); opacity: 1; }
+html body #bmnMsg.bm-v2 #bmListScroll { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+html body #bmnMsg.bm-v2 #bmListScroll > * { grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 800px) { html body #bmnMsg.bm-v2 #bmListScroll { grid-template-columns: repeat(2, minmax(0, 372px)); justify-content: center; } }
+html body #bmnMsg.bm-v2 #bmListScroll > .bmnn-act, html body #bmnMsg.bm-v2 #bmListScroll > .bc-entry { grid-column: auto; display: flex; align-items: center; gap: 9px; width: auto; min-width: 0; margin: 4px 0 6px 16px; padding: 0 12px 0 8px; min-height: 44px; border-radius: 22px; background: var(--bm-bg2) !important; border: 1px solid var(--bm-line) !important; box-shadow: none !important; color: var(--bm-ink); text-align: left; }
+html body #bmnMsg.bm-v2 #bmListScroll > .bc-entry { margin: 4px 16px 6px 8px; }
+html body #bmnMsg.bm-v2 .bmnn-act-ic, html body #bmnMsg.bm-v2 .bc-entry-ic { width: 28px; height: 28px; flex: none; border-radius: 9px; }
+html body #bmnMsg.bm-v2 .bc-entry-ic { border-radius: 50%; }
+html body #bmnMsg.bm-v2 .bmnn-act-ic svg, html body #bmnMsg.bm-v2 .bc-entry-ic svg { width: 16px; height: 16px; }
+html body #bmnMsg.bm-v2 .bmnn-act-t, html body #bmnMsg.bm-v2 .bc-entry-t { min-width: 0; }
+html body #bmnMsg.bm-v2 .bmnn-act-t strong, html body #bmnMsg.bm-v2 .bc-entry-t strong { display: block; font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #bmnMsg.bm-v2 .bmnn-act-t small, html body #bmnMsg.bm-v2 .bc-entry-t small { display: none; }   /* the subtitles are kept for screen readers via the button label; the state is explained inside each screen */
+html body #bmnMsg.bm-v2 .bmnn-rowbadge { flex: none; margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; }
 
 /* ---------- conversation rows ---------- */
 html body #bmnMsg.bm-v2 .bm-sec { padding: 16px 18px 6px; font-size: 11.5px; letter-spacing: .1em; }
-html body #bmnMsg.bm-v2 .bm-row { gap: 14px; padding: 12px 16px; }
+html body #bmnMsg.bm-v2 .bm-row { gap: 14px; padding: 10px 16px; }
 html body #bmnMsg.bm-v2 .bm-av { width: 52px; height: 52px; flex-basis: 52px; font-size: 20px; font-family: var(--bm-serif); font-weight: 600; }
 html body #bmnMsg.bm-v2 .bm-sw + .bm-sw::before { left: 82px; }
 html body #bmnMsg.bm-v2 .bm-top strong { font-size: 16.5px; font-weight: 600; }
 html body #bmnMsg.bm-v2 .bm-row.unread .bm-top strong { font-weight: 750; }
 html body #bmnMsg.bm-v2 .bm-bot small { font-size: 14.5px; }
-html body #bmnMsg.bm-v2 .bm-row.unread::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px; border-radius: 0 3px 3px 0; background: var(--bm-mine); }
+/* unread = bold name + accent time + one small count badge (no side bar) */
 html body #bmnMsg.bm-v2 .bm-row.pinned { background: var(--bm-bg2); }
 html body #bmnMsg.bm-v2 .bm-banner { margin: 8px 16px 0; width: calc(100% - 32px); border: 1px solid var(--bm-line); border-radius: 14px; padding: 0 14px; min-height: 48px; }
 
@@ -404,12 +413,10 @@ html.bmn-community-app body.bmn-real-inbox-open #lgtt .lgtt-stage.bmn-inbox-open
 }
 
 /* ---------- AI shortcuts (inbox) ---------- */
-#bmnMsg .bm-ai { display: flex; gap: 8px; overflow-x: auto; padding: 2px 14px 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-#bmnMsg .bm-ai::-webkit-scrollbar { display: none; }
-#bmnMsg .bm-ai:empty { display: none; }
-#bmnMsg .bm-aichip { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 19px; font-size: 14px; font-weight: 600; color: var(--bm-ink); white-space: nowrap; transition: transform .4s cubic-bezier(.34,1.7,.5,1); }
-#bmnMsg .bm-aichip svg { width: 16px; height: 16px; color: var(--bm-acc-t); }
-#bmnMsg .bm-aichip:active { transform: scale(.93, .88); }
+#bmnMsg .bm-srow { display: flex; align-items: center; gap: 8px; }
+#bmnMsg .bm-srow .bm-search { flex: 1; min-width: 0; margin: 0; }
+#bmnMsg .bm-ai { flex: none; display: flex; } #bmnMsg .bm-ai:empty { display: none; }
+#bmnMsg .bm-aimenu { width: 42px; height: 42px; flex-basis: 42px; } #bmnMsg .bm-aimenu svg { width: 19px; height: 19px; color: var(--bm-acc-t); }
 #bmnMsg .bm-aibtn svg { color: var(--bm-acc-t); }
 #bmnMsg .bm-aibtn[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--bm-acc-t), var(--bm-shadow); }
 
@@ -484,3 +491,18 @@ html body.bmn-real-inbox-open #lgtt .lgtt-stage.bmn-chat-open .lgtt-dock { trans
 
 /* LITE glass tier (low-power Android etc., decided by the existing engine policy): no backdrop-filter, solid tinted fallback */
 html.bmn-glass-lite body #bmnMsg.bm-v2 .bm-glass, html.bmn-android body #bmnMsg.bm-v2 .bm-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--bm-glass) 94%, transparent); }
+
+/* ======================================================================
+ * Declutter pass (Create Studio / Dock / Messaging brief).
+ * Inbox: compact search row, one AI button, small unread markers. Chat: the conversation is the focus.
+ * ====================================================================== */
+#bmnMsg .bm-search { height: 40px; border-radius: 20px; }
+#bmnMsg .bm-chip { min-height: 30px; padding: 0 13px; font-size: 13.5px; }
+#bmnMsg .bm-filter { gap: 6px; padding-bottom: 6px; }
+/* quick reactions: one slim line, hidden while typing so the keyboard keeps the room */
+#bmnMsg .bm-quick { gap: 6px; padding: 0 2px 6px; }
+html body #bmnMsg .bm-quick button { width: 34px; height: 34px; font-size: 18px; background: transparent !important; border-color: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; }
+html body #bmnMsg .bm-quick button:active { background: var(--bm-glass) !important; }
+#bmnMsg .bm-chat:focus-within .bm-quick, #bmnMsg.kb .bm-quick { display: none; }
+/* the header fades the thread out underneath it instead of letting text run through the name */
+#bmnMsg .bm-chead::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--bm-safe-t) + 88px); z-index: -1; pointer-events: none; background: linear-gradient(var(--bm-bg) 62%, transparent); }
