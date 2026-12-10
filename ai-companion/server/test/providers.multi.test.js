@@ -15,7 +15,7 @@ const response = (body, status = 200) => ({
 test('Groq fallback reuses the legacy generic key only when AI_BASE_URL is Groq', () => {
   const cfg = readConfig({
     COMPANION_ENABLED: 'true',
-    AI_PROVIDER: 'openai-compatible',
+    AI_PROVIDER: 'openai',
     AI_MODEL: 'openai/gpt-oss-120b',
     AI_API_KEY: 'legacy-groq-key',
     AI_BASE_URL: 'https://api.groq.com/openai/v1',
