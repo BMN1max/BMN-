@@ -4,7 +4,7 @@
    Privacy: this module reads and writes only its own companion_* tables. It does not import, call or share a table with
    Platform Intelligence, and Platform Intelligence has no reference to these tables. */
 const { readConfig } = require('./config');
-const { createProvider } = require('./providers/registry');
+const { createProvider, createProviderPool } = require('./providers/registry');
 const { createSupabaseStore } = require('./store');
 const { createRateLimiter, createUsageService } = require('./usage');
 const { createConversationService } = require('./conversation');
@@ -14,7 +14,7 @@ const { createEligibility } = require('./eligibility');
 function createCompanion({ express, supabaseAdmin, requireUser, rateLimit, env = process.env, log = console, store, provider, allowMock = false, fetchImpl, sleep } = {}) {
   const cfg = readConfig(env, { allowMock });
   if (!provider && cfg.enabled && cfg.configured) {
-    try { provider = createProvider(cfg, { fetchImpl }); }
+    try { provider = createProviderPool(cfg, { fetchImpl }); }   // primary provider + any configured fallbacks, with cooldowns
     catch (e) { cfg.configured = false; cfg.problems.push(e.message); }   // e.g. a base URL that is not https
   }
   if (!store && supabaseAdmin) store = createSupabaseStore(supabaseAdmin);
@@ -25,13 +25,13 @@ function createCompanion({ express, supabaseAdmin, requireUser, rateLimit, env =
   const service = createConversationService({ cfg, store, provider, usage, limiter, eligibility, log, sleep });
   // Built only when the owner runs the connectivity test (never at startup), so the test also works while COMPANION_ENABLED is off.
   let testProvider = null;
-  const getProvider = () => provider || testProvider || (testProvider = createProvider(cfg, { fetchImpl }));
+  const getProvider = () => (Array.isArray(provider) ? provider[0] : provider) || testProvider || (testProvider = createProvider(cfg, { fetchImpl }));   // the owner test checks the primary provider only
   const router = express ? createRouter({ express, requireUser, rateLimit, service, cfg, eligibility, store, getProvider, log }) : null;
 
   if (!cfg.enabled) log.log?.('[companion] OFF (set COMPANION_ENABLED=true to turn it on)');
   else if (!cfg.configured) log.log?.('[companion] enabled but NOT configured: ' + cfg.problems.join('; '));
   else if (!store) log.log?.('[companion] enabled and configured, but no database client was supplied');
-  else log.log?.(`[companion] ready (provider=${provider.name}, model=${cfg.model})`);
+  else { const active = Array.isArray(provider) ? provider : [provider]; log.log?.(`[companion] ready (provider=${active.map((p) => p.name).join(',')}, model=${cfg.model})`); if (cfg.fallbackProblems && cfg.fallbackProblems.length) log.log?.('[companion] fallback providers skipped: ' + cfg.fallbackProblems.join(', ')); }
   return { router, service, cfg, eligibility, enabled: cfg.enabled && cfg.configured && !!store };
 }
 

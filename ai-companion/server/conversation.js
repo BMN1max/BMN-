@@ -8,7 +8,7 @@
 const { CompanionError, ProviderError, StorageError } = require('./errors');
 const { buildSystemPrompt, selectContext } = require('./prompt');
 const { sanitizePersona } = require('./validate');
-const { generateWithRetry } = require('./providers/registry');
+const { generateWithFallback } = require('./providers/registry');
 
 const MAX_REPLY_CHARS = 8000;
 // A chat is titled with the first words of its first message (the member's own text, trimmed); no AI call is spent on titles.
@@ -41,7 +41,7 @@ function createConversationService({ cfg, store, provider, usage, limiter, eligi
   }
   function requireReady() {
     if (!cfg.enabled) throw new CompanionError('disabled', 503, 'The companion is not available yet.');
-    if (!cfg.configured || !provider) throw new CompanionError('not_configured', 503, 'The companion is not available yet.');
+    if (!cfg.configured || !(Array.isArray(provider) ? provider.length : provider)) throw new CompanionError('not_configured', 503, 'The companion is not available yet.');
   }
 
   return {
@@ -63,13 +63,13 @@ function createConversationService({ cfg, store, provider, usage, limiter, eligi
         const date = now();
         const { system, effective } = buildSystemPrompt({ persona: sanitizePersona(chosen), memories: [], summary: '', now: date, cfg });
         const turns = selectContext(history, message, cfg.contextTokens);
-        const out = await generateWithRetry(provider, { system, messages: turns, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature }, { timeoutMs: cfg.timeoutMs, sleep });
+        const out = await generateWithFallback(provider, { system, messages: turns, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature }, { timeoutMs: cfg.timeoutMs, sleep });
         const text = out.text.replace(/\u0000/g, '').trim().slice(0, MAX_REPLY_CHARS);
         if (!text) throw new ProviderError('bad_response', 'The AI provider returned an empty answer.');
         try { await usage.record(userId, out); } catch (e) { warn('[companion] could not record usage', { code: e && e.code }); }
         if (eligibility) await eligibility.require(userId);   // revoked while the provider was answering: the reply is dropped (tokens were spent, so they stay charged)
         if (!conv) conv = await store.createConversation(userId, titleFrom(message));
-        const saved = await store.appendPair(userId, message, text, { provider: provider.name, model: cfg.model, input_tokens: out.inputTokens, output_tokens: out.outputTokens, finish_reason: out.finishReason || '', estimated: !!out.estimated }, conv.id);
+        const saved = await store.appendPair(userId, message, text, { provider: out.providerName || (Array.isArray(provider) ? provider[0].name : provider.name), model: out.model || cfg.model, input_tokens: out.inputTokens, output_tokens: out.outputTokens, finish_reason: out.finishReason || '', estimated: !!out.estimated }, conv.id);
         let snap = null;
         try { snap = await usage.snapshot(userId); } catch (_) { /* the reply matters more than the counter */ }
         return { conversation: { ...conv, updated_at: saved.assistant && saved.assistant.created_at ? saved.assistant.created_at : conv.updated_at }, user_message: saved.user, message: saved.assistant, truncated: out.finishReason === 'length' || out.finishReason === 'max_tokens', usage: snap, persona: effective };
