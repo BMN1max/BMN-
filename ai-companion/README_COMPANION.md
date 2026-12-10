@@ -15,10 +15,12 @@ Names only. Never put a value in GitHub, in chat, or in front-end code.
 | Name | Required | Default | Meaning |
 |---|---|---|---|
 | `COMPANION_ENABLED` | to turn on | off | Master switch. Must be exactly `true`. Delete it or set `false` to turn the Companion off instantly. |
-| `AI_PROVIDER` | yes | none | `openai`, `anthropic`, or `openai-compatible` (any host that copies the OpenAI chat shape). |
+| `AI_PROVIDER` | yes | none | `openai`, `anthropic`, `gemini`, `groq`, `cloudflare`, `openrouter`, `ollama`, or `openai-compatible` (any host that copies the OpenAI chat shape). |
 | `AI_MODEL` | yes | none | The model name your provider gives you. Nothing is assumed. |
 | `AI_API_KEY` | yes | none | The provider's secret key. Server-side only. |
-| `AI_BASE_URL` | only for `openai-compatible` | provider default | Must start with `https://`. |
+| `AI_<PROVIDER>_API_KEY`, `AI_<PROVIDER>_MODEL`, `AI_<PROVIDER>_BASE_URL` | for fallbacks | none | Per-provider settings, e.g. `AI_GEMINI_API_KEY`, `AI_GROQ_API_KEY` (or `GROQ_API_KEY`), `AI_CLOUDFLARE_ACCOUNT_ID`. Used for the primary or for any provider named in `AI_FALLBACK_ORDER`. |
+| `AI_FALLBACK_ORDER` | no | none | Comma list, e.g. `groq,gemini`. If the primary is rate-limited, unavailable or rejects its key, the next configured provider answers. A provider that fails is rested for a short time; a lone provider is always retried. |
+| `AI_BASE_URL` | only for `openai-compatible`/`ollama` | provider default | Must start with `https://`. |
 | `AI_TEMPERATURE` | no | provider default | 0 to 2 (Anthropic caps at 1). Leave unset unless you want to tune style. |
 | `AI_TIMEOUT_MS` | no | 25000 | Total time allowed per reply, including one retry. 3000 to 60000. |
 | `AI_MAX_OUTPUT_TOKENS` | no | 600 | Longest reply. 50 to 4000. |
@@ -62,8 +64,9 @@ ai-companion/server/
   config.js           reads environment variables (the only file that reads AI_API_KEY)
   validate.js         input validation and persona sanitising
   prompt.js           prompt builder and context selection
-  providers/registry.js        provider interface, retry/timeout wrapper, shared HTTP helper
-  providers/openai-compatible.js   adapter for AI_PROVIDER=openai and openai-compatible
+  providers/registry.js        provider registry, provider pool with fallback and cooldowns, retry/timeout wrapper, shared HTTP helper
+  providers/gemini.js          adapter for AI_PROVIDER=gemini
+  providers/openai-compatible.js   adapter for openai, openai-compatible, groq, cloudflare, openrouter, ollama
   providers/anthropic.js           adapter for AI_PROVIDER=anthropic
   providers/mock.js   TEST ONLY; cannot be selected through environment variables
   usage.js            per-member rate limiter and daily usage service
