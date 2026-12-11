@@ -47,6 +47,8 @@ html.bmn-glass-on .bmn-gn .lg-track--tabbar { --lg-pad: 3px; --lg-item-h: 50px; 
 html.bmn-glass-on .bmn-gn .lg-track--tabbar .lg-track__item { font-size: 10.5px; gap: 2px; padding-bottom: 2px; }
 html.bmn-glass-on .bmn-gn .lg-track--tabbar .lg-nav__icon { width: 24px; height: 24px; }
 html.bmn-glass-on .bmn-gn .bmn-gn-ico { width: 23px; height: 23px; }
+/* the Create tile keeps its own 40x26 capsule; the 23px rule above squeezed it so the plus collapsed to a dot */
+html.bmn-glass-on .bmn-gn .bmn-gn-icon--create .bmn-gn-ico { width: 40px; height: 26px; }
 /* The engine measures the cells and writes left / width / transform on the select and the lens as inline styles, so the
    geometry cannot be changed with variables. Author !important beats inline, which is what is used below.
    settled selection: the cell stays the hit area, the visible capsule is drawn smaller inside it */

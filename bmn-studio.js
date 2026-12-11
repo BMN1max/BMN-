@@ -371,13 +371,18 @@
     if (root) return;
     root = D.createElement('div'); root.id = 'bmnStudio'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Create studio'); root.dataset.step = 'select';
     root.innerHTML = '<div class="st-bgfx"></div>'
-      + '<section class="st-screen st-select" aria-label="Choose media"><div class="st-top"><button type="button" class="st-ib" data-act="close" aria-label="Close">' + I.x + '</button><h2>New post</h2><span style="width:44px"></span></div>'
+      + '<section class="st-screen st-select" data-has="0" aria-label="Create"><div class="st-top"><button type="button" class="st-ib" data-act="close" aria-label="Close">' + I.x + '</button><h2>Create</h2><span style="width:44px"></span></div>'
       + '<div class="st-sel-body"><div class="st-resume st-glass" data-resume hidden></div>'
-      + '<div class="st-src"><button type="button" class="st-srcb st-pill wide" data-pick="lib">' + I.photo + '<span>Photos &amp; videos</span><small>Choose several from your library</small></button>'
-      + '<button type="button" class="st-srcb st-glass" data-pick="rec">' + I.cam + '<span>Record video</span><small>Opens the camera on phones</small></button>'
-      + '<button type="button" class="st-srcb st-glass" data-pick="snap">' + I.snap + '<span>Take photo</span><small>Opens the camera on phones</small></button></div>'
-      + '<div class="st-note" data-selnote role="status" aria-live="polite"></div><div class="st-grid" data-grid></div></div>'
-      + '<div class="st-foot"><span class="st-note" data-count></span><button type="button" class="st-pill st-pri" data-act="toedit" disabled>Edit ' + I.fwd + '</button></div></section>'
+      + '<div class="st-lead"><h3>Share something</h3><p>Pick how you want to start.</p></div>'
+      + '<div class="st-types"><button type="button" class="st-type st-t-video" data-pick="vid"><span class="ic">' + I.cam + '</span><span class="tx"><b>Video</b><small>From your library</small></span></button>'
+      + '<button type="button" class="st-type st-t-photo" data-pick="img"><span class="ic">' + I.photo + '</span><span class="tx"><b>Photo</b><small>From your library</small></span></button></div>'
+      + '<button type="button" class="st-row st-glass st-mix" data-pick="lib"><span class="ic">' + I.photo + '</span><span class="tx"><b>Photos &amp; videos together</b><small>Mix up to ' + MAX_CLIPS + ' in one post</small></span>' + I.fwd + '</button>'
+      + '<div class="st-sect st-cap"><h4>Use your camera</h4><div class="st-src"><button type="button" class="st-row st-glass" data-pick="rec"><span class="ic">' + I.cam + '</span><span class="tx"><b>Record</b><small>Video</small></span></button>'
+      + '<button type="button" class="st-row st-glass" data-pick="snap"><span class="ic">' + I.snap + '</span><span class="tx"><b>Take photo</b><small>Camera</small></span></button></div></div>'
+      + '<div class="st-sect st-story"><h4>Story</h4><button type="button" class="st-row st-glass" data-act="story"><span class="ic">' + I.text + '</span><span class="tx"><b>Text story</b><small>A colour note for your story ring. Saved on this device.</small></span>' + I.fwd + '</button></div>'
+      + '<div class="st-note" data-selnote role="status" aria-live="polite"></div>'
+      + '<div class="st-selhead"><h4>Your selection</h4><span class="st-note" data-count></span></div><div class="st-grid" data-grid></div></div>'
+      + '<div class="st-foot"><button type="button" class="st-pill" data-pick="lib" aria-label="Add more">' + I.plus + '<span>Add</span></button><button type="button" class="st-pill st-pri" data-act="toedit" disabled>Edit ' + I.fwd + '</button></div></section>'
       + '<section class="st-screen st-edit" aria-label="Edit"><div class="st-top"><button type="button" class="st-ib" data-act="toselect" aria-label="Back to media">' + I.back + '</button>'
       + '<button type="button" class="st-ib" data-act="undo" aria-label="Undo">' + I.undo + '</button><button type="button" class="st-ib" data-act="redo" aria-label="Redo">' + I.redo + '</button><h2 data-edtitle>Edit</h2>'
       + '<button type="button" class="st-pill st-pri" data-act="topub">Next</button></div>'
@@ -392,7 +397,7 @@
       + '<div class="st-prog st-card st-glass"><div class="st-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="st-note" data-phase></span><button type="button" class="st-pill" data-act="cancelpub">Cancel</button></div></div>'
       + '<div class="st-note" data-status role="status" aria-live="polite"></div></div></section>'
       + '<div class="st-dlg" data-dlg><div class="st-glass"><div data-dtext style="font-size:15px;line-height:1.4"></div><div class="row"><button type="button" class="st-pill" data-d="no">Cancel</button><button type="button" class="st-pill st-pri" data-d="yes">OK</button></div></div></div>'
-      + '<div class="st-media" aria-hidden="true" data-media></div><input type="file" hidden multiple accept="image/*,video/*" data-in="lib"><input type="file" hidden accept="video/*" capture="environment" data-in="rec"><input type="file" hidden accept="image/*" capture="environment" data-in="snap">'
+      + '<div class="st-media" aria-hidden="true" data-media></div><input type="file" hidden multiple accept="image/*,video/*" data-in="lib"><input type="file" hidden multiple accept="video/*" data-in="vid"><input type="file" hidden multiple accept="image/*" data-in="img"><input type="file" hidden accept="video/*" capture="environment" data-in="rec"><input type="file" hidden accept="image/*" capture="environment" data-in="snap">'
       + '<input type="file" hidden accept="image/*,video/*" data-in="repl"><input type="file" hidden accept="audio/*" data-in="aud"><input type="file" hidden accept="image/*" data-in="cover">';
     D.documentElement.appendChild(root);
     R = { cv: $('[data-cv]'), stage: $('[data-stage]'), stagewrap: $('[data-stagewrap]'), play: $('[data-act="play"]'), time: $('[data-time]'), scrub: $('[data-scrub]'), strip: $('[data-strip]'), panel: $('[data-panel]'), tabs: $('[data-tabs]'), undo: $('[data-act="undo"]'), redo: $('[data-act="redo"]'), grid: $('[data-grid]'), edtitle: $('[data-edtitle]') };
@@ -433,7 +438,7 @@
       var a = asOf(c); return '<div class="st-tile" data-cid="' + c.id + '"><img alt="' + (a.kind === 'video' ? 'Video ' : 'Photo ') + (i + 1) + '" src="' + a.thumb + '"><span class="n">' + (i + 1) + '</span>' + (a.kind === 'video' ? '<span class="d">' + fmtT(a.dur) + '</span>' : '')
         + '<button type="button" class="x" data-act="rm" aria-label="Remove">' + I.x + '</button><div class="acts"><button type="button" data-act="mvl" aria-label="Move earlier"' + (i ? '' : ' disabled') + '>' + I.left + '</button><button type="button" data-act="repl" aria-label="Replace">' + I.swap + '</button><button type="button" data-act="mvr" aria-label="Move later"' + (i < n - 1 ? '' : ' disabled') + '>' + I.right + '</button></div></div>';
     }).join('');
-    $('[data-count]').textContent = n ? n + (n === 1 ? ' selected' : ' selected') + ' · ' + fmtT(totalLen()) : 'Nothing selected yet';
+    $('.st-select').dataset.has = n ? '1' : '0'; $('[data-count]').textContent = n ? n + ' selected · ' + fmtT(totalLen()) : '';
     $('[data-act="toedit"]').disabled = !n;
     var rs = $('[data-resume]'); rs.hidden = !(draftInfo && !n);
     if (!rs.hidden) rs.innerHTML = '<b>Continue your unfinished post?</b><span class="st-note">' + draftInfo.n + ' clip' + (draftInfo.n === 1 ? '' : 's') + ', saved on this device.</span><div class="row"><button type="button" class="st-pill st-pri" data-act="resume">Continue</button><button type="button" class="st-pill" data-act="dropdraft">Discard</button></div>';
@@ -531,6 +536,7 @@
       case 'mvl': case 'mvr': { var id2 = b.closest('[data-cid]') ? b.closest('[data-cid]').dataset.cid : S.sel; moveClip(id2, a === 'mvl' ? -1 : 1); break; }
       case 'repl': { R.replaceId = b.closest('[data-cid]') ? b.closest('[data-cid]').dataset.cid : S.sel; pickAt = Date.now(); $('[data-in="repl"]').click(); break; }
       case 'resume': resumeDraft(); break;
+      case 'story': closeStudio(false, false).then(function (okS) { if (okS) setTimeout(function () { try { if (W.LGTT && W.LGTT.openStoryComposer) W.LGTT.openStoryComposer(); else if (W.LGTT && W.LGTT.openCreate) W.LGTT.openCreate(); } catch (_) { } }, 260); }); break;
       case 'dropdraft': clearDraft(); draftInfo = null; renderSelect(); break;
       case 'split': splitClip(); break;
       case 'rotate': if (c) { commit(); c.rot = (c.rot + 1) % 4; c.px = c.py = 0; changed(); layoutStage(); drawPreview(); } break;
@@ -552,7 +558,7 @@
     var inp = e.target.closest && e.target.closest('input[data-in]'); if (inp) {
       var files = inp.files ? Array.prototype.slice.call(inp.files) : []; try { inp.value = ''; } catch (_) { } pickAt = 0; var k = inp.dataset.in;
       if (!files.length) { if (k === 'rec' || k === 'snap') note('No ' + (k === 'rec' ? 'video' : 'photo') + ' was captured. On a computer, these buttons open a file chooser instead of the camera.'); return; }
-      if (k === 'lib' || k === 'rec' || k === 'snap') await addFiles(files);
+      if (k === 'lib' || k === 'vid' || k === 'img' || k === 'rec' || k === 'snap') await addFiles(files);
       else if (k === 'repl') { var rid = R.replaceId; R.replaceId = null; await addFiles(files.slice(0, 1), rid); if (step === 'edit') { stopPlay(); renderStrip(); layoutStage(); renderPanel(); seekTo(PL.t); } }
       else if (k === 'aud') { var f = files[0]; if (!isAud(f)) { note('Choose an audio file (mp3, m4a, wav…).', true); return; } if (f.size > 40 * 1048576) { note('That audio file is larger than 40 MB.', true); return; } var id = uid('a'), url = URL.createObjectURL(f); S.assets[id] = { id: id, kind: 'audio', file: f, url: url, el: null }; commit(); S.audio.ext = { a: id }; extEl = null; changed(); renderPanel(); }
       else if (k === 'cover') { var cf = files[0]; if (!isImg(cf)) return; if (S.cover && S.cover.custom) { try { URL.revokeObjectURL(S.cover.custom.url); } catch (_) { } } S.cover = S.cover || { ver: S.ver, items: [], sel: 0 }; S.cover.custom = { file: cf, url: URL.createObjectURL(cf) }; S.cover.sel = -1; renderCovers(); }

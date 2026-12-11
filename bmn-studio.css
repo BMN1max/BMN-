@@ -29,11 +29,6 @@
 
 /* ---------- step 1: select ---------- */
 #bmnStudio .st-sel-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 14px; width: min(100%, 640px); margin: 0 auto; }
-#bmnStudio .st-src { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-#bmnStudio .st-srcb { min-height: 76px; border-radius: 20px; padding: 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; text-align: left; font-weight: 650; }
-#bmnStudio .st-srcb small { font-weight: 500; font-size: 12px; color: var(--st-sub); }
-#bmnStudio .st-srcb.wide { grid-column: 1 / -1; background: var(--st-grad); border-color: rgba(255,255,255,.3); color: #fff; }
-#bmnStudio .st-srcb.wide small { color: rgba(255,255,255,.85); }
 #bmnStudio .st-resume { border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 #bmnStudio .st-resume .row { display: flex; gap: 8px; flex-wrap: wrap; }
 #bmnStudio .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
@@ -134,3 +129,42 @@
 html.bmn-android #bmnStudio .st-glass, html.bmn-android #bmnStudio .st-ib, html.bmn-android #bmnStudio .st-playbtn { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1a2036; }
 #bmnStudio .st-media { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; left: 0; top: 0; }
 #bmnStudio .st-media video, #bmnStudio .st-media audio { width: 1px; height: 1px; }
+
+/* ---------------------------------------------------------------- Create hub (select step) */
+#bmnStudio .st-lead h3 { margin: 6px 0 2px; font-size: 26px; line-height: 1.15; letter-spacing: -.02em; font-weight: 750; }
+#bmnStudio .st-lead p { margin: 0; color: var(--st-sub); font-size: 15px; }
+#bmnStudio .st-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#bmnStudio .st-type { position: relative; overflow: hidden; min-height: 150px; border-radius: 26px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; color: #fff;
+  border: 1px solid rgba(255,255,255,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 16px 34px -14px rgba(0,0,0,.6); transition: transform .18s ease; }
+#bmnStudio .st-type::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.28), transparent 55%); }
+#bmnStudio .st-type:active { transform: scale(.97); }
+#bmnStudio .st-t-video { background: var(--st-grad); }
+#bmnStudio .st-t-photo { background: linear-gradient(135deg, #ff6a88, #ff9d5c); }
+#bmnStudio .st-type .ic { position: relative; z-index: 1; width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.3); }
+#bmnStudio .st-type .ic svg { width: 26px; height: 26px; }
+#bmnStudio .st-type .tx { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 2px; }
+#bmnStudio .st-type b { font-size: 21px; font-weight: 750; letter-spacing: -.01em; }
+#bmnStudio .st-type small { font-size: 12.5px; font-weight: 550; color: rgba(255,255,255,.88); }
+#bmnStudio .st-row { width: 100%; min-height: 64px; border-radius: 20px; padding: 10px 14px; display: flex; align-items: center; gap: 14px; text-align: left; }
+#bmnStudio .st-row:active { transform: scale(.985); }
+#bmnStudio .st-row .ic { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--st-fill2); border: 1px solid var(--st-line); }
+#bmnStudio .st-row .ic svg { width: 22px; height: 22px; }
+#bmnStudio .st-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+#bmnStudio .st-row b { font-size: 15.5px; font-weight: 700; }
+#bmnStudio .st-row small { font-size: 12.5px; color: var(--st-sub); line-height: 1.3; }
+#bmnStudio .st-row > svg { flex: none; width: 18px; height: 18px; color: var(--st-sub); }
+#bmnStudio .st-sect h4, #bmnStudio .st-selhead h4 { margin: 0 0 8px 2px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--st-sub); }
+#bmnStudio .st-src { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#bmnStudio .st-src .st-row { min-height: 60px; padding: 8px 12px; gap: 10px; } #bmnStudio .st-src .st-row .ic { width: 38px; height: 38px; }
+#bmnStudio .st-selhead { display: none; align-items: baseline; justify-content: space-between; }
+#bmnStudio .st-selhead h4 { margin: 0; }
+#bmnStudio .st-foot { display: none; }
+/* with a selection: the chooser shrinks to a slim "add more" strip and the selection takes the space */
+#bmnStudio .st-select[data-has="1"] .st-lead, #bmnStudio .st-select[data-has="1"] .st-mix, #bmnStudio .st-select[data-has="1"] .st-story, #bmnStudio .st-select[data-has="1"] .st-cap, #bmnStudio .st-select[data-has="1"] .st-types { display: none; }
+#bmnStudio .st-select[data-has="1"] .st-selhead { display: flex; }
+#bmnStudio .st-select[data-has="1"] .st-foot { display: flex; }
+#bmnStudio .st-select[data-has="1"] .st-foot .st-pri { flex: 1; }
+@media (pointer: fine) and (hover: hover) { #bmnStudio .st-cap { display: none; } }
+@media (min-width: 900px) { #bmnStudio .st-type { min-height: 170px; } }
+@media (max-height: 640px) { #bmnStudio .st-type { min-height: 112px; } #bmnStudio .st-lead { display: none; } }
+@media (prefers-reduced-motion: reduce) { #bmnStudio .st-type, #bmnStudio .st-row { transition: none; } }
