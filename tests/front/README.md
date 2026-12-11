@@ -19,6 +19,8 @@ MEDIA_DIR=/path/to/media tests/front/run.sh t_probe_bottom.js           # diagno
 MEDIA_DIR=/path/to/media tests/front/run.sh t_messaging_v2.js          # Messages redesign: Inbox, chat, swipe-back (CDP touch), history back, scroll memory, iPhone/Android/desktop, dark/light, reduced motion (108 checks)
 MEDIA_DIR=/path/to/media tests/front/run.sh t_repair.js                  # Messaging/glass/profile repair: full-screen, engine glass (CSS fallback in the lite tier), AI opt-in (stubbed /api/companion), swipe-back + finger-linked dock, browser back, avatars (bare path -> signed URL, broken-image fallback), offline cache + reconnect, profile grid tiles
 MEDIA_DIR=/path/to/media tests/front/run.sh t_studio.js                  # Create Studio (53 checks): picker, select/rearrange, trim/split/speed/crop/rotate, filters, text, audio, export, publish via the real R2 presign path (stubbed at the network edge), back/Escape. DEVICE=iphone|android|desktop
+MEDIA_DIR=/path/to/media tests/front/run.sh t_cover.js                   # Profile cover photo (87 checks): crop preview, 1280x560 JPEG into <uid>/covers/, replace deletes the old file, two-tap remove, failed save leaves no orphan, offline-queued save, other users' covers read-only, pre-migration (no cover_url column) state. Needs portrait.png (any tall image) in MEDIA_DIR. iphone-dark/light, android, desktop in one run
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_dock_create_hub.js   # Dock surface (single glass layer, no backplate, Create plus visible, dark+light) and the Create hub tiles/inputs/story hand-off
 ```
 
 If `run.sh` reports "Permission denied" (the executable bit can be lost on upload), run it as `bash tests/front/run.sh …`.

@@ -12,8 +12,8 @@ function fresh() {
   return {
     tables: {
       profiles: [
-        { id: U.A, username: 'alice_test', display_name: 'Alice Test' }, { id: U.B, username: 'bob_test', display_name: 'Bob Test', avatar_url: U.B + '/avatars/bob.png' },
-        { id: U.C, username: 'cara_test', display_name: 'Cara Test', avatar_url: U.C + '/avatars/cara.png' }, { id: U.D, username: 'dan_test', display_name: 'Dan Founder', is_founder: true }],
+        { id: U.A, username: 'alice_test', display_name: 'Alice Test', cover_url: null }, { id: U.B, username: 'bob_test', display_name: 'Bob Test', avatar_url: U.B + '/avatars/bob.png', cover_url: U.B + '/covers/bob.jpg' },
+        { id: U.C, username: 'cara_test', display_name: 'Cara Test', avatar_url: U.C + '/avatars/cara.png', cover_url: null }, { id: U.D, username: 'dan_test', display_name: 'Dan Founder', is_founder: true }],
       messages: [], notifications: [], follows: [{ follower_id: U.A, following_id: U.B }]
     },
     events: [], seq: 0, flags: { rt: true, failInsert: false, rpcInbox: false, latency: 0, markReadRpc: true, offline: false }, storage: {}, log: []
@@ -75,6 +75,7 @@ function execQuery(q, uid) {
     if (q.limit != null) rows = rows.slice(0, q.limit);
     if (q.head) return { data: null, count: rows.length };
     rows = rows.map(r => pick(r, q.select));
+    if (q.table === 'profiles' && DB.flags.noCoverCol) rows = rows.map(r => { const c = { ...r }; delete c.cover_url; return c; });   // proposed migration P1 not applied
     if (q.single && q.maybe && rows.length === 0) return { data: null };
     if (q.single) return rows.length === 1 ? { data: rows[0] } : { error: { message: 'JSON object requested, multiple (or no) rows returned', code: 'PGRST116' } };
     return { data: rows };
@@ -105,6 +106,14 @@ function execQuery(q, uid) {
     if (q.table === 'notifications') {
       if (Object.keys(q.values).some(k => !['read', 'read_at'].includes(k))) return { error: { code: '42501', message: 'permission denied for table notifications' } };   // N1 column grant
       const rows = applyFilters(rlsVisible('notifications', t, uid), q.filters); rows.forEach(r => { Object.assign(r, q.values); if (r.read && !r.read_at) r.read_at = now(); emit('notifications', 'UPDATE', r); }); return { data: null };
+    }
+    if (q.table === 'profiles') {   // mirrors the real policies / constraint
+      if ('cover_url' in q.values && DB.flags.noCoverCol) return { error: { code: '42703', message: 'column "cover_url" of relation "profiles" does not exist' } };
+      if (DB.flags.failCoverUpdate) return { error: { code: '42501', message: 'permission denied for table profiles' } };
+      if (DB.flags.netCoverUpdate) return { error: { message: 'Failed to fetch' } };
+      const own = applyFilters(t, q.filters).filter(r => r.id === uid);   // RLS: only the signed-in user's own row
+      for (const r of own) if (q.values.cover_url && !String(q.values.cover_url).startsWith(r.id + '/covers/')) return { error: { code: '23514', message: 'violates check constraint "profiles_cover_url_own_folder"' } };
+      own.forEach(r => Object.assign(r, q.values)); DB.log.push('profiles update ' + JSON.stringify(q.values) + ' rows=' + own.length); return { data: null };
     }
     const rows = applyFilters(t, q.filters); rows.forEach(r => Object.assign(r, q.values)); return { data: null };
   }
