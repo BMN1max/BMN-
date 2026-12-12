@@ -57,12 +57,15 @@ function applyFilters(rows, filters) {
 function rlsVisible(table, rows, uid) {
   if (table === 'notifications') return rows.filter(n => n.user_id === uid);   // N1: a person reads only their own notifications
   if (table === 'user_settings') return rows.filter(n => n.user_id === uid);
+  if (table === 'bmn_drafts') return rows.filter(n => n.user_id === uid);   // policy drafts_owner_all: user_id = auth.uid()
+  if (table === 'message_reactions') return rows.filter(r => DB.tables.messages.some(m => m.id === r.message_id && (m.sender_id === uid || m.recipient_id === uid)));   // participant select policy
+  if (table === 'content_reports') return [];   // only BMN owners can read reports
   if (table !== 'messages') return rows;
   return rows.filter(m => (m.sender_id === uid && !m.deleted_by_sender) || (m.recipient_id === uid && !m.deleted_by_recipient));
 }
 function emit(table, eventType, row) { DB.events.push({ n: ++DB.seq, table, eventType, new: row }); }
 function pick(row, cols) { if (!cols || cols === '*') return row; const o = {}; cols.split(',').map(s => s.trim()).forEach(c => { o[c] = row[c]; }); return o; }
-const KNOWN_MSG_COLS = ['id', 'sender_id', 'recipient_id', 'content', 'created_at', 'read_at', 'deleted_by_sender', 'deleted_by_recipient'];
+const KNOWN_MSG_COLS = ['id', 'sender_id', 'recipient_id', 'content', 'created_at', 'read_at', 'deleted_by_sender', 'deleted_by_recipient', 'reply_to_message_id', 'edited_at', 'message_type', 'metadata', 'client_message_id'];   // = the LIVE messages table (no reply_to_id / unsent_at / forwarded_from_* : proposed migration M3 not applied)
 function execQuery(q, uid) {
   const t = DB.tables[q.table] || (DB.tables[q.table] = []);
   if (DB.flags.offline) return { error: { message: 'Failed to fetch' } };
@@ -94,7 +97,21 @@ function execQuery(q, uid) {
         if (!DB.tables.profiles.some(p => p.id === o.recipient_id)) return { error: { code: '23503', message: 'insert or update on table "messages" violates foreign key constraint' } };
         if (!o.content || !String(o.content).trim()) return { error: { code: '23514', message: 'violates check constraint' } };
       }
-      const row = Object.assign({ id: crypto.randomUUID(), created_at: now() }, q.table === 'messages' ? { read_at: null, deleted_by_sender: false, deleted_by_recipient: false } : {}, o);
+      if (q.table === 'content_reports') {
+        if (o.reporter_id !== uid) return { error: { code: '42501', message: 'new row violates row-level security policy for table "content_reports"' } };
+        if (!['nudity', 'sexual_content', 'violence', 'harassment', 'hate', 'spam', 'scam', 'copyright', 'other'].includes(o.reason)) return { error: { code: '23514', message: 'violates check constraint "content_reports_reason_check"' } };
+      }
+      if (q.table === 'message_reactions') {
+        if (o.user_id !== uid || !DB.tables.messages.some(m => m.id === o.message_id && (m.sender_id === uid || m.recipient_id === uid))) return { error: { code: '42501', message: 'new row violates row-level security policy for table "message_reactions"' } };
+        if (!o.reaction || String(o.reaction).length > 32) return { error: { code: '23514', message: 'violates check constraint "message_reactions_reaction_check"' } };
+        if (t.some(r => r.message_id === o.message_id && r.user_id === uid && r.reaction === o.reaction)) return { error: { code: '23505', message: 'duplicate key value violates unique constraint' } };
+      }
+      if (q.table === 'bmn_drafts') {
+        if (DB.flags.failDraftWrite) return { error: { code: '42501', message: 'permission denied for table bmn_drafts' } };
+        if (o.user_id !== uid) return { error: { code: '42501', message: 'new row violates row-level security policy for table "bmn_drafts"' } };
+        if (o.status && !['draft', 'published'].includes(o.status)) return { error: { code: '23514', message: 'violates check constraint "bmn_drafts_status_check"' } };
+      }
+      const row = Object.assign({ id: crypto.randomUUID(), created_at: now() }, q.table === 'bmn_drafts' ? { caption: '', hashtags: [], options: {}, status: 'draft', updated_at: now(), media_ref: null, poster_ref: null } : {}, q.table === 'messages' ? { read_at: null, deleted_by_sender: false, deleted_by_recipient: false } : {}, o);
       t.push(row); made.push(row); emit(q.table, 'INSERT', row);
     }
     if (!q.select) return { data: null };
@@ -102,7 +119,12 @@ function execQuery(q, uid) {
     return q.single ? { data: rows[0] } : { data: rows };
   }
   if (q.op === 'update') {
-    if (q.table === 'messages') { DB.log.push('direct UPDATE on messages blocked by RLS (0 rows)'); return { data: q.select ? [] : null }; }
+    if (q.table === 'messages') {   // live policy messages_sender_update_own: USING sender_id = me AND NOT deleted_by_sender, WITH CHECK sender_id = me. Recipients cannot update.
+      if (Object.keys(q.values).some(k => !KNOWN_MSG_COLS.includes(k))) return { error: { code: '42703', message: 'column "' + Object.keys(q.values).find(k => !KNOWN_MSG_COLS.includes(k)) + '" of relation "messages" does not exist' } };
+      const own = applyFilters(t, q.filters).filter(r => r.sender_id === uid && !r.deleted_by_sender);
+      own.forEach(r => { Object.assign(r, q.values); emit('messages', 'UPDATE', r); }); DB.log.push('messages update ' + JSON.stringify(Object.keys(q.values)) + ' rows=' + own.length);
+      return { data: q.select ? own.map(r => pick(r, q.select)) : null };
+    }
     if (q.table === 'notifications') {
       if (Object.keys(q.values).some(k => !['read', 'read_at'].includes(k))) return { error: { code: '42501', message: 'permission denied for table notifications' } };   // N1 column grant
       const rows = applyFilters(rlsVisible('notifications', t, uid), q.filters); rows.forEach(r => { Object.assign(r, q.values); if (r.read && !r.read_at) r.read_at = now(); emit('notifications', 'UPDATE', r); }); return { data: null };
@@ -115,9 +137,10 @@ function execQuery(q, uid) {
       for (const r of own) if (q.values.cover_url && !String(q.values.cover_url).startsWith(r.id + '/covers/')) return { error: { code: '23514', message: 'violates check constraint "profiles_cover_url_own_folder"' } };
       own.forEach(r => Object.assign(r, q.values)); DB.log.push('profiles update ' + JSON.stringify(q.values) + ' rows=' + own.length); return { data: null };
     }
-    const rows = applyFilters(t, q.filters); rows.forEach(r => Object.assign(r, q.values)); return { data: null };
+    if (q.table === 'bmn_drafts' && DB.flags.failDraftWrite) return { error: { code: '42501', message: 'permission denied for table bmn_drafts' } };
+    const rows = applyFilters(rlsVisible(q.table, t, uid), q.filters); rows.forEach(r => Object.assign(r, q.values)); return q.select ? { data: rows.map(r => pick(r, q.select)) } : { data: null };
   }
-  if (q.op === 'delete') { if (q.table === 'messages') return { data: null }; DB.tables[q.table] = t.filter(r => !applyFilters([r], q.filters).length); return { data: null }; }
+  if (q.op === 'delete') { if (q.table === 'messages') return { data: null }; DB.tables[q.table] = t.filter(r => !(applyFilters([r], q.filters).length && (!['bmn_drafts', 'message_reactions'].includes(q.table) || r.user_id === uid))); return { data: null }; }
   return { data: null };
 }
 function rpc(name, args, uid) {
@@ -145,7 +168,7 @@ function rpc(name, args, uid) {
   }
   const extra = EXTRA.rpc(DB, name, args, uid);
   if (extra) return extra;
-  return { error: { message: 'unknown rpc ' + name } };
+  return { error: { code: 'PGRST202', message: 'Could not find the function public.' + name + ' in the schema cache' } };
 }
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><defs><linearGradient id="g"><stop offset="0" stop-color="#f90"/><stop offset="1" stop-color="#09f"/></linearGradient></defs><rect width="300" height="200" fill="url(#g)"/></svg>';
 http.createServer((req, res) => {

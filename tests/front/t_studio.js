@@ -31,7 +31,7 @@ async function open(theme) {
   });
   return { u, p, calls };
 }
-const st = p => p.evaluate(() => { const S = window.bmnStudio.state(); return { n: S.clips.length, sel: S.sel, aspect: S.aspect, g: S.g, clips: S.clips.map(c => ({ ts: c.ts, te: c.te, speed: c.speed, rot: c.rot, zoom: c.zoom, texts: c.texts.length })), step: document.getElementById('bmnStudio').dataset.step, open: document.getElementById('bmnStudio').classList.contains('open') }; });
+const st = p => p.evaluate(() => { const S = window.bmnStudio.state(); return { n: S.clips.length, sel: S.sel, aspect: S.aspect, g: S.g, clips: S.clips.map(c => ({ ts: c.ts, te: c.te, speed: c.speed, rot: c.rot, zoom: c.zoom, texts: c.texts.length })), step: (document.getElementById('bmnStudio') || { dataset: {} }).dataset.step, open: !!document.getElementById('bmnStudio') && document.getElementById('bmnStudio').classList.contains('open') }; });
 /* mean colour + variance of the preview canvas, read back from the GL canvas */
 const px = p => p.evaluate(() => { const cv = document.querySelector('#bmnStudio [data-cv]'), c = document.createElement('canvas'); c.width = 32; c.height = 32; const x = c.getContext('2d'); x.drawImage(cv, 0, 0, 32, 32); const d = x.getImageData(0, 0, 32, 32).data; let r = 0, g = 0, b = 0, n = 0, v = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } r /= n; g /= n; b /= n; const m = (r + g + b) / 3; for (let i = 0; i < d.length; i += 4) v += Math.pow((d[i] + d[i + 1] + d[i + 2]) / 3 - m, 2); return { r, g, b, m, sd: Math.sqrt(v / n), w: cv.width, h: cv.height }; });
 const click = (p, sel) => p.evaluate(s => document.querySelector('#bmnStudio ' + s).click(), sel);
@@ -43,8 +43,11 @@ const setRange = (p, key, v) => p.evaluate(([k, val]) => { const r = document.qu
   const errs0 = u.errs.length;
   check(T + 'Studio script installed (WebGL available)', await p.evaluate(() => !!(window.bmnStudio && window.bmnStudio.supported)));
   // the real dock Create button opens the Studio (not the old editor)
-  await p.evaluate(() => document.querySelector('#lgttDock [data-dock="create"]').click()); await sleep(600);
-  check(T + 'dock Create opens the Studio on the media step', (await st(p)).open && (await st(p)).step === 'select');
+  await p.evaluate(() => document.querySelector('#lgttDock [data-dock="create"]').click()); await sleep(900);
+  check(T + 'dock Create opens the in-app camera first (no intermediate upload page)', await p.evaluate(() => !!document.getElementById('bmnCam')) && !(await st(p)).open);
+  // this headless browser has no camera, so the camera shows its library fallback; use it to reach the media step
+  await p.evaluate(() => document.querySelector('#bmnCam [data-gal]').click()); await sleep(700);
+  check(T + 'camera "Choose from library" fallback opens the Studio media step', (await st(p)).open && (await st(p)).step === 'select' && await p.evaluate(() => !document.getElementById('bmnCam')));
   check(T + 'old Create editor stays closed', await p.evaluate(() => !document.getElementById('bmnCV20') || !document.getElementById('bmnCV20').classList.contains('open')));
   check(T + 'picker inputs: multi-select library, camera capture for video and photo', await p.evaluate(() => { const g = s => document.querySelector('#bmnStudio input[data-in="' + s + '"]'); return g('lib').multiple && /image/.test(g('lib').accept) && /video/.test(g('lib').accept) && g('rec').getAttribute('capture') && g('snap').getAttribute('capture') && !/heic/i.test(g('lib').accept); }));
   check(T + 'no safe-area clipping: root pads the top inset', await p.evaluate(() => /safe-area|env\(/.test([...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (_) { return []; } }).map(r => r.cssText).filter(t => /bmnStudio \.st-screen/.test(t)).join(' '))));
@@ -165,7 +168,7 @@ const setRange = (p, key, v) => p.evaluate(([k, val]) => { const r = document.qu
 
   // ---- photo only: edited photo goes through uploadCommunityFile, no R2
   await p.evaluate(() => { window.__ins.length = 0; window.__up.length = 0; });
-  await p.evaluate(() => window.bmnOpenCamera()); await sleep(500);
+  await p.evaluate(() => window.bmnStudio.openHub()); await sleep(500);
   await p.setInputFiles('#bmnStudio input[data-in="lib"]', [F('photo1.png')]); await sleep(1500);
   await click(p, '[data-act="toedit"]'); await sleep(900);
   await p.evaluate(() => document.querySelector('#bmnStudio [data-tab="filters"]').click()); await p.evaluate(() => document.querySelector('#bmnStudio [data-filter="warm"]').click());
@@ -177,7 +180,7 @@ const setRange = (p, key, v) => p.evaluate(([k, val]) => { const r = document.qu
 
   // ---- untouched video is uploaded as the original file (no re-encode)
   await p.evaluate(() => { window.__ins.length = 0; }); calls.presign.length = 0;
-  await p.evaluate(() => window.bmnOpenCamera()); await sleep(400);
+  await p.evaluate(() => window.bmnStudio.openHub()); await sleep(400);
   await p.setInputFiles('#bmnStudio input[data-in="lib"]', [F('clip4.webm')]); await sleep(1500);
   await click(p, '[data-act="toedit"]'); await sleep(800); await click(p, '[data-act="topub"]'); await sleep(900);
   const origSize = require('fs').statSync(F('clip4.webm')).size;
@@ -187,7 +190,7 @@ const setRange = (p, key, v) => p.evaluate(([k, val]) => { const r = document.qu
   // ---- failure + retry: presign refused
   await p.evaluate(() => { window.__ins.length = 0; });
   await p.route(R2 + '/api/media/presign-video', r => r.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"boom"}' }));
-  await p.evaluate(() => window.bmnOpenCamera()); await sleep(400);
+  await p.evaluate(() => window.bmnStudio.openHub()); await sleep(400);
   await p.setInputFiles('#bmnStudio input[data-in="lib"]', [F('clip5.webm')]); await sleep(1500);
   await click(p, '[data-act="toedit"]'); await sleep(600); await click(p, '[data-act="topub"]'); await sleep(700);
   await click(p, '[data-act="publish"]'); await sleep(9000);

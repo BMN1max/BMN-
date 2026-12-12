@@ -58,7 +58,8 @@ async function dockProbe(p) {
   console.log('--- create hub ' + DEVICE);
   const u = await newUser(U.A, { settle: 3000, theme: 'dark', scheme: 'dark', device: DEVICE });
   const p = u.p; const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.evaluate(() => document.querySelector('#lgttDock [data-dock="create"]').click()); await sleep(1500);
+  await p.evaluate(() => document.querySelector('#lgttDock [data-dock="create"]').click()); await sleep(900);
+  await p.evaluate(() => { const g = document.querySelector('#bmnCam [data-gal]'); g && g.click(); }); await sleep(900);
   const hub = await p.evaluate(() => {
     const R = document.getElementById('bmnStudio'); if (!R) return null;
     const q = s => R.querySelector(s), vis = e => { if (!e) return false; const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.display !== 'none' && c.visibility !== 'hidden'; };
