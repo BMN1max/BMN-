@@ -2569,8 +2569,60 @@ communityFeed?.addEventListener('click',async event=>{const tappedVideo=event.ta
 /* Duplicate follow click handler removed: the creator directory already handles follow and message actions above. */
 communityFeed?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&event.target.matches('.bmn-comment-input')){event.preventDefault();const postId=event.target.dataset.id;communityFeed.querySelector('.bmn-submit-comment[data-id="'+CSS.escape(postId)+'"]')?.click()}});
 $('#bmnSaveProfile')?.addEventListener('click',async()=>{if(!bmnSession)return;const username=$('#bmnEditUsername').value.trim().replace(/^@/,''),display_name=$('#bmnEditDisplay').value.trim(),bio=$('#bmnEditBio').value.trim(),website_url=$('#bmnEditWebsite').value.trim();if(!username||!display_name){setBackendStatus('Add a display name and username.',true);return}try{const {error}=await bmnSupabase.from('profiles').update({username,display_name,bio,website_url:website_url||null,updated_at:new Date().toISOString()}).eq('id',bmnSession.user.id);if(error)throw error;await loadCommunityPosts();setBackendStatus('Your profile was updated.')}catch(error){setBackendStatus(error.message||'Profile could not be saved.',true)}});
-async function loadSocialHub(){const inbox=$('#bmnInbox'),notifications=$('#bmnNotifications'),counts=$('#bmnHubCounts');if(!inbox||!notifications)return;if(!bmnSession){inbox.innerHTML='<div class="backend-empty">Sign in to view your messages.</div>';notifications.innerHTML='<div class="backend-empty">Sign in to view notifications.</div>';if(counts)counts.textContent='Sign in to view your activity.';return}const uid=bmnSession.user.id;try{const [mr,nr]=await Promise.all([bmnSupabase.from('messages').select('id,sender_id,recipient_id,content,read_at,created_at').or('sender_id.eq.'+uid+',recipient_id.eq.'+uid).order('created_at',{ascending:false}).limit(50),bmnSupabase.from('notifications').select('id,user_id,actor_id,post_id,type,message,read_at,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50)]);if(mr.error)throw mr.error;if(nr.error)throw nr.error;const msgs=mr.data||[],notes=nr.data||[],unread=notes.filter(n=>!n.read_at).length+(msgs.filter(m=>m.recipient_id===uid&&!m.read_at).length);if(counts)counts.textContent=unread+' unread · '+msgs.length+' messages · '+notes.length+' notifications';inbox.innerHTML=msgs.length?msgs.map(m=>{const incoming=m.recipient_id===uid,p=bmnProfiles[incoming?m.sender_id:m.recipient_id]||{};return '<article class="bmn-hub-item"><div><strong>'+(incoming?'From ':'To ')+escapeHTML(p.display_name||p.username||'Community member')+'</strong><small>'+escapeHTML(shortDate(m.created_at))+(incoming&&!m.read_at?' · Unread':'')+'</small></div><p>'+escapeHTML(m.content)+'</p>'+(incoming&&!m.read_at?'<button class="post-action bmn-read-message" data-id="'+escapeHTML(m.id)+'" type="button">Mark read</button>':'')+'</article>'}).join(''):'<div class="backend-empty">Your inbox is empty for now.</div>';notifications.innerHTML=notes.length?notes.map(n=>{const p=bmnProfiles[n.actor_id]||{};return '<article class="bmn-hub-item"><div><strong>'+escapeHTML(p.display_name||p.username||'BMN Community')+'</strong><small>'+escapeHTML(shortDate(n.created_at))+(n.read_at?'':' · Unread')+'</small></div><p>'+escapeHTML(n.message||('You have a new '+n.type+' notification.'))+'</p>'+(n.read_at?'':'<button class="post-action bmn-read-notification" data-id="'+escapeHTML(n.id)+'" type="button">Mark read</button>')+'</article>'}).join(''):'<div class="backend-empty">You’re all caught up.</div>'}catch(error){inbox.innerHTML='<div class="backend-empty">Could not load inbox: '+escapeHTML(error.message)+'</div>';notifications.innerHTML='<div class="backend-empty">Could not load notifications. Check your Supabase policies.</div>'}}
-$('#bmnSendMessage')?.addEventListener('click',async()=>{if(!bmnSession){setBackendStatus('Sign in to send messages.',true);return}const recipient_id=$('#bmnMessageRecipient').value,content=$('#bmnMessageContent').value.trim();if(!recipient_id||!content){setBackendStatus('Choose a creator and write a message.',true);return}try{const {error}=await bmnSupabase.from('messages').insert({sender_id:bmnSession.user.id,recipient_id,content});if(error)throw error;;$('#bmnMessageContent').value='';await loadSocialHub();setBackendStatus(notice.error?'Message sent, but its notification could not be saved.':'Message sent.')}catch(error){setBackendStatus(error.message||'Message could not be sent.',true)}});
+async function loadSocialHub(){
+ const inbox=$('#bmnInbox'),notifications=$('#bmnNotifications'),counts=$('#bmnHubCounts');
+ if(!inbox||!notifications)return;
+ if(!bmnSession){inbox.innerHTML='<div class="backend-empty">Sign in to view your messages.</div>';notifications.innerHTML='<div class="backend-empty">Sign in to view notifications.</div>';if(counts)counts.textContent='Sign in to view your activity.';return}
+ const uid=bmnSession.user.id,msgKey='bmn-offline-messages-v1:'+uid,noteKey='bmn-offline-notifications-v1:'+uid;
+ let serverMsgs=[],notes=[];
+ try{
+  if(navigator.onLine&&bmnSupabase){
+   const [mr,nr]=await Promise.all([
+    bmnSupabase.from('messages').select('id,sender_id,recipient_id,content,read_at,created_at').or('sender_id.eq.'+uid+',recipient_id.eq.'+uid).order('created_at',{ascending:false}).limit(50),
+    bmnSupabase.from('notifications').select('id,user_id,actor_id,post_id,type,message,read_at,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(50)
+   ]);
+   if(mr.error)throw mr.error;if(nr.error)throw nr.error;
+   serverMsgs=mr.data||[];notes=nr.data||[];
+   try{localStorage.setItem(msgKey,JSON.stringify({saved_at:Date.now(),rows:serverMsgs}));localStorage.setItem(noteKey,JSON.stringify({saved_at:Date.now(),rows:notes}))}catch(_){}
+  }else{
+   const mc=JSON.parse(localStorage.getItem(msgKey)||'null'),nc=JSON.parse(localStorage.getItem(noteKey)||'null');
+   serverMsgs=mc&&Array.isArray(mc.rows)?mc.rows:[];notes=nc&&Array.isArray(nc.rows)?nc.rows:[];
+  }
+  const pending=(window.bmnPendingMessages&&window.bmnPendingMessages(uid)||[]);
+  const msgs=[...pending.filter(p=>!serverMsgs.some(m=>m.id===p.id)),...serverMsgs];
+  const unread=notes.filter(n=>!n.read_at).length+(msgs.filter(m=>m.recipient_id===uid&&!m.read_at&&!m.__bmnPending).length);
+  if(counts)counts.textContent=unread+' unread · '+msgs.length+' messages · '+notes.length+' notifications'+(pending.length?' · '+pending.length+' waiting to send':'');
+  inbox.innerHTML=msgs.length?msgs.map(m=>{
+   const incoming=m.recipient_id===uid,p=bmnProfiles[incoming?m.sender_id:m.recipient_id]||{};
+   const state=m.__bmnPending?' · Waiting to send':(incoming&&!m.read_at?' · Unread':'');
+   return '<article class="bmn-hub-item"><div><strong>'+(incoming?'From ':'To ')+escapeHTML(p.display_name||p.username||'Community member')+'</strong><small>'+escapeHTML(shortDate(m.created_at))+state+'</small></div><p>'+escapeHTML(m.content)+'</p>'+(incoming&&!m.read_at&&!m.__bmnPending?'<button class="post-action bmn-read-message" data-id="'+escapeHTML(m.id)+'" type="button">Mark read</button>':'')+'</article>'
+  }).join(''):'<div class="backend-empty">'+(navigator.onLine?'Your inbox is empty for now.':'No saved messages yet. Open conversations while online to make them available offline.')+'</div>';
+  notifications.innerHTML=notes.length?notes.map(n=>{const p=bmnProfiles[n.actor_id]||{};return '<article class="bmn-hub-item"><div><strong>'+escapeHTML(p.display_name||p.username||'BMN Community')+'</strong><small>'+escapeHTML(shortDate(n.created_at))+(n.read_at?'':' · Unread')+'</small></div><p>'+escapeHTML(n.message||('You have a new '+n.type+' notification.'))+'</p>'+(n.read_at?'':'<button class="post-action bmn-read-notification" data-id="'+escapeHTML(n.id)+'" type="button">Mark read</button>')+'</article>'}).join(''):'<div class="backend-empty">'+(navigator.onLine?'You’re all caught up.':'No saved notifications are available offline.')+'</div>';
+ }catch(error){
+  const mc=(()=>{try{return JSON.parse(localStorage.getItem(msgKey)||'null')}catch(_){return null}})();
+  const nc=(()=>{try{return JSON.parse(localStorage.getItem(noteKey)||'null')}catch(_){return null}})();
+  serverMsgs=mc&&Array.isArray(mc.rows)?mc.rows:[];notes=nc&&Array.isArray(nc.rows)?nc.rows:[];
+  const pending=(window.bmnPendingMessages&&window.bmnPendingMessages(uid)||[]);
+  const msgs=[...pending.filter(p=>!serverMsgs.some(m=>m.id===p.id)),...serverMsgs];
+  inbox.innerHTML=msgs.length?msgs.map(m=>'<article class="bmn-hub-item"><div><strong>'+(m.recipient_id===uid?'From ':'To ')+'Community member</strong><small>'+escapeHTML(shortDate(m.created_at))+(m.__bmnPending?' · Waiting to send':' · Saved offline')+'</small></div><p>'+escapeHTML(m.content)+'</p></article>').join(''):'<div class="backend-empty">No saved messages are available offline.</div>';
+  notifications.innerHTML=notes.length?notes.map(n=>'<article class="bmn-hub-item"><div><strong>BMN Community</strong><small>'+escapeHTML(shortDate(n.created_at))+' · Saved offline</small></div><p>'+escapeHTML(n.message||('You have a new '+n.type+' notification.'))+'</p></article>').join(''):'<div class="backend-empty">No saved notifications are available offline.</div>';
+  if(counts)counts.textContent=msgs.length+' saved messages · '+pending.length+' waiting to send';
+ }
+}
+window.bmnLoadSocialHub=loadSocialHub;
+$('#bmnSendMessage')?.addEventListener('click',async()=>{
+ if(!bmnSession){setBackendStatus('Sign in to send messages.',true);return}
+ const recipient_id=$('#bmnMessageRecipient').value,content=$('#bmnMessageContent').value.trim();
+ if(!recipient_id||!content){setBackendStatus('Choose a creator and write a message.',true);return}
+ const sender_id=bmnSession.user.id;
+ try{
+  const result=await bmnSupabase.from('messages').insert({sender_id,recipient_id,content});
+  if(result.error)throw result.error;
+  $('#bmnMessageContent').value='';
+  await loadSocialHub();
+  setBackendStatus(result.queued?'Message saved on this device. It will send automatically when you are online.':'Message sent.');
+ }catch(error){setBackendStatus(error.message||'Message could not be sent.',true)}
+});
 $('#bmnRefreshHub')?.addEventListener('click',async()=>{await loadCommunityPosts();await loadSocialHub();setBackendStatus('Community activity refreshed.')});
 $('#bmnSocialHub')?.addEventListener('click',async event=>{const btn=event.target.closest('button');if(!btn||!bmnSession)return;try{if(btn.classList.contains('bmn-read-message')){const {error}=await bmnSupabase.from('messages').update({read_at:new Date().toISOString()}).eq('id',btn.dataset.id).eq('recipient_id',bmnSession.user.id);if(error)throw error;await loadSocialHub()}else if(btn.classList.contains('bmn-read-notification')){const {error}=await bmnSupabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',btn.dataset.id).eq('user_id',bmnSession.user.id);if(error)throw error;await loadSocialHub()}}catch(error){setBackendStatus(error.message||'Could not update read status.',true)}});
 // Create navigation is wired after the app screens are mounted.
@@ -5683,7 +5735,7 @@ document.addEventListener('click',e=>{
 /* ============ N. Offline synchronisation ============ */
 const QKEY='bmn-offline-queue-v1',CKEY='bmn-offline-cache-index-v1';
 const QTABLES=new Set(['likes','comments','follows','messages','notifications','profiles','reposts','posts']);
-const CTABLES=new Set(['posts','profiles']);
+const CTABLES=new Set(['posts','profiles','messages','notifications']);
 const WRITE=new Set(['insert','update','delete','upsert']);
 let queue=safe(()=>JSON.parse(localStorage.getItem(QKEY)||'[]'));if(!Array.isArray(queue))queue=[];
 const persist=()=>{safe(()=>localStorage.setItem(QKEY,JSON.stringify(queue)));pill()};
@@ -5709,6 +5761,17 @@ async function writeThrough(t,table,rec){
   try{const r=await t;if(r&&r.error&&isNet(r.error)){enqueue(table,rec,uid);return fake}return r}
   catch(e){if(isNet(e)){enqueue(table,rec,uid);return fake}throw e}
 }
+function bmnPendingMessages(uid){
+  const out=[];
+  for(const op of queue){
+    if(op.table!=='messages'||op.uid!==uid)continue;
+    const step=(op.chain||[]).find(x=>x&&x[0]==='insert');
+    const payload=step&&step[1]&&step[1][0];
+    const rows=Array.isArray(payload)?payload:[payload];
+    for(const row of rows){if(row&&row.sender_id===uid&&row.recipient_id&&row.content)out.push({...row,id:row.id||op.id,created_at:row.created_at||new Date(op.t).toISOString(),read_at:null,__bmnPending:true})}
+  }
+  return out;
+}
 function cacheGet(key){return safe(()=>JSON.parse(localStorage.getItem(key)))}
 function cachePut(key,val){
   try{
@@ -5719,7 +5782,8 @@ function cachePut(key,val){
   }catch(_){}
 }
 async function readThrough(t,table,rec){
-  const key='bmn-cache:'+table+':'+JSON.stringify(rec.chain);
+  const cacheUid=(window.bmnSession&&window.bmnSession.user&&window.bmnSession.user.id)||'anonymous';
+  const key='bmn-cache:'+table+':'+(table==='messages'||table==='notifications'?cacheUid+':':'')+JSON.stringify(rec.chain);
   const fromCache=()=>{const c=cacheGet(key);if(c&&Array.isArray(c.data)){usingCache=true;pill();return {data:c.data,error:null,count:c.count==null?null:c.count,fromCache:true}}return null};
   if(!navigator.onLine){const c=fromCache();if(c)return c}
   try{
@@ -5773,6 +5837,7 @@ async function flush(){
     if(did&&!queue.length){
       pill('All changes synced');clearTimeout(okTimer);okTimer=setTimeout(()=>pill(),2200);
       safe(()=>window.loadCommunityPosts&&window.loadCommunityPosts());
+      safe(()=>window.bmnLoadSocialHub&&window.bmnLoadSocialHub());
     }
   }
 }
@@ -5783,6 +5848,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
 let tries=0;const poll=setInterval(()=>{tries++;if(installOffline()){clearInterval(poll);setTimeout(flush,1200)}else if(tries>100)clearInterval(poll)},100);
 pill();
 window.bmnOfflineQueue={get size(){return queue.length},flush};
+window.bmnPendingMessages=bmnPendingMessages;
 
 /* ============ O. Deep links to a shared post ============ */
 window.bmnToast=toast;
