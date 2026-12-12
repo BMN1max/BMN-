@@ -142,7 +142,7 @@
   function hasGL() { if (glProbe !== null) return glProbe; try { var c = D.createElement('canvas'); glProbe = !!(c.getContext('webgl') || null); } catch (_) { glProbe = false; } return glProbe; }
 
   /* ------------------------------------------------------------------ project state, assets, history */
-  var fresh = function () { return { assets: {}, clips: [], sel: null, aspect: 'orig', g: { filter: 'none', intensity: 1, bri: 0, con: 0, sat: 0, warm: 0 }, audio: { orig: true, vol: 1, ext: null, extVol: .8 }, caption: '', desc: '', tags: [], cover: null, ver: 0 }; };
+  var fresh = function () { return { assets: {}, clips: [], sel: null, aspect: 'orig', g: { filter: 'none', intensity: 1, bri: 0, con: 0, sat: 0, warm: 0 }, audio: { orig: true, vol: 1, ext: null, extVol: .8 }, caption: '', desc: '', tags: [], cover: null, ver: 0, draftId: null, posterRef: null, posterOf: null, wantCover: null }; };
   var S = fresh(), undo = [], redo = [], root = null, R = {}, step = 'select', ex = null;
   var snap = function () { return JSON.stringify({ clips: S.clips, sel: S.sel, aspect: S.aspect, g: S.g, audio: { orig: S.audio.orig, vol: S.audio.vol, ext: S.audio.ext, extVol: S.audio.extVol } }); };
   function applySnap(j) { var o = JSON.parse(j); S.clips = o.clips; S.sel = o.sel; S.aspect = o.aspect; S.g = o.g; S.audio.orig = o.audio.orig; S.audio.vol = o.audio.vol; S.audio.ext = o.audio.ext; S.audio.extVol = o.audio.extVol; S.ver++; }
@@ -177,6 +177,8 @@
       if (isVid(file)) {
         var v = D.createElement('video'); v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = 'auto'; v.crossOrigin = 'anonymous'; v.src = url; holder().appendChild(v);   /* inside #bmnStudio so the app's one-media-at-a-time guard leaves it alone */
         await onceEv(v, 'loadedmetadata', 'error', 12000);
+        /* Chrome's MediaRecorder writes WebM without a length (duration = Infinity). Seeking far past the end makes it compute the real one. */
+        if (v.duration === Infinity) { await new Promise(function (res) { var t = setTimeout(res, 5000); v.ontimeupdate = function () { if (isFinite(v.duration)) { clearTimeout(t); v.ontimeupdate = null; res(); } }; v.currentTime = 1e101; }); try { v.currentTime = 0; } catch (_) { } }
         if (!isFinite(v.duration) || !v.videoWidth) throw new Error('unreadable');
         var a = { id: id, kind: 'video', file: file, url: url, w: v.videoWidth, h: v.videoHeight, dur: v.duration, el: v, thumb: '' };
         try { v.currentTime = Math.min(.3, v.duration / 10); await onceEv(v, 'seeked', 'error', 3000); a.thumb = thumbOf(v, a.w, a.h); } catch (_) { }
@@ -377,6 +379,8 @@
       + '<div class="st-types"><button type="button" class="st-type st-t-video" data-pick="vid"><span class="ic">' + I.cam + '</span><span class="tx"><b>Video</b><small>From your library</small></span></button>'
       + '<button type="button" class="st-type st-t-photo" data-pick="img"><span class="ic">' + I.photo + '</span><span class="tx"><b>Photo</b><small>From your library</small></span></button></div>'
       + '<button type="button" class="st-row st-glass st-mix" data-pick="lib"><span class="ic">' + I.photo + '</span><span class="tx"><b>Photos &amp; videos together</b><small>Mix up to ' + MAX_CLIPS + ' in one post</small></span>' + I.fwd + '</button>'
+      + '<div class="st-sect st-live" hidden><h4>Camera</h4><button type="button" class="st-row st-glass" data-act="livecam"><span class="ic">' + I.cam + '</span><span class="tx"><b>Open camera</b><small>Record a video or take a photo</small></span>' + I.fwd + '</button></div>'
+      + '<div class="st-sect st-dr-sect"><h4>Drafts</h4><button type="button" class="st-row st-glass" data-act="drafts"><span class="ic">' + I.clip + '</span><span class="tx"><b>Your drafts</b><small data-drcount>Pick up where you left off</small></span>' + I.fwd + '</button></div>'
       + '<div class="st-sect st-cap"><h4>Use your camera</h4><div class="st-src"><button type="button" class="st-row st-glass" data-pick="rec"><span class="ic">' + I.cam + '</span><span class="tx"><b>Record</b><small>Video</small></span></button>'
       + '<button type="button" class="st-row st-glass" data-pick="snap"><span class="ic">' + I.snap + '</span><span class="tx"><b>Take photo</b><small>Camera</small></span></button></div></div>'
       + '<div class="st-sect st-story"><h4>Story</h4><button type="button" class="st-row st-glass" data-act="story"><span class="ic">' + I.text + '</span><span class="tx"><b>Text story</b><small>A colour note for your story ring. Saved on this device.</small></span>' + I.fwd + '</button></div>'
@@ -389,14 +393,18 @@
       + '<div class="st-ed"><div class="st-stagewrap" data-stagewrap><div class="st-stage" data-stage><canvas data-cv aria-label="Preview"></canvas><button type="button" class="st-playbtn" data-act="play" aria-label="Play"></button><div class="st-time" data-time></div><div class="st-busy">Opening…</div></div></div>'
       + '<div class="st-ctl"><div class="st-scrub"><input type="range" data-scrub min="0" max="1" step="0.01" value="0" aria-label="Playhead"></div><div class="st-strip" data-strip></div><div class="st-panel" data-panel></div>'
       + '<div class="st-tabs" role="tablist" aria-label="Tools" data-tabs></div></div></div></section>'
+      + '<section class="st-screen st-drafts" aria-label="Drafts"><div class="st-top"><button type="button" class="st-ib" data-act="dr-back" aria-label="Back">' + I.back + '</button><h2>Drafts</h2><span style="width:44px"></span></div>'
+      + '<div class="st-sel-body"><div class="st-note" data-drnote role="status" aria-live="polite"></div><div class="st-dr-list" data-drlist></div></div></section>'
       + '<section class="st-screen st-publish" aria-label="Publish"><div class="st-top"><button type="button" class="st-ib" data-act="toedit2" aria-label="Back to editing">' + I.back + '</button><h2>Publish</h2><button type="button" class="st-pill st-pri" data-act="publish">Publish</button></div>'
       + '<div class="st-pub-body" data-pubbody><div class="st-mini"><img data-pubprev alt=""><div><b data-pubsum></b><div class="st-note" data-pubfmt></div></div></div>'
       + '<div class="st-card st-glass"><h4>Details</h4><input class="st-in" data-cap maxlength="150" placeholder="Write a caption…" aria-label="Caption" enterkeyhint="done"><textarea class="st-ta" data-desc maxlength="2800" placeholder="Optional description" aria-label="Description"></textarea></div>'
       + '<div class="st-card st-glass"><h4>Hashtags</h4><div class="st-tags" data-tags></div><div style="display:flex;gap:8px"><input class="st-in" data-tagin maxlength="30" placeholder="Add a hashtag" aria-label="Add a hashtag" enterkeyhint="done" autocapitalize="none" autocorrect="off"><button type="button" class="st-pill" data-act="addtag" aria-label="Add hashtag">' + I.plus + '</button></div><div class="st-note">Hashtags are saved in your caption, where BMN already finds them for Discover.</div></div>'
       + '<div class="st-card st-glass" data-covercard><h4>Cover</h4><div class="st-covers" data-covers></div><div class="st-note" data-covernote></div></div>'
+      + '<div class="st-card st-glass"><h4>Not ready yet?</h4><button type="button" class="st-pill" data-act="savedraft">Save draft</button><div class="st-note">Keeps your clips, edits, caption and cover so you can finish later from Create &rarr; Drafts. Music files are not kept in drafts.</div></div>'
+      + '<div class="st-card st-glass st-dr-card"><h4>Not ready yet?</h4><button type="button" class="st-pill" data-act="savedraft">Save draft</button><div class="st-note">Keeps your clips, edits, caption and cover so you can finish later from Create &rarr; Drafts. Music files are not kept in drafts.</div></div>'
       + '<div class="st-prog st-card st-glass"><div class="st-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="st-note" data-phase></span><button type="button" class="st-pill" data-act="cancelpub">Cancel</button></div></div>'
       + '<div class="st-note" data-status role="status" aria-live="polite"></div></div></section>'
-      + '<div class="st-dlg" data-dlg><div class="st-glass"><div data-dtext style="font-size:15px;line-height:1.4"></div><div class="row"><button type="button" class="st-pill" data-d="no">Cancel</button><button type="button" class="st-pill st-pri" data-d="yes">OK</button></div></div></div>'
+      + '<div class="st-dlg" data-dlg><div class="st-glass"><div data-dtext style="font-size:15px;line-height:1.4"></div><div class="row"><button type="button" class="st-pill" data-d="no">Cancel</button><button type="button" class="st-pill" data-d="mid" hidden>Save draft</button><button type="button" class="st-pill st-pri" data-d="yes">OK</button></div></div></div>'
       + '<div class="st-media" aria-hidden="true" data-media></div><input type="file" hidden multiple accept="image/*,video/*" data-in="lib"><input type="file" hidden multiple accept="video/*" data-in="vid"><input type="file" hidden multiple accept="image/*" data-in="img"><input type="file" hidden accept="video/*" capture="environment" data-in="rec"><input type="file" hidden accept="image/*" capture="environment" data-in="snap">'
       + '<input type="file" hidden accept="image/*,video/*" data-in="repl"><input type="file" hidden accept="audio/*" data-in="aud"><input type="file" hidden accept="image/*" data-in="cover">';
     D.documentElement.appendChild(root);
@@ -422,7 +430,8 @@
     var n = $('[data-selnote]'); if (step === 'select' && n) { n.textContent = m || ''; n.classList.toggle('st-err', !!err); }
     var t = D.createElement('div'); t.className = 'st-toast st-glass' + (err ? ' st-err' : ''); t.textContent = m; root.appendChild(t); setTimeout(function () { t.remove(); }, 4200);
   }
-  function ask(text, yes, no) { return new Promise(function (res) { var d = $('[data-dlg]'); $('[data-dtext]').textContent = text; $('[data-d="yes"]').textContent = yes || 'OK'; $('[data-d="no"]').textContent = no || 'Cancel'; d.classList.add('open'); var h = function (e) { var b = e.target.closest('[data-d]'); if (!b) return; d.removeEventListener('click', h); d.classList.remove('open'); res(b.dataset.d === 'yes'); }; d.addEventListener('click', h); }); }
+  function askRaw(text, yes, no, mid) { return new Promise(function (res) { var d = $('[data-dlg]'), mb = $('[data-d="mid"]'); $('[data-dtext]').textContent = text; $('[data-d="yes"]').textContent = yes || 'OK'; $('[data-d="no"]').textContent = no || 'Cancel'; mb.hidden = !mid; if (mid) mb.textContent = mid; d.classList.add('open'); var h = function (e) { var b = e.target.closest('[data-d]'); if (!b) return; d.removeEventListener('click', h); d.classList.remove('open'); res(b.dataset.d); }; d.addEventListener('click', h); }); }
+  function ask(text, yes, no) { return askRaw(text, yes, no, null).then(function (v) { return v === 'yes'; }); }
   function setLoading(b) { loading = Math.max(0, loading + (b ? 1 : -1)); if (R.stage) R.stage.classList.toggle('loading', loading > 0); var n = $('[data-selnote]'); if (n && b) { n.textContent = 'Opening your media…'; n.classList.remove('st-err'); } else if (n && !loading) n.textContent = ''; }
 
   /* ------------------------------------------------------------------ steps */
@@ -431,6 +440,7 @@
     if (s === 'select') renderSelect();
     if (s === 'edit') { if (!PV) { try { PV = Renderer(R.cv); } catch (e) { PV = null; } } layoutStage(); renderStrip(); renderPanel(); syncHist(); setPlayIcon(); seekTo(PL.t); R.edtitle.textContent = S.clips.length + (S.clips.length === 1 ? ' clip' : ' clips'); }
     if (s === 'publish') renderPublish();
+    if (s === 'drafts') renderDrafts();
   }
   function renderSelect() {
     if (!root) return; var n = S.clips.length, starts_ = '';
@@ -528,6 +538,12 @@
       case 'toedit': if (S.clips.length) { if (!curClip()) S.sel = S.clips[0].id; go('edit'); } break;
       case 'toselect': go('select'); break;
       case 'topub': go('publish'); break;
+      case 'livecam': openCam(); break;
+      case 'drafts': go('drafts'); break;
+      case 'dr-back': go('select'); break;
+      case 'dr-open': openCloudDraft(b.closest('[data-did]').dataset.did); break;
+      case 'dr-del': deleteCloudDraft(b.closest('[data-did]').dataset.did); break;
+      case 'savedraft': saveCloudDraft().then(function (ok) { if (ok) closeStudio(true).then(function () { note('Draft saved. Find it under Create \u2192 Drafts.'); }); }); break;
       case 'toedit2': if (!busyPub) go('edit'); break;
       case 'undo': doUndo(); break; case 'redo': doRedo(); break;
       case 'play': if (PL.playing) stopPlay(); else play(); break;
@@ -635,6 +651,7 @@
       try { var bl = await frameAt(Math.min(tl - .05, tl * fr[i]), sz[0], sz[1]); if (bl) S.cover.items.push({ blob: bl, url: URL.createObjectURL(bl) }); } catch (_) { }
       renderCovers();
     }
+    if (tok === covering && S.wantCover != null) { var wc = S.wantCover; S.wantCover = null; if (wc === -1 && S.cover.custom) S.cover.sel = -1; else if (wc >= 0 && S.cover.items[wc]) S.cover.sel = wc; renderCovers(); }
     if (tok === covering) $('[data-covernote]').textContent = S.cover.items.length ? 'Choose the frame people see first.' : 'Frames could not be prepared. BMN will use the first frame.';
   }
   function prevFrame() { var img = $('[data-pubprev]'), a = asOf(S.clips[0]); img.src = a.thumb; }
@@ -690,6 +707,7 @@
       prog(.97, 'Saving post');
       var res = await bmnInsertPost(sb, sess.user.id, bmnDeriveTitle(text, S.up.file, ''), text, S.up.media, S.up.thumb);
       if (res && res.error) throw res.error;
+      if (S.draftId) dropDraftRow(S.draftId);
       prog(1, 'Published'); var tm = 0;
       clearDraft(); closeStudio(true); note('Your post is live on BMN.');
       try { await loadCommunityPosts(); } catch (_) { }
@@ -741,18 +759,25 @@
   async function backStep(fromPop) {
     if (busyPub) { if (fromPop) { try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { } } return; }
     if (step === 'publish') { go('edit'); if (fromPop) { try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { } } return; }
+    if (step === 'drafts') { go('select'); if (fromPop) { try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { } } return; }
     if (step === 'edit') { go('select'); if (fromPop) { try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { } } return; }
     var ok = await closeStudio(false, fromPop); if (!ok && fromPop) { try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { } }
   }
   function open(opts) {
     build(); guards(); root.classList.add('open'); D.documentElement.style.overscrollBehavior = 'none';
     if (root.style.height === '' && W.visualViewport) root.style.height = W.visualViewport.height + 'px';
-    try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { }
+    try { if (!(history.state && history.state.bmnStudio)) history.pushState({ bmnStudio: 1 }, ''); } catch (_) { }
+    paintLive(); refreshDraftCount();
     if (!S.clips.length) { go('select'); readDraft().then(function (r) { if (r && Date.now() - r.t < 24 * 3600e3 && r.n) { draftInfo = { n: r.n }; if (isOpen() && step === 'select' && !S.clips.length) renderSelect(); } }); } else go(step === 'select' ? 'select' : step);
   }
   async function closeStudio(published, fromPop) {
     if (!isOpen()) return true;
-    if (!published && S.clips.length) { var ok = await ask('Discard this post? Your selection and edits will be removed.', 'Discard', 'Keep editing'); if (!ok) return false; }
+    if (DR.saving) return false;
+    if (!published && S.clips.length) {
+      var can = !!(await userId()), ans = await askRaw(can ? 'Save this post as a draft, or discard it? Discarding removes your selection and edits.' : 'Discard this post? Your selection and edits will be removed.', 'Discard', 'Keep editing', can ? 'Save draft' : null);
+      if (ans === 'no') return false;
+      if (ans === 'mid') { var saved = await saveCloudDraft(); if (!saved) return false; }
+    }
     stopPlay(); busyPub = false; root.classList.remove('open', 'busy'); D.documentElement.style.overscrollBehavior = ''; root.style.transform = '';
     S.clips.forEach(function () { }); Object.keys(S.assets).forEach(function (id) { var a = S.assets[id]; try { URL.revokeObjectURL(a.url); } catch (_) { } if (a.el && a.kind === 'video') { try { a.el.removeAttribute('src'); a.el.load(); a.el.remove(); } catch (_) { } } });
     if (S.cover) { S.cover.items.forEach(function (i) { try { URL.revokeObjectURL(i.url); } catch (_) { } }); if (S.cover.custom) try { URL.revokeObjectURL(S.cover.custom.url); } catch (_) { } }
@@ -761,10 +786,120 @@
     return true;
   }
   var sessionOk = function () { try { return !!(W.bmnSession || (typeof bmnSession !== 'undefined' && bmnSession)); } catch (_) { return false; } };
-  function openGuarded() { if (!sessionOk()) { try { if (W.requestCommunityAuth) { W.requestCommunityAuth('create'); return; } } catch (_) { } } open(); }
+
+  /* ------------------------------------------------------------------ camera first + cloud drafts (public.bmn_drafts) */
+  var DR = { saving: false, list: null }, DRAFT_TABLE = 'bmn_drafts';
+  var userId = async function () { var sb = SB(); if (!sb) return null; try { var r = await sb.auth.getSession(); return (r && r.data && r.data.session && r.data.session.user && r.data.session.user.id) || null; } catch (_) { return null; } };
+  var canLive = function () { return !!(W.bmnLiveCamera && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); };
+  function openCam() {
+    if (!canLive()) { open(); return; }
+    W.bmnLiveCamera(function (f) {
+      var list = Array.isArray(f) ? f : [f]; open();
+      addFiles(list).then(function () { if (isOpen() && S.clips.length) go('edit'); });
+    }, {
+      studio: true, onGallery: function () { open(); }, onUnsupported: function () { open(); },
+      onDrafts: function () { open(); go('drafts'); }
+    });
+  }
+  function paintLive() { var el = root && root.querySelector('.st-live'); if (el) el.hidden = !canLive(); }
+  var dstr = function (iso) { try { var d = new Date(iso), n = Date.now() - d.getTime(); if (n < 60e3) return 'just now'; if (n < 3600e3) return Math.round(n / 60e3) + ' min ago'; if (n < 86400e3) return Math.round(n / 3600e3) + ' h ago'; return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch (_) { return ''; } };
+  var signedRef = async function (ref) { if (!ref) return ''; if (/^https?:|^blob:|^data:/i.test(ref)) return ref; try { return await resolveStorageUrl(ref); } catch (_) { return ''; } };
+  async function listDrafts() {
+    var sb = SB(), me = await userId(); if (!sb || !me) return [];
+    var r = await sb.from(DRAFT_TABLE).select('id,caption,media_ref,poster_ref,hashtags,options,status,updated_at').eq('user_id', me).eq('status', 'draft').order('updated_at', { ascending: false }).limit(50);
+    if (r.error) throw r.error; DR.list = r.data || []; return DR.list;
+  }
+  async function refreshDraftCount() {
+    try { var l = await listDrafts(), el = root && root.querySelector('[data-drcount]'); if (el) el.textContent = l.length ? l.length + (l.length === 1 ? ' unfinished post' : ' unfinished posts') : 'No drafts yet'; } catch (_) { }
+  }
+  async function renderDrafts() {
+    var box = $('[data-drlist]'), nt = $('[data-drnote]'); box.innerHTML = ''; nt.classList.remove('st-err'); nt.textContent = 'Loading your drafts…';
+    var l; try { l = await listDrafts(); } catch (e) { nt.classList.add('st-err'); nt.textContent = 'Drafts could not be loaded. Check your connection and try again.'; return; }
+    if (step !== 'drafts') return;
+    if (!l.length) { nt.textContent = 'No drafts yet. Tap Save draft on the publish screen to keep a post for later.'; return; }
+    nt.textContent = '';
+    box.innerHTML = l.map(function (d) { var o = d.options || {}, n = o.clips || 1; return '<div class="st-dr st-glass" data-did="' + d.id + '"><div class="th"><img alt="" data-dimg></div><div class="tx"><b></b><span class="st-note">' + n + (n === 1 ? ' clip' : ' clips') + ' · ' + dstr(d.updated_at) + '</span></div><div class="ac"><button type="button" class="st-pill st-pri" data-act="dr-open">Continue</button><button type="button" class="st-ib" data-act="dr-del" aria-label="Delete draft">' + I.x + '</button></div></div>'; }).join('');
+    l.forEach(function (d) { var el = box.querySelector('[data-did="' + d.id + '"]'); if (!el) return; el.querySelector('b').textContent = d.caption || 'Untitled draft'; signedRef(d.poster_ref).then(function (u) { var im = el.querySelector('[data-dimg]'); if (im && u) im.src = u; }); });
+  }
+  async function dropDraftRow(id) { var sb = SB(), me = await userId(); if (!sb || !me || !id) return; try { await sb.from(DRAFT_TABLE).delete().eq('id', id).eq('user_id', me); } catch (_) { } DR.list = null; }
+  async function deleteCloudDraft(id) {
+    var d = (DR.list || []).filter(function (x) { return x.id === id; })[0];
+    var ok = await ask('Delete this draft? Its clips and edits will be removed and this cannot be undone.', 'Delete', 'Keep'); if (!ok) return;
+    var sb = SB(), me = await userId(); if (!sb || !me) return;
+    var r = await sb.from(DRAFT_TABLE).delete().eq('id', id).eq('user_id', me);
+    if (r && r.error) { note('The draft could not be deleted: ' + (r.error.message || 'try again'), true); return; }
+    /* Photo originals live in the user's own drafts folder and can be removed. Videos are on R2, which has no delete route in the media API. */
+    try { var paths = []; var o = (d && d.options) || {}; Object.keys(o.assets || {}).forEach(function (k) { var rf = String(o.assets[k].ref || ''); if (rf.indexOf('storage:' + me + '/drafts/') === 0) paths.push(rf.slice(8)); }); [d && d.poster_ref, o.cover && o.cover.ref].forEach(function (rf) { rf = String(rf || ''); if (rf.indexOf('storage:' + me + '/drafts/') === 0) paths.push(rf.slice(8)); }); if (paths.length) await sb.storage.from('community-media').remove(paths); } catch (_) { }
+    if (S.draftId === id) S.draftId = null; DR.list = null; if (step === 'drafts') renderDrafts(); refreshDraftCount();
+  }
+  async function saveCloudDraft() {
+    if (DR.saving) return false;
+    if (!S.clips.length) { note('Add a photo or video first.', true); return false; }
+    var sb = SB(), me = await userId(); if (!sb || !me) { note('Sign in to save a draft.', true); return false; }
+    if (navigator.onLine === false) { note('You are offline. Reconnect to save a draft; your post is still open here.', true); return false; }
+    DR.saving = true; root.classList.add('busy'); setLoading(true);
+    var sd = $('[data-act="savedraft"]'); if (sd) { sd.disabled = true; sd.textContent = 'Saving…'; }
+    try {
+      var used = {}; S.clips.forEach(function (c) { used[c.a] = 1; }); var ids = Object.keys(used), n = 0;
+      for (var i = 0; i < ids.length; i++) {
+        var a = S.assets[ids[i]]; if (!a || a.kind === 'audio' || a.ref) continue;
+        n++; note('Saving draft… media ' + n);
+        a.ref = await uploadCommunityFile(a.file, a.kind === 'video' ? 'posts' : 'drafts');
+      }
+      var first = S.assets[S.clips[0].a];
+      if (first && first.thumb && (!S.posterRef || S.posterOf !== first.id)) {
+        var pb = await (await fetch(first.thumb)).blob(); S.posterRef = await uploadCommunityFile(new File([pb], 'draft-poster.jpg', { type: 'image/jpeg' }), 'drafts'); S.posterOf = first.id;
+      }
+      var cov = S.cover && S.cover.custom; if (cov && !cov.ref) cov.ref = await uploadCommunityFile(cov.file || new File([await (await fetch(cov.url)).blob()], 'draft-cover.jpg', { type: 'image/jpeg' }), 'drafts');
+      var assets = {}; ids.forEach(function (id) { var a = S.assets[id]; if (a && a.ref && a.kind !== 'audio') assets[id] = { kind: a.kind, ref: a.ref, name: a.file && a.file.name, type: a.file && a.file.type, w: a.w, h: a.h, dur: a.dur }; });
+      var row = { caption: S.caption || '', media_ref: assets[S.clips[0].a] ? assets[S.clips[0].a].ref : null, poster_ref: S.posterRef || null, hashtags: S.tags.slice(), status: 'draft', updated_at: new Date().toISOString(),
+        options: { v: 1, step: step === 'publish' ? 'publish' : 'edit', desc: S.desc || '', snap: JSON.parse(snap()), assets: assets, clips: S.clips.length, cover: { sel: S.cover ? S.cover.sel : null, ref: cov ? cov.ref : null }, audioDropped: !!S.audio.ext } };
+      var r;
+      if (S.draftId) { r = await sb.from(DRAFT_TABLE).update(row).eq('id', S.draftId).eq('user_id', me).select('id'); if (r.error) throw r.error; if (!r.queued && !(r.data && r.data.length)) S.draftId = null; }
+      if (!S.draftId) { row.user_id = me; r = await sb.from(DRAFT_TABLE).insert(row).select('id').single(); if (r.error) throw r.error; if (r.data && r.data.id) S.draftId = r.data.id; }
+      DR.list = null; return true;
+    } catch (e) {
+      note('The draft could not be saved' + (e && e.message ? ': ' + e.message : '.') + ' Your post is still open; try again.', true); return false;
+    } finally {
+      DR.saving = false; setLoading(false); if (root) root.classList.remove('busy'); var sd2 = $('[data-act="savedraft"]'); if (sd2) { sd2.disabled = false; sd2.textContent = 'Save draft'; }
+    }
+  }
+  var openingDraft = false;
+  async function openCloudDraft(id) {
+    if (openingDraft) return; var d = (DR.list || []).filter(function (x) { return x.id === id; })[0]; if (!d) return;
+    if (S.clips.length) { var okr = await ask('Open this draft? The post you have open now will be discarded.', 'Open draft', 'Keep current'); if (!okr) return; }
+    openingDraft = true; var nt = $('[data-drnote]'); setLoading(true); nt.classList.remove('st-err'); nt.textContent = 'Opening draft…';
+    try {
+      var o = d.options || {}, assets = o.assets || {}, keys = Object.keys(assets), bad = 0;
+      Object.keys(S.assets).forEach(function (k) { try { URL.revokeObjectURL(S.assets[k].url); } catch (_) { } });
+      S = fresh(); undo = []; redo = []; PL = { t: 0, playing: false, raf: 0, cur: null, tok: 0 };
+      for (var i = 0; i < keys.length; i++) {
+        var m = assets[keys[i]];
+        try {
+          var url = await signedRef(m.ref); if (!url) throw new Error('url');
+          var resp = await fetch(url, { mode: 'cors' }); if (!resp.ok) throw new Error('http ' + resp.status);
+          var blob = await resp.blob(), f = new File([blob], m.name || 'media', { type: m.type || blob.type });
+          var a = await makeAsset(f, keys[i]); a.ref = m.ref;
+        } catch (_) { bad++; }
+      }
+      if (!Object.keys(S.assets).length) { S = fresh(); nt.classList.add('st-err'); nt.textContent = 'This draft’s media could not be opened. Check your connection and try again.'; return; }
+      var sn = o.snap || { clips: [], sel: null, aspect: 'orig', g: S.g, audio: S.audio }; sn.clips = (sn.clips || []).filter(function (c) { return S.assets[c.a]; });
+      if (!sn.clips.length) { S = fresh(); nt.classList.add('st-err'); nt.textContent = 'This draft has no usable clips.'; return; }
+      sn.audio = sn.audio || {}; if (sn.audio.ext && !S.assets[sn.audio.ext]) sn.audio.ext = null;
+      applySnap(JSON.stringify(sn)); S.draftId = d.id; S.caption = d.caption || ''; S.desc = o.desc || ''; S.tags = (d.hashtags || []).slice(); S.posterRef = d.poster_ref || null; S.posterOf = S.clips[0] && S.clips[0].a;
+      var cv = o.cover || {}; S.wantCover = cv.sel == null ? null : cv.sel;
+      if (cv.ref) { try { var cu = await signedRef(cv.ref), cb = await (await fetch(cu, { mode: 'cors' })).blob(); S.cover = { ver: -1, items: [], sel: -1, custom: { url: URL.createObjectURL(cb), file: new File([cb], 'cover.jpg', { type: cb.type || 'image/jpeg' }), ref: cv.ref } }; } catch (_) { } }
+      $('[data-cap]').value = S.caption; $('[data-desc]').value = S.desc; try { renderTags(); } catch (_) { }
+      go('edit');
+      var msgs = []; if (bad) msgs.push(bad + ' clip' + (bad === 1 ? '' : 's') + ' could not be opened and ' + (bad === 1 ? 'was' : 'were') + ' left out.'); if (o.audioDropped) msgs.push('The music file was not kept in the draft. Add it again in Audio.');
+      if (msgs.length) note(msgs.join(' '), true);
+    } catch (e) { nt.classList.add('st-err'); nt.textContent = 'The draft could not be opened: ' + (e && e.message || 'try again'); }
+    finally { openingDraft = false; setLoading(false); }
+  }
+  function openGuarded() { if (!sessionOk()) { try { if (W.requestCommunityAuth) { W.requestCommunityAuth('create'); return; } } catch (_) { } } if (isOpen() || S.clips.length || !canLive()) { open(); return; } openCam(); }
   function install() {
     if (!hasGL()) { W.bmnStudio = { supported: false }; return; }
-    W.bmnStudio = { supported: true, open: openGuarded, state: function () { return S; }, add: function (f) { open(); return addFiles([f]); } };
+    W.bmnStudio = { supported: true, open: openGuarded, state: function () { return S; }, add: function (f) { open(); return addFiles([f]); }, openHub: open, openCamera: openCam, drafts: { list: listDrafts, save: saveCloudDraft, open: openCloudDraft } };
     W.bmnOpenCamera = openGuarded; W.bmnShowCreateComposer = function () { openGuarded(); return true; };
     W.bmnAttachToCreate = function (f) { if (f) { open(); addFiles([f]); } };
     if (W.bmnCV20) { W.bmnCV20.open = openGuarded; W.bmnCV20.pick = openGuarded; }

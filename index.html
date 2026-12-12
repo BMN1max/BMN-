@@ -9384,6 +9384,12 @@ html.bmn-android .bmn-sh{background:#14171f!important}
 #bmnCam .bmn-cam-count{position:absolute;inset:0;display:grid;place-items:center;font:800 110px system-ui;text-shadow:0 4px 30px rgba(0,0,0,.6);pointer-events:none}
 #bmnCam .bmn-cam-msg{position:absolute;left:18px;right:18px;top:38%;text-align:center;color:#fff;font:15px/1.45 system-ui;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 #bmnCam .bmn-cam-msg:empty{display:none}
+#bmnCam .bmn-cam-msg b{font:700 18px system-ui}
+#bmnCam .bmn-cam-fb{display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:14px}
+#bmnCam .bmn-cam-fb button{margin:0;min-width:210px;min-height:46px;border-radius:23px;font:600 15px system-ui}
+#bmnCam .bmn-cam-fb .pri{background:#fff;color:#000;border-color:#fff}
+#bmnCam.nocam .bmn-cam-rail,#bmnCam.nocam .bmn-cam-modes,#bmnCam.nocam .bmn-cam-zoom,#bmnCam.nocam .bmn-cam-rec{display:none}
+#bmnCam .bmn-cam-top>.bmn-cam-drf{width:auto;height:34px;padding:0 14px;display:block;border:1px solid rgba(255,255,255,.35);border-radius:17px;background:rgba(0,0,0,.35);color:#fff;font:600 13px system-ui}
 #bmnCam .bmn-cam-msg button{margin-top:12px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.45);color:#fff;border-radius:22px;padding:10px 18px;font:600 15px system-ui}
 #bmnCam .bmn-cam-zoom{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 188px);display:flex;justify-content:center;gap:8px}
 #bmnCam .bmn-cam-zoom button{min-width:44px;height:34px;border-radius:17px;border:0;background:rgba(0,0,0,.45);color:#fff;font:700 13px system-ui}
@@ -10821,11 +10827,12 @@ function offerWhenIdle(n){
 const $=s=>document.querySelector(s);
 const toast=(m,i)=>{try{window.LGTT&&window.LGTT.toast&&window.LGTT.toast(m,i)}catch(_){}};
 /* ---- Create sheet: camera capture, 50 MB guard, status mirroring, duplicate-publish guard ---- */
-function openCamera(onFile){
+function openCamera(onFile,opts){
+  opts=opts||{};
   if(document.getElementById('bmnCam'))return;
   const st=document.getElementById('lgttStage')||document.body;
   const toCreate=()=>{try{if(typeof window.bmnShowCreateComposer==='function')window.bmnShowCreateComposer();else window.LGTT&&LGTT.openCreate&&LGTT.openCreate()}catch(_){}};
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Live camera is not available in this browser. Opening Create instead.','info');toCreate();return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(typeof opts.onUnsupported==='function'){opts.onUnsupported();return}toast('Live camera is not available in this browser. Opening Create instead.','info');toCreate();return}
   st.classList.add('bmn-cam-open');try{window.LGTT&&LGTT.resume&&LGTT.resume()}catch(_){}
   const d=document.createElement('div');d.id='bmnCam';d.className='';
   d.innerHTML='<video class="bmn-cam-v" playsinline muted autoplay></video>'
@@ -10837,6 +10844,12 @@ function openCamera(onFile){
    +'<div class="bmn-cam-review" hidden><div class="bmn-cam-prev"></div><div class="bmn-cam-rb"><button type="button" data-retake>Retake</button><button type="button" class="pri" data-next>Next</button></div></div>'
    +'<input class="bmn-cam-nat" type="file" accept="video/*" capture="environment" hidden>';
   st.appendChild(d);
+  let pushed=false;try{history.pushState({bmnCam:1},'');pushed=true}catch(_){}
+  const onPop=()=>{if(gone||window.__bmnCamSwallow)return;close('pop');if(typeof opts.onClose==='function'){try{opts.onClose()}catch(_){}}};   /* fallback when Community's own Back handler is not active */
+  window.__bmnCamBack=()=>{if(gone)return false;close('pop');if(typeof opts.onClose==='function'){try{opts.onClose()}catch(_){}}return true};   /* called by bmnBackStep (Community's Back handler) */
+  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();if(rec&&rec.state==='recording'){rec.onstop=null;try{rec.stop()}catch(_){}}close('user')}};
+  window.addEventListener('popstate',onPop);document.addEventListener('keydown',onKey,true);
+  if(typeof opts.onDrafts==='function'){const tp=d.querySelector('.bmn-cam-top'),bt=document.createElement('button');bt.type='button';bt.dataset.drf='';bt.className='bmn-cam-drf';bt.setAttribute('aria-label','Drafts');bt.innerHTML='Drafts';const sp=tp.lastElementChild;if(sp&&sp.tagName==='SPAN')sp.replaceWith(bt);else tp.appendChild(bt)}
   const $=s=>d.querySelector(s),video=$('.bmn-cam-v'),T=$('.bmn-cam-t'),M=$('.bmn-cam-msg'),CNT=$('.bmn-cam-count'),REC=$('.bmn-cam-rec'),ZOOM=$('.bmn-cam-zoom');
   let stream=null,track=null,caps={},rec=null,chunks=[],timer=0,t0=0,facing='environment',mode='60',timerSecs=0,torch=false,result=null,resultURL='',pinch=null,curZoom=1,counting=0,gone=false;
   let fitMode='auto';
@@ -10844,8 +10857,9 @@ function openCamera(onFile){
   const maxSec=()=>mode==='15'?15:60;
   const msg=(t,html)=>{if(html)M.innerHTML=html;else M.textContent=t||''};
   const stopStream=()=>{try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(_){}stream=null;track=null;caps={}};
-  const close=()=>{if(gone)return;gone=true;clearInterval(timer);clearTimeout(counting);stopStream();if(resultURL)URL.revokeObjectURL(resultURL);d.remove();st.classList.remove('bmn-cam-open');try{window.LGTT&&LGTT.resume&&LGTT.resume()}catch(_){}};
-  const done=f=>{close();onFile(f)};
+  const close=(mode)=>{if(gone)return;gone=true;window.removeEventListener('popstate',onPop);document.removeEventListener('keydown',onKey,true);window.__bmnCamBack=null;clearInterval(timer);clearTimeout(counting);stopStream();if(resultURL)URL.revokeObjectURL(resultURL);d.remove();st.classList.remove('bmn-cam-open');try{window.LGTT&&LGTT.resume&&LGTT.resume()}catch(_){}if(pushed){pushed=false;if(mode==='pop'){}else if(mode==='handoff'&&opts.studio){try{history.replaceState({bmnStudio:1},'')}catch(_){}}else{window.__bmnCamSwallow=1;try{history.back()}catch(_){}setTimeout(()=>{window.__bmnCamSwallow=0},600)}}
+    if(mode==='user'&&typeof opts.onClose==='function'){try{opts.onClose()}catch(_){}}};
+  const done=f=>{close('handoff');onFile(f)};
   async function getStream(){
     const v1={facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
     const tries=[{video:v1,audio:true},{video:{facingMode:{ideal:facing}},audio:true},{video:{facingMode:{ideal:facing}},audio:false}];
@@ -10854,7 +10868,8 @@ function openCamera(onFile){
     stopStream();msg('');
     try{stream=await getStream()}catch(e){
       const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
-      msg('',(denied?'Camera access is off. Allow camera and microphone for this site in your phone settings.':'The camera could not start ('+(e&&e.name||'error')+').')+'<br><button type="button" data-nat>Use the phone camera instead</button>');return}
+      d.classList.add('nocam');msg('',(denied?'<b>Camera access is off</b><br>Allow camera and microphone for this site in your browser or phone settings, then try again. You can still post from your library.':'<b>The camera could not start</b><br>'+(e&&e.name==='NotFoundError'?'No camera was found on this device.':'Something stopped it ('+(e&&e.name||'error')+').'))+'<div class="bmn-cam-fb">'+(typeof opts.onGallery==='function'?'<button type="button" class="pri" data-gal>Choose from library</button>':'')+'<button type="button" data-retry>Try again</button><button type="button" data-nat>Use the phone camera</button></div>');return}
+    d.classList.remove('nocam')
     video.srcObject=stream;video.onloadedmetadata=fitVideo;setTimeout(fitVideo,400);video.style.transform=facing==='user'?'scaleX(-1)':'none';
     track=stream.getVideoTracks()[0];try{caps=track.getCapabilities?track.getCapabilities():{}}catch(_){caps={}}
     $('[data-fl]').hidden=!caps.torch;torch=false;
@@ -10872,7 +10887,7 @@ function openCamera(onFile){
     ZOOM.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Math.abs(Number(b.dataset.z)-z)<0.06)))}
   const pick=()=>{for(const t of ['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']){if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))return t}return''};
   function begin(){
-    if(!stream)return;if(!window.MediaRecorder){msg('',"Recording isn't supported in this browser.<br><button type=\"button\" data-nat>Use the phone camera instead</button>");return}
+    if(!stream)return;if(!window.MediaRecorder){msg('',"<b>Recording isn't supported in this browser</b><div class=\"bmn-cam-fb\">"+(typeof opts.onGallery==='function'?'<button type="button" class="pri" data-gal>Choose from library</button>':'')+'<button type="button" data-nat>Use the phone camera</button></div>');return}
     chunks=[];const type=pick(),opts={videoBitsPerSecond:4e6};if(type)opts.mimeType=type;
     try{rec=new MediaRecorder(stream,opts)}catch(_){try{rec=new MediaRecorder(stream)}catch(e2){msg('Recording is not supported on this device.');return}}
     rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
@@ -10902,7 +10917,7 @@ function openCamera(onFile){
     let n=timerSecs;CNT.textContent=String(n);counting=setInterval(()=>{n--;if(n<=0){clearInterval(counting);counting=0;CNT.textContent='';fn()}else CNT.textContent=String(n)},1000)}
   d.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
-    if('x' in b.dataset){if(counting){clearInterval(counting);counting=0;CNT.textContent='';return}if(rec&&rec.state==='recording'){rec.onstop=null;try{rec.stop()}catch(_){}}close();return}
+    if('x' in b.dataset){if(counting){clearInterval(counting);counting=0;CNT.textContent='';return}if(rec&&rec.state==='recording'){rec.onstop=null;try{rec.stop()}catch(_){}}close('user');return}
     if('f' in b.dataset){if(rec&&rec.state==='recording')return;facing=facing==='user'?'environment':'user';start();return}
     if('fl' in b.dataset){torch=!torch;try{track.applyConstraints({advanced:[{torch}]}).catch(()=>{torch=false})}catch(_){}b.style.opacity=torch?'1':'.7';return}
     if('fit' in b.dataset){const c=fitVideo();fitMode=c?'fill':'fit';fitVideo();return}
@@ -10911,10 +10926,13 @@ function openCamera(onFile){
     if('z' in b.dataset){setZoom(Number(b.dataset.z));return}
     if('r' in b.dataset){shutter();return}
     if('nat' in b.dataset){$('.bmn-cam-nat').click();return}
+    if('retry' in b.dataset){start();return}
+    if('gal' in b.dataset){close('handoff');try{opts.onGallery()}catch(_){}return}
+    if('drf' in b.dataset){close('handoff');try{opts.onDrafts()}catch(_){}return}
     if('retake' in b.dataset){$('.bmn-cam-review').hidden=true;$('.bmn-cam-prev').innerHTML='';result=null;if(resultURL){URL.revokeObjectURL(resultURL);resultURL=''}start();return}
     if('next' in b.dataset){if(result)done(result);return}
   });
-  $('.bmn-cam-bot input').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)done(f)});
+  $('.bmn-cam-bot input').addEventListener('change',e=>{const fl=Array.from(e.target.files||[]);e.target.value='';if(fl.length)done(fl.length>1?fl:fl[0])});
   $('.bmn-cam-nat').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)done(f)});
   // pinch to zoom (only when the camera exposes real zoom)
   d.addEventListener('touchstart',e=>{if(e.touches.length===2&&caps.zoom){pinch={d:Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY),z:curZoom}}},{passive:true});
@@ -10933,7 +10951,8 @@ window.bmnShowCreateComposer=function(){
     return !!document.getElementById('bmnOverlayFileV17');
   }catch(error){console.warn('[BMN Create] Editor handoff failed:',error);return false}
 };
-window.bmnOpenCamera=()=>openCamera(f=>window.bmnAttachToCreate(f));
+window.bmnLiveCamera=openCamera;
+window.bmnOpenCamera=()=>openCamera(f=>window.bmnAttachToCreate(Array.isArray(f)?f[0]:f));
 window.bmnAttachToCreate=function(f){
   if(!f)return;
   const max=typeof window.bmnMaxUploadBytes==='function'?window.bmnMaxUploadBytes(f,'posts'):200*1024*1024;
@@ -12071,6 +12090,8 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
   function createRoot(){var r=D.getElementById("bmnCV20");return r&&r.classList.contains("open")?r:null}
   function step(){
     try{
+      if(window.__bmnCamSwallow)return true;   /* the history.back() the camera issues when it is closed with its own button */
+      if(window.__bmnCamBack&&window.__bmnCamBack())return true;
       var cv=createRoot();
       if(cv){var b=cv.querySelector(cv.classList.contains("editor")?'[data-act="back"]':'[data-act="close"]');if(b){b.click();return true}}
       var c=D.body.classList;

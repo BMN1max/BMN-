@@ -110,6 +110,18 @@
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } }
   function lsSet(k, v) { try { if (v == null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (_) { return false; } }
   function isRpcMissing(e) { var m = String(e && (e.message || e.details || '') || ''), c = e && e.code; return c === 'PGRST202' || c === '42883' || c === '404' || /could not find the function|does not exist|not found/i.test(m) && !/Message not found/i.test(m); }
+  /* ----- Message actions on databases that do not have the M3 upgrade yet -----
+     "full"  = M3 is applied (reply_to_id, RPCs, pins, unsend flag...). Everything uses the RPCs.
+     "lite"  = the original messages table (reply_to_message_id, edited_at, deleted_by_*). The same actions are
+               done with plain, RLS-protected table calls so Reply, Forward, Save, Delete, Report and swipe-to-reply
+               are always there. Pin needs M3 and stays hidden until it is applied. */
+  var LITE_X = ',reply_to_message_id,edited_at';
+  var isFull = function () { return S.cap.actions !== false; };
+  var canReplyHere = function () { return isFull() || (!S.gid && S.cap.rc === 'reply_to_message_id'); };
+  function normRow(m) { if (m && m.reply_to_message_id && !m.reply_to_id) m.reply_to_id = m.reply_to_message_id; return m; }
+  function hidKey() { return 'bmn_msg_hidden_' + (meId() || 'x'); }
+  function hiddenSet() { if (!S.hid || S.hidFor !== meId()) { S.hidFor = meId(); try { S.hid = new Set(JSON.parse(localStorage.getItem(hidKey()) || '[]')); } catch (_) { S.hid = new Set(); } } return S.hid; }
+  function hideLocal(id) { var h = hiddenSet(); h.add(id); try { localStorage.setItem(hidKey(), JSON.stringify(Array.from(h).slice(-500))); } catch (_) {} }
   function isTableMissing(e) { var m = String(e && e.message || ''), c = e && e.code; return c === '42P01' || c === 'PGRST205' || /relation .* does not exist|could not find the table|schema cache/i.test(m); }
 
   var IC = {
@@ -300,7 +312,9 @@
     c.probed = me; c.at = Date.now();
     var chk = function (p, set) { return p.then(function (r) { set(!r.error, r); }, function () {}); };
     await Promise.all([
-      chk(s.from('messages').select('reply_to_id').limit(1), function (ok) { c.actions = ok; }),
+      chk(s.from('messages').select('reply_to_id').limit(1), function (ok) { c.actions = ok; if (ok) c.rc = 'reply_to_id'; }),
+      chk(s.from('messages').select('reply_to_message_id,edited_at').limit(1), function (ok) { if (ok && c.rc !== 'reply_to_id') c.rc = 'reply_to_message_id'; }),
+      chk(s.from('message_reactions').select('message_id,user_id,reaction').limit(1), function (ok) { c.lreact = ok; }),
       chk(s.from('conversation_settings').select('id').limit(1), function (ok) { c.cs = ok; }),
       chk(s.from('user_blocks').select('target_id').eq('kind', 'block').limit(1), function (ok) { c.blocks = ok; }),
       chk(s.from('message_requests').select('requester_id').limit(1), function (ok) { c.req = ok; }),
@@ -316,16 +330,21 @@
    * Data layer
    * ====================================================================== */
   async function msgSelect(build) {
-    var s = sb(), tiers = S.cap.actions === false ? [COLS, 'id,sender_id,recipient_id,content,created_at,read_at', 'id,sender_id,recipient_id,content,created_at'] : [COLS_X, COLS, 'id,sender_id,recipient_id,content,created_at,read_at', 'id,sender_id,recipient_id,content,created_at'], r = null;
+    var s = sb(), base = ['id,sender_id,recipient_id,content,created_at,read_at', 'id,sender_id,recipient_id,content,created_at'], r = null;
+    var tiers = S.cap.actions === false ? [COLS + LITE_X, COLS].concat(base) : [COLS_X, COLS + LITE_X, COLS].concat(base);
     for (var i = 0; i < tiers.length; i++) {
       r = await build(s.from('messages').select(tiers[i]));
-      if (!r.error) return r;
+      if (!r.error) {
+        if (tiers[i] === COLS + LITE_X && !S.cap.rc) S.cap.rc = 'reply_to_message_id';
+        if (r.data && r.data.length) r.data.forEach(normRow);
+        return r;
+      }
       if (!/column|schema cache|deleted_by|read_at/i.test(String(r.error.message || ''))) return r;
-      if (i === 0 && tiers[0] === COLS_X) S.cap.actions = false;
+      if (tiers[i] === COLS_X) S.cap.actions = false;
     }
     return r;
   }
-  var visibleToMe = function (m, me) { if (m.expires_at && new Date(m.expires_at) < new Date()) return false; return m.sender_id === me ? !m.deleted_by_sender : !m.deleted_by_recipient; };
+  var visibleToMe = function (m, me) { if (hiddenSet().has(m.id)) return false; if (m.expires_at && new Date(m.expires_at) < new Date()) return false; return m.sender_id === me ? !m.deleted_by_sender : !m.deleted_by_recipient; };
   async function ensureProfiles(ids) {
     var s = sb(); if (!s) return;
     if (!window.bmnProfiles) window.bmnProfiles = {};
@@ -556,7 +575,19 @@
 
   /* reactions, reply targets, pins, peer flags, members */
   async function fetchReactions(ids) {
-    var s = sb(); if (!s || S.cap.actions === false || !ids.length) return;
+    var s = sb(); if (!s || !ids.length) return;
+    if (S.cap.actions === false) {   /* original schema: reactions live in message_reactions(message_id,user_id,reaction) */
+      if (S.gid || S.cap.lreact === false) return;
+      try {
+        for (var k = 0; k < ids.length; k += 100) {
+          var lr = await s.from('message_reactions').select('message_id,user_id,reaction').in('message_id', ids.slice(k, k + 100));
+          if (lr.error) { S.cap.lreact = false; return; }
+          var lb = {}; (lr.data || []).forEach(function (x) { (lb[x.message_id] = lb[x.message_id] || []).push({ user_id: x.user_id, emoji: x.reaction }); });
+          ids.slice(k, k + 100).forEach(function (id) { if (lb[id]) S.react.set(id, lb[id]); else S.react.delete(id); });
+        }
+      } catch (_) {}
+      return;
+    }
     var col = S.gid ? 'group_message_id' : 'message_id';
     try {
       for (var i = 0; i < ids.length; i += 100) {
@@ -568,12 +599,12 @@
     } catch (_) {}
   }
   async function fetchRefs(rows) {
-    var s = sb(); if (!s || S.cap.actions === false) return;
+    var s = sb(); if (!s || !canReplyHere()) return;
     var have = new Set(S.rows.map(function (m) { return m.id; }));
     var need = Array.from(new Set(rows.map(function (m) { return m.reply_to_id; }).filter(function (id) { return id && !have.has(id) && !S.refs.has(id); })));
     if (!need.length) return;
     try {
-      var r = await s.from(S.gid ? 'group_messages' : 'messages').select('id,sender_id,content,unsent_at').in('id', need.slice(0, 100));
+      var r = await s.from(S.gid ? 'group_messages' : 'messages').select(isFull() ? 'id,sender_id,content,unsent_at' : 'id,sender_id,content').in('id', need.slice(0, 100));
       if (!r.error) { (r.data || []).forEach(function (x) { S.refs.set(x.id, x); }); need.forEach(function (id) { if (!S.refs.has(id)) S.refs.set(id, null); }); }
     } catch (_) {}
   }
@@ -614,7 +645,8 @@
   /* ---------- merge / thread state ---------- */
   function sortRows() { S.rows.sort(function (a, b) { var d = new Date(a.created_at) - new Date(b.created_at); return d || String(a.id).localeCompare(String(b.id)); }); }
   function mergeRow(row) {
-    var me = meId(), i = S.rows.findIndex(function (m) { return m.id === row.id; });
+    normRow(row);
+    var me = meId(), i =S.rows.findIndex(function (m) { return m.id === row.id; });
     if (S.gid) row._g = true;
     if (i >= 0) { S.rows[i] = Object.assign({}, S.rows[i], row, { _pending: false, _failed: false }); return { isNew: false, changed: true }; }
     if (row.sender_id === me) {
@@ -1099,7 +1131,7 @@
   function queue(content) {
     var me = meId(), row = { id: 'tmp-' + (++S.tmp), sender_id: me, content: content, created_at: new Date().toISOString(), read_at: null, _pending: true };
     if (S.gid) { row.group_id = S.gid; row._g = true; row.kind = 'user'; } else row.recipient_id = S.peer;
-    if (S.reply && S.cap.actions !== false) { row.reply_to_id = S.reply.id; S.refs.set(S.reply.id, S.reply); }
+    if (S.reply && canReplyHere()) { row.reply_to_id = S.reply.id; S.refs.set(S.reply.id, S.reply); }
     S.reply = null; paintComposerState();
     S.rows.push(row); renderThread({ stick: true }); haptic('send');
     return doSend(row);
@@ -1112,12 +1144,18 @@
       var v = await verifiedSession(); if (v.expired) throw { bmnExpired: true }; if (v.err) throw { bmnErr: v.err };
       var uid = v.user.id, g = !!row.group_id, r;
       var ins = g ? { group_id: row.group_id, sender_id: uid, content: row.content } : { sender_id: uid, recipient_id: row.recipient_id, content: row.content };
-      if (row.reply_to_id && S.cap.actions !== false) ins.reply_to_id = row.reply_to_id;
-      var sel = g ? GCOLS : (S.cap.actions === false ? 'id,sender_id,recipient_id,content,created_at,read_at' : 'id,sender_id,recipient_id,content,created_at,read_at,reply_to_id,forwarded_from_user_id,forwarded_from_name,edited_at,unsent_at,expires_at');
+      var lite = !g && !isFull() && S.cap.rc === 'reply_to_message_id';
+      if (row.reply_to_id && (isFull() || lite)) ins[lite ? 'reply_to_message_id' : 'reply_to_id'] = row.reply_to_id;
+      var sel = g ? GCOLS : (!isFull() ? 'id,sender_id,recipient_id,content,created_at,read_at' + (lite ? LITE_X : '') : 'id,sender_id,recipient_id,content,created_at,read_at,reply_to_id,forwarded_from_user_id,forwarded_from_name,edited_at,unsent_at,expires_at');
       r = await s.from(g ? 'group_messages' : 'messages').insert(ins).select(sel).single();
-      if (r.error && !g && /column/i.test(String(r.error.message || ''))) { r = await s.from('messages').insert(ins).select('id,sender_id,recipient_id,content,created_at,read_at').single(); }
+      if (r.error && !g && /column/i.test(String(r.error.message || ''))) {
+        if (ins.reply_to_id) { delete ins.reply_to_id; S.cap.actions = false; if (!S.cap.rc) S.cap.rc = 'reply_to_message_id'; ins.reply_to_message_id = row.reply_to_id; }
+        r = await s.from('messages').insert(ins).select('id,sender_id,recipient_id,content,created_at,read_at').single();
+        if (r.error && ins.reply_to_message_id) { delete ins.reply_to_message_id; S.cap.rc = null; r = await s.from('messages').insert(ins).select('id,sender_id,recipient_id,content,created_at,read_at').single(); }
+      }
       if (r.error) throw r.error;
-      var real = r.data; if (g) real._g = true;
+      var real = normRow(r.data); if (g) real._g = true;
+      if (row.reply_to_id && !real.reply_to_id && !g) real.reply_to_id = row.reply_to_id;
       var i = S.rows.findIndex(function (m) { return m === row || m.id === row.id; });
       var dupe = S.rows.findIndex(function (m) { return m.id === real.id; });
       if (dupe >= 0 && i >= 0 && dupe !== i) S.rows.splice(i, 1); else if (i >= 0) S.rows[i] = Object.assign({}, real);
@@ -1399,15 +1437,33 @@
   }
   function fallbackCopy(t) { var a = D.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;opacity:0;top:0'; D.body.appendChild(a); a.select(); try { D.execCommand('copy'); } catch (_) {} a.remove(); }
   function withinWindow(m, key, def) { return (Date.now() - new Date(m.created_at).getTime()) / 1000 <= gcfg(key, def); }
-  function canEdit(m) { return S.cap.actions !== false && m.sender_id === meId() && isTextMsg(m) && !m._pending && !m._failed && withinWindow(m, 'edit_window_seconds', 172800); }
-  function canUnsend(m) { return S.cap.actions !== false && !m._pending && !m._failed && !isUnsent(m) && ((m.sender_id === meId() && withinWindow(m, 'unsend_window_seconds', 172800)) || (S.gid && isAdmin())); }
+  var fnMissing = function (e) { return !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function|function .* does not exist/i.test(String(e.message || ''))); };
+  /* run the M3 RPC when it exists; otherwise run the plain-table version (liteFn throws on error) */
+  async function act(name, args, liteFn) {
+    if (isFull()) {
+      var r = await sb().rpc(name, args);
+      if (!r.error) return r;
+      if (!fnMissing(r.error)) throw r.error;
+      S.cap.actions = false;
+    }
+    return liteFn();
+  }
+  function canEdit(m) { return canReplyHere() && m.sender_id === meId() && isTextMsg(m) && !m._pending && !m._failed && withinWindow(m, 'edit_window_seconds', 172800); }
+  function canUnsend(m) { return (isFull() || !S.gid) && !m._pending && !m._failed && !isUnsent(m) && ((m.sender_id === meId() && withinWindow(m, 'unsend_window_seconds', 172800)) || (S.gid && isAdmin())); }
   function msgText(m) { var c = String(m.content || ''); return isTextMsg(m) ? c : (parseShare(c) ? c : ''); }
   function startReply(m) { S.reply = { id: m.id, sender_id: m.sender_id, content: m.content, unsent_at: m.unsent_at }; S.edit = null; paintComposerState(); try { R.input.focus({ preventScroll: true }); } catch (_) {} }
   function startEdit(m) { S.edit = m; S.reply = null; R.input.value = m.content; autosize(); syncSend(); paintComposerState(); try { R.input.focus({ preventScroll: true }); R.input.setSelectionRange(R.input.value.length, R.input.value.length); } catch (_) {} }
   async function doEdit(m, text) {
     var s = sb(); if (text === m.content) return;
     var old = { content: m.content, edited_at: m.edited_at }; m.content = text; m.edited_at = new Date().toISOString(); renderThread();
-    try { var r = await s.rpc('bmn_edit_message', { p_scope: scopeFor(m), p_id: m.id, p_content: text }); if (r.error) throw r.error; if (r.data) m.edited_at = r.data; renderThread(); refreshListLast(m); }
+    try {
+      var r = await act('bmn_edit_message', { p_scope: scopeFor(m), p_id: m.id, p_content: text }, async function () {
+        var u = await s.from('messages').update({ content: text, edited_at: new Date().toISOString() }).eq('id', m.id).eq('sender_id', meId()).select('edited_at');
+        if (u.error) throw u.error; if (!u.data || !u.data.length) throw { message: 'You can only edit your own messages.' };
+        return { data: u.data[0].edited_at };
+      });
+      if (r.data) m.edited_at = r.data; renderThread(); refreshListLast(m);
+    }
     catch (e) { m.content = old.content; m.edited_at = old.edited_at; renderThread(); toast(rpcMsg(e)); }
   }
   function refreshListLast(m) {
@@ -1418,19 +1474,36 @@
   async function doUnsend(m) {
     var s = sb(), ok = await confirmSheet('Unsend this message?', S.gid ? 'It will be replaced by “This message was unsent” for everyone in the group.' : 'It will be replaced by “This message was unsent” for both of you.', 'Unsend for everyone');
     if (!ok) return;
-    try { var r = await s.rpc('bmn_unsend_message', { p_scope: scopeFor(m), p_id: m.id }); if (r.error) throw r.error; m.unsent_at = r.data || new Date().toISOString(); S.react.delete(m.id); renderThread(); refreshListLast(m); fetchPins().then(renderPinned); }
+    try { var r = await act('bmn_unsend_message', { p_scope: scopeFor(m), p_id: m.id }, async function () {
+        var u = await s.from('messages').update({ content: UNSENT }).eq('id', m.id).eq('sender_id', meId()).select('id');
+        if (u.error) throw u.error; if (!u.data || !u.data.length) throw { message: 'You can only unsend your own messages.' };
+        m.content = UNSENT; return { data: new Date().toISOString() };
+      }); m.unsent_at = r.data || new Date().toISOString(); S.react.delete(m.id); renderThread(); refreshListLast(m); fetchPins().then(renderPinned); }
     catch (e) { toast(rpcMsg(e)); }
   }
   async function doDeleteForMe(m) {
     var s = sb();
-    try { var r = await s.rpc('bmn_delete_message_for_me', { p_scope: scopeFor(m), p_id: m.id }); if (r.error) throw r.error; S.rows = S.rows.filter(function (x) { return x.id !== m.id; }); renderThread(); loadConversations({ silent: true }); }
+    try { await act('bmn_delete_message_for_me', { p_scope: scopeFor(m), p_id: m.id }, async function () {
+        var me = meId();
+        if (m.sender_id === me) {   /* your own message: the row's own flags (the sender may update it) */
+          var patch = { deleted_by_sender: true }; if (m.recipient_id === me) patch.deleted_by_recipient = true;
+          var u = await s.from('messages').update(patch).eq('id', m.id).eq('sender_id', me).select('id');
+          if (u.error) throw u.error;
+        } else hideLocal(m.id);   /* received message: this database lets only the sender change a row, so it is hidden on this device */
+        return { data: true };
+      }); S.rows = S.rows.filter(function (x) { return x.id !== m.id; }); renderThread(); loadConversations({ silent: true }); }
     catch (e) { toast(rpcMsg(e)); }
   }
   async function doReact(m, emoji) {
     var s = sb(), me = meId(), list = (S.react.get(m.id) || []).slice(), prev = list.slice(), mine = list.find(function (x) { return x.user_id === me; });
     var next = list.filter(function (x) { return x.user_id !== me; }); if (!mine || mine.emoji !== emoji) next.push({ user_id: me, emoji: emoji });
     next.length ? S.react.set(m.id, next) : S.react.delete(m.id); renderThread(); haptic('tap');
-    try { var r = await s.rpc('bmn_toggle_reaction', { p_scope: scopeFor(m), p_id: m.id, p_emoji: emoji }); if (r.error) throw r.error; }
+    try { await act('bmn_toggle_reaction', { p_scope: scopeFor(m), p_id: m.id, p_emoji: emoji }, async function () {
+        if (S.cap.lreact === false) throw { message: 'Reactions are not available yet.' };
+        var d = await s.from('message_reactions').delete().eq('message_id', m.id).eq('user_id', me); if (d.error) throw d.error;
+        if (!mine || mine.emoji !== emoji) { var i = await s.from('message_reactions').insert({ message_id: m.id, user_id: me, reaction: emoji }); if (i.error) throw i.error; }
+        return { data: true };
+      }); }
     catch (e) { prev.length ? S.react.set(m.id, prev) : S.react.delete(m.id); renderThread(); toast(rpcMsg(e)); }
   }
   async function doPin(m, on) {
@@ -1438,14 +1511,26 @@
     try { var r = await s.rpc('bmn_set_message_pin', { p_scope: scopeFor(m), p_id: m.id, p_pinned: on }); if (r.error) throw r.error; await fetchPins(); renderPinned(); toast(on ? 'Message pinned.' : 'Message unpinned.'); }
     catch (e) { toast(rpcMsg(e)); }
   }
+  /* forward one message to a chat (RPC when present, otherwise a copy sent as you) */
+  function fwdOne(m, to) {
+    var args = Object.assign({ p_scope: scopeFor(m), p_id: m.id }, to);
+    return act('bmn_forward_message', args, async function () {
+      if (!to.p_to_peer) throw { message: 'Groups need the groups database update.' };
+      var c = String(m.content || ''); if (!c || isUnsent(m)) throw { message: 'That message cannot be forwarded.' };
+      var r = await sb().from('messages').insert({ sender_id: meId(), recipient_id: to.p_to_peer, content: c }); if (r.error) throw r.error;
+      return { data: true };
+    });
+  }
   async function doSave(m) {
     var s = sb(), me = meId();
-    try { var r = await s.rpc('bmn_forward_message', { p_scope: scopeFor(m), p_id: m.id, p_to_peer: me }); if (r.error) throw r.error; toast('Saved to your saved messages.'); loadConversations({ silent: true }); }
+    try { await fwdOne(m, { p_to_peer: me }); toast('Saved to your saved messages.'); loadConversations({ silent: true }); }
     catch (e) { toast(rpcMsg(e)); }
   }
   function reportSheet(m) {
     sheet('Report message', REASONS.map(function (r) { return { label: r[1], run: async function () {
-      try { var x = await sb().rpc('bmn_report_message', { p_scope: scopeFor(m), p_id: m.id, p_reason: r[0] }); if (x.error) throw x.error; toast('Thanks. Your report was sent to the BMN team.'); } catch (e) { toast(rpcMsg(e)); }
+      try { await act('bmn_report_message', { p_scope: scopeFor(m), p_id: m.id, p_reason: r[0] }, async function () {
+        var q = await sb().from('content_reports').insert({ reporter_id: meId(), reported_user_id: m.sender_id, reason: r[0], details: ('Direct message ' + m.id + ': ' + snippet(m)).slice(0, 500) }); if (q.error) throw q.error; return { data: true };
+      }); toast('Thanks. Your report was sent to the BMN team.'); } catch (e) { toast(rpcMsg(e)); }
     } }; }), '<p class="bm-p">Reports go to BMN moderators with this message. The sender isn’t told.</p>');
   }
   function forwardSheet(msgs) {
@@ -1472,7 +1557,7 @@
       if (e.target.closest('#bmFwdGo') && pick.size) {
         go.disabled = true; var fails = 0, s = sb();
         for (var i = 0; i < msgs.length; i++) for (const k of pick) {
-          try { var args = { p_scope: scopeFor(msgs[i]), p_id: msgs[i].id }; if (k[0] === 'g') args.p_to_group = k.slice(2); else args.p_to_peer = k.slice(2); var r = await s.rpc('bmn_forward_message', args); if (r.error) throw r.error; } catch (er) { fails++; }
+          try { await fwdOne(msgs[i], k[0] === 'g' ? { p_to_group: k.slice(2) } : { p_to_peer: k.slice(2) }); } catch (er) { fails++; }
         }
         closeSheet(); S.sel = null; setSelUI(); renderThread();
         toast(fails ? 'Some messages could not be forwarded.' : 'Forwarded.'); loadConversations({ silent: true });
@@ -1484,7 +1569,7 @@
   /* ----- selection mode ----- */
   function setSelUI() {
     var on = !!S.sel; R.chat.classList.toggle('selecting', on); R.selbar.hidden = !on;
-    if (on) { var n = S.sel.size; R.selbar.innerHTML = '<button type="button" class="bm-x" data-sel="cancel" aria-label="Cancel selection">' + IC.close + '</button><strong>' + n + ' selected</strong><div><button type="button" data-sel="copy"' + (n ? '' : ' disabled') + ' aria-label="Copy">' + IC.copy + '</button><button type="button" data-sel="fwd"' + (n && S.cap.actions !== false ? '' : ' disabled') + ' aria-label="Forward">' + IC.fwd + '</button><button type="button" data-sel="del"' + (n && S.cap.actions !== false ? '' : ' disabled') + ' aria-label="Delete for me" class="danger">' + IC.trash + '</button></div>'; }
+    if (on) { var n = S.sel.size; R.selbar.innerHTML = '<button type="button" class="bm-x" data-sel="cancel" aria-label="Cancel selection">' + IC.close + '</button><strong>' + n + ' selected</strong><div><button type="button" data-sel="copy"' + (n ? '' : ' disabled') + ' aria-label="Copy">' + IC.copy + '</button><button type="button" data-sel="fwd"' + (n ? '' : ' disabled') + ' aria-label="Forward">' + IC.fwd + '</button><button type="button" data-sel="del"' +  (n ? '' : ' disabled') + ' aria-label="Delete for me" class="danger">' + IC.trash + '</button></div>'; }
   }
   function toggleSel(id) { if (!S.sel) return; S.sel.has(id) ? S.sel.delete(id) : S.sel.add(id); setSelUI(); renderThread(); haptic('tap'); }
   async function selAction(a) {
@@ -1502,19 +1587,20 @@
     var m = rowById(id); if (!m || isSys(m) || m._pending) return;
     if (S.sel) { toggleSel(id); return; }
     haptic('tap');
-    var me = meId(), mine = m.sender_id === me, un = isUnsent(m), ca = S.cap.actions !== false, items = [];
-    if (!un && ca) items.push({ label: 'Reply', icon: IC.reply, run: function () { startReply(m); } });
+    var me = meId(), mine = m.sender_id === me, un = isUnsent(m), full = isFull(), items = [];
+    if (!un && canReplyHere()) items.push({ label: 'Reply', icon: IC.reply, run: function () { startReply(m); } });
     if (!un && msgText(m)) items.push({ label: 'Copy', icon: IC.copy, run: function () { copyText(msgText(m)); } });
-    if (!un && ca) items.push({ label: 'Forward', icon: IC.fwd, run: function () { forwardSheet([m]); } });
+    if (!un && !isSys(m)) items.push({ label: 'Forward', icon: IC.fwd, run: function () { forwardSheet([m]); } });
     if (canEdit(m)) items.push({ label: 'Edit', icon: IC.edit, run: function () { startEdit(m); } });
-    if (!un && ca && (!S.gid || isAdmin())) { var pinned = S.pins.some(function (p) { return p.id === m.id; }); items.push({ label: pinned ? 'Unpin' : 'Pin', icon: IC.pin, run: function () { doPin(m, !pinned); } }); }
-    if (!un && ca) items.push({ label: 'Save', icon: IC.save, run: function () { doSave(m); } });
+    if (!un && full && (!S.gid || isAdmin())) { var pinned = S.pins.some(function (p) { return p.id === m.id; }); items.push({ label: pinned ? 'Unpin' : 'Pin', icon: IC.pin, run: function () { doPin(m, !pinned); } }); }
+    if (!un) items.push({ label: 'Save', icon: IC.save, run: function () { doSave(m); } });
     items.push({ label: 'Select', icon: IC.select, run: function () { S.sel = new Set([m.id]); setSelUI(); renderThread(); } });
-    if (ca) items.push({ label: 'Delete for me', icon: IC.trash, run: function () { confirmSheet('Delete for you?', 'It is removed from your view only. Other people keep their copy.', 'Delete for me').then(function (ok) { if (ok) doDeleteForMe(m); }); } });
+    var devOnly = !full && !mine;
+    items.push({ label: devOnly ? 'Hide for me' : 'Delete for me', icon: IC.trash, run: function () { confirmSheet(devOnly ? 'Hide this message?' : 'Delete for you?', devOnly ? 'It is hidden on this device only. Other people keep their copy.' : 'It is removed from your view only. Other people keep their copy.', devOnly ? 'Hide' : 'Delete for me').then(function (ok) { if (ok) doDeleteForMe(m); }); } });
     if (canUnsend(m)) items.push({ label: 'Unsend for everyone', icon: IC.trash, danger: true, run: function () { doUnsend(m); } });
-    if (!mine && !un && ca) items.push({ label: 'Report', icon: IC.flag, danger: true, run: function () { reportSheet(m); } });
+    if (!mine && !un) items.push({ label: 'Report', icon: IC.flag, danger: true, run: function () { reportSheet(m); } });
     var my = (S.react.get(m.id) || []).find(function (x) { return x.user_id === me; });
-    var react = !un && ca ? '<div class="bm-ctx-react bm-glass" role="group" aria-label="React">' + EMOJIS.map(function (e) { return '<button type="button" class="' + (my && my.emoji === e ? 'on' : '') + '" data-e="' + e + '" aria-label="React ' + e + '">' + e + '</button>'; }).join('') + '</div>' : '';
+    var react = !un && (full || (!S.gid && S.cap.lreact !== false)) ? '<div class="bm-ctx-react bm-glass" role="group" aria-label="React">' + EMOJIS.map(function (e) { return '<button type="button" class="' + (my && my.emoji === e ? 'on' : '') + '" data-e="' + e + '" aria-label="React ' + e + '">' + e + '</button>'; }).join('') + '</div>' : '';
     R.ctx.hidden = false;
     R.ctx.innerHTML = '<div class="bm-ctx-scrim"></div>' + react + '<div class="bm-ctx-msg' + (mine ? ' mine' : '') + '"></div><div class="bm-ctx-menu bm-glass" role="menu" aria-label="Message actions">' + items.map(function (it, i) { return '<button type="button" role="menuitem" class="bm-ctx-item' + (it.danger ? ' danger' : '') + '" data-i="' + i + '"><span>' + esc(it.label) + '</span>' + (it.icon || '') + '</button>'; }).join('') + '</div>';
     var rr = R.root.getBoundingClientRect(), bub = $('.bm-bub', el) || el, br = bub.getBoundingClientRect(), clone = $('.bm-ctx-msg', R.ctx), rx = $('.bm-ctx-react', R.ctx), mn = $('.bm-ctx-menu', R.ctx);
@@ -1530,7 +1616,9 @@
     var side = function (node) { var w = node.offsetWidth; var l = mine ? (left + br.width - w) : left; node.style.left = Math.max(8, Math.min(l, W - w - 8)) + 'px'; };
     mn.style.top = (cy + ch + 8) + 'px'; side(mn);
     if (rx) { rx.style.top = y + 'px'; side(rx); }
+    var openedAt = Date.now();
     R.ctx.onclick = function (e) {
+      if (Date.now() - openedAt < 420) return;   /* the finger lifting after a long press must not close the menu it just opened */
       if (e.target.classList.contains('bm-ctx-scrim')) { closeCtx(); return; }
       var eb = e.target.closest('[data-e]'); if (eb) { closeCtx(); doReact(m, eb.dataset.e); return; }
       var b = e.target.closest('.bm-ctx-item'); if (!b) return; var it = items[+b.dataset.i]; closeCtx(); it && it.run && it.run();
@@ -1545,7 +1633,7 @@
     if (!meId()) { if (window.requestCommunityAuth) window.requestCommunityAuth('inbox'); return; }
     R.sheet.hidden = false;
     R.sheet.innerHTML = '<div class="bm-scrim"></div><div class="bm-sheetbox bm-glass bm-tall" role="dialog" aria-modal="true" aria-label="New message"><div class="bm-grab"></div><h2>New message</h2>'
-      + (S.cap.groups !== false ? '<button type="button" class="bm-act" id="bmNewGroup">' + IC.users + '<span>New group</span></button>' : '')
+      + ('<button type="button" class="bm-act" id="bmNewGroup">' + IC.users + '<span>New group</span></button>')
       + '<label class="bm-search bm-glass-in">' + IC.search + '<input type="search" id="bmNewQ" placeholder="Search people by name or @username" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search people"></label><div class="bm-people" id="bmNewList" aria-live="polite"></div><button type="button" class="bm-act cancel" data-cancel="1"><span>Cancel</span></button></div>';
     var list = $('#bmNewList', R.sheet), q = $('#bmNewQ', R.sheet), seq = 0, timer = 0;
     var show = function (arr, empty) { list.innerHTML = arr.length ? peopleHTML(arr) : '<div class="bm-empty small"><p>' + esc(empty) + '</p></div>'; };
@@ -1606,7 +1694,11 @@
     };
     upd(); setTimeout(function () { try { $('#bmPickQ', R.sheet).focus(); } catch (_) {} }, 150);
   }
+  function groupsOffSheet() {
+    sheet('Groups need one database update', [], '<p class="bm-p">Group chats are built and ready, but the groups tables are not in your BMN database yet. Once the groups update (M2_groups.sql) is applied, this button creates a group straight away. Nothing is lost in the meantime: 1-to-1 chats keep working.</p>', { done: 'OK' });
+  }
   function newGroupSheet() {
+    if (S.cap.groups === false) { groupsOffSheet(); return; }
     var photo = null;
     pickerSheet({ title: 'New group', cta: 'Create group',
       head: '<div class="bm-gform"><button type="button" class="bm-gphoto" id="bmGPhoto" aria-label="Choose group photo">' + IC.photo + '</button><input id="bmGName" data-in="name" class="bm-field" maxlength="80" placeholder="Group name" autocomplete="off" aria-label="Group name"></div>',
@@ -1620,7 +1712,7 @@
           var r = await s.rpc('bmn_create_group', { p_name: name, p_description: null, p_member_ids: ids, p_avatar: path ? IMGP + path : null });
           if (r.error) { if (path) { try { await s.storage.from('community-media').remove([path]); } catch (_) {} } throw r.error; }
           closeSheet(); await loadConversations({ silent: true }); openGroup(r.data);
-        } catch (e) { toast(rpcMsg(e)); return false; }
+        } catch (e) { if (fnMissing(e) || isTableMissing(e)) { S.cap.groups = false; closeSheet(); groupsOffSheet(); return false; } toast(rpcMsg(e)); return false; }
       } });
   }
 
@@ -1839,7 +1931,7 @@
       var dx = e.clientX - g.x, dy = e.clientY - g.y;
       if (g.mode === '') {
         if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { g.done = true; clearLP(); return; }
-        if (dx > 12 && dx > Math.abs(dy) * 1.4 && !S.sel && S.cap.actions !== false) { g.mode = 'swipe'; clearLP(); try { R.msgs.setPointerCapture(e.pointerId); } catch (_) {} }
+        if (dx > 12 && dx > Math.abs(dy) * 1.4 && !S.sel && canReplyHere()) { g.mode = 'swipe'; clearLP(); try { R.msgs.setPointerCapture(e.pointerId); } catch (_) {} }
         else if (Math.abs(dx) > 12) { g.done = true; clearLP(); return; }
       }
       if (g.mode === 'swipe') {
@@ -1947,7 +2039,7 @@
       if (t.closest('.bm-lightbox,.bm-sheet:not([hidden]),.bm-ctx:not([hidden])')) return;
       if (!edge) {
         if (t.closest(NO_BACK)) return;
-        if (S.cap.actions !== false && t.closest('.bm-msg[data-id]')) return;   // message swipe = reply
+        if (canReplyHere() && t.closest('.bm-msg[data-id]')) return;   // message swipe = reply
       }
       eg = { id: e.pointerId, x: e.clientX, y: e.clientY, w: rr.width, dx: 0, max: 0, mode: '', s: [{ x: e.clientX, t: e.timeStamp }] };
     }, { passive: true });
@@ -2316,7 +2408,7 @@
       var sh = e.target.closest('[data-share]'); if (sh) { close(true); return; }
       var f = e.target.closest('.bm-msg.failed'); if (f) retry(f.dataset.id);
     });
-    R.msgs.addEventListener('dblclick', function (e) { var el = e.target.closest('.bm-msg[data-id]'); if (!el || S.sel || e.target.closest('a,button')) return; var m = rowById(el.dataset.id); if (m && !isUnsent(m) && !isSys(m) && S.cap.actions !== false) doReact(m, EMOJIS[0]); });
+    R.msgs.addEventListener('dblclick', function (e) { var el = e.target.closest('.bm-msg[data-id]'); if (!el || S.sel || e.target.closest('a,button')) return; var m = rowById(el.dataset.id); if (m && !isUnsent(m) && !isSys(m) && (isFull() || (!S.gid && S.cap.lreact !== false))) doReact(m, EMOJIS[0]); });
     R.aibtn.addEventListener('click', function () { AI.tray = !AI.tray; if (!AI.tray) AI.ask = false; aiCardPaint(); haptic('tap'); });
     R.aitray.addEventListener('click', aiTrayClick); R.aitray.addEventListener('submit', aiTrayForm);
     R.aitray.addEventListener('change', function (e) { if (e.target && e.target.dataset && e.target.dataset.ai === 'join') aiTrayClick(e); });

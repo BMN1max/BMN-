@@ -168,3 +168,18 @@ html.bmn-android #bmnStudio .st-glass, html.bmn-android #bmnStudio .st-ib, html.
 @media (min-width: 900px) { #bmnStudio .st-type { min-height: 170px; } }
 @media (max-height: 640px) { #bmnStudio .st-type { min-height: 112px; } #bmnStudio .st-lead { display: none; } }
 @media (prefers-reduced-motion: reduce) { #bmnStudio .st-type, #bmnStudio .st-row { transition: none; } }
+
+/* ---- Drafts screen, live camera row, three-button dialog ---- */
+#bmnStudio[data-step="drafts"] .st-drafts { display: flex; }
+#bmnStudio .st-live[hidden] { display: none; }
+#bmnStudio .st-dr-list { display: flex; flex-direction: column; gap: 10px; }
+#bmnStudio .st-dr { display: grid; grid-template-columns: 64px minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 10px; border-radius: 18px; }
+#bmnStudio .st-dr .th { width: 64px; height: 80px; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.08); }
+#bmnStudio .st-dr .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#bmnStudio .st-dr .tx { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#bmnStudio .st-dr .tx b { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bmnStudio .st-dr .ac { display: flex; align-items: center; gap: 6px; }
+#bmnStudio .st-dr-card .st-pill { align-self: flex-start; }
+#bmnStudio .st-dlg .row { flex-wrap: wrap; }
+#bmnStudio .st-dlg [data-d][hidden] { display: none; }
+@media (max-width: 380px) { #bmnStudio .st-dr { grid-template-columns: 52px minmax(0,1fr) auto; } #bmnStudio .st-dr .th { width: 52px; height: 66px; } }
