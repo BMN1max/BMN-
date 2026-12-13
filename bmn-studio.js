@@ -753,9 +753,12 @@
   function guards() {
     try { var L = W.LGTT; if (L && !L.__stGuard) { L.__stGuard = 1; var sv = L.setView; L.setView = function (v) { if (v === 'feed' && (isOpen() || (pickAt && Date.now() - pickAt < 120000)) && !W.__cvAllowFeed) return; return sv.apply(this, arguments); }; } } catch (_) { }
     if (!W.__stEsc) { W.__stEsc = 1; D.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || !isOpen() || e.defaultPrevented) return; var dlg = root && root.querySelector('[data-dlg].open'); if (dlg) { e.preventDefault(); var no = dlg.querySelector('[data-d="no"]'); if (no) no.click(); return; } e.preventDefault(); backStep(false); }); }
-    if (!W.__stPop) { W.__stPop = 1; W.addEventListener('popstate', function (e) { if (!isOpen() || ignorePop) return; e.stopImmediatePropagation(); backStep(true); }, true); }
+    if (!W.__stPop) { W.__stPop = 1; W.addEventListener('popstate', function (e) { if (!isOpen() || ignorePop) return; e.stopImmediatePropagation(); if (popOnce()) backStep(true); }, true); }
+    /* Reels (index.html) routes its own popstate through bmnBackStep: answering here keeps Reels open behind the uploader. */
+    W.__bmnStudioBack = function () { if (!isOpen()) return false; if (popOnce()) backStep(true); return true; };
   }
-  var ignorePop = false;
+  var ignorePop = false, lastPop = 0;
+  function popOnce() { var t = Date.now(); if (t - lastPop < 120) return false; lastPop = t; return true; }
   async function backStep(fromPop) {
     if (busyPub) { if (fromPop) { try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { } } return; }
     if (step === 'publish') { go('edit'); if (fromPop) { try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { } } return; }
@@ -764,7 +767,8 @@
     var ok = await closeStudio(false, fromPop); if (!ok && fromPop) { try { history.pushState({ bmnStudio: 1 }, ''); } catch (_) { } }
   }
   function open(opts) {
-    build(); guards(); root.classList.add('open'); D.documentElement.style.overscrollBehavior = 'none';
+    build(); guards(); var wasOpen = root.classList.contains('open'); root.classList.add('open'); D.documentElement.style.overscrollBehavior = 'none';
+    if (!wasOpen && W.BMNMotion) { try { W.BMNMotion.enter(root, { kind: 'over' }); } catch (_) { } }   // liquid open from the control that was tapped
     if (root.style.height === '' && W.visualViewport) root.style.height = W.visualViewport.height + 'px';
     try { if (!(history.state && history.state.bmnStudio)) history.pushState({ bmnStudio: 1 }, ''); } catch (_) { }
     paintLive(); refreshDraftCount();
@@ -778,11 +782,13 @@
       if (ans === 'no') return false;
       if (ans === 'mid') { var saved = await saveCloudDraft(); if (!saved) return false; }
     }
-    stopPlay(); busyPub = false; root.classList.remove('open', 'busy'); D.documentElement.style.overscrollBehavior = ''; root.style.transform = '';
+    stopPlay(); busyPub = false; D.documentElement.style.overscrollBehavior = '';
+    var hideRoot = function () { root.classList.remove('open', 'busy'); root.style.transform = ''; };
+    if (!(W.BMNMotion && W.BMNMotion.exit(root, { kind: 'over', finish: hideRoot }))) hideRoot();   // liquid close back into where it came from
     S.clips.forEach(function () { }); Object.keys(S.assets).forEach(function (id) { var a = S.assets[id]; try { URL.revokeObjectURL(a.url); } catch (_) { } if (a.el && a.kind === 'video') { try { a.el.removeAttribute('src'); a.el.load(); a.el.remove(); } catch (_) { } } });
     if (S.cover) { S.cover.items.forEach(function (i) { try { URL.revokeObjectURL(i.url); } catch (_) { } }); if (S.cover.custom) try { URL.revokeObjectURL(S.cover.custom.url); } catch (_) { } }
     if (extEl) { try { extEl.pause(); extEl.remove(); } catch (_) { } } ovCache = {}; S = fresh(); undo = []; redo = []; PL = { t: 0, playing: false, raf: 0, cur: null, tok: 0 }; extEl = null; selText = null; TAB = 'clip'; step = 'select'; clearDraft();
-    if (!fromPop) { try { if (history.state && history.state.bmnStudio) { ignorePop = true; history.back(); setTimeout(function () { ignorePop = false; }, 400); } } catch (_) { } }
+    if (!fromPop) { try { if (history.state && history.state.bmnStudio) { ignorePop = true; W.__bmnCamSwallow = 1; history.back(); setTimeout(function () { ignorePop = false; W.__bmnCamSwallow = 0; }, 600);   /* the pop is our own: keep Reels open behind the uploader */ } } catch (_) { } }
     return true;
   }
   var sessionOk = function () { try { return !!(W.bmnSession || (typeof bmnSession !== 'undefined' && bmnSession)); } catch (_) { return false; } };
@@ -797,7 +803,7 @@
       var list = Array.isArray(f) ? f : [f]; open();
       addFiles(list).then(function () { if (isOpen() && S.clips.length) go('edit'); });
     }, {
-      studio: true, onGallery: function () { open(); }, onUnsupported: function () { open(); },
+      studio: true, onGallery: function () { openUploader(); }, onUnsupported: function () { open(); },
       onDrafts: function () { open(); go('drafts'); }
     });
   }
@@ -897,12 +903,24 @@
     finally { openingDraft = false; setLoading(false); }
   }
   function openGuarded() { if (!sessionOk()) { try { if (W.requestCommunityAuth) { W.requestCommunityAuth('create'); return; } } catch (_) { } } if (isOpen() || S.clips.length || !canLive()) { open(); return; } openCam(); }
+  /* UPLOAD (distinct from camera-first Create): opens the Studio and, from the same tap, the phone's photo/video picker.
+     iOS Safari only opens a file input from a genuine user gesture, so the click happens synchronously here (callers must be inside the tap handler or a
+     timeout of it). If the picker is dismissed the Studio stays on its media step with the Video / Photo / Photos & videos buttons, Close and Back. */
+  var upAt = 0;
+  function openUploader() {
+    if (!sessionOk()) { try { if (W.requestCommunityAuth) { W.requestCommunityAuth('create'); return; } } catch (_) { } }
+    if (Date.now() - upAt < 700) return; upAt = Date.now();   // a double tap must not open two pickers / two overlays
+    var resume = S.clips.length; open();
+    if (resume || !root) return;
+    var inp = root.querySelector('[data-in="lib"]'); if (!inp) return;
+    pickAt = Date.now(); try { inp.click(); } catch (_) { pickAt = 0; }
+  }
   function install() {
     if (!hasGL()) { W.bmnStudio = { supported: false }; return; }
-    W.bmnStudio = { supported: true, open: openGuarded, state: function () { return S; }, add: function (f) { open(); return addFiles([f]); }, openHub: open, openCamera: openCam, drafts: { list: listDrafts, save: saveCloudDraft, open: openCloudDraft } };
-    W.bmnOpenCamera = openGuarded; W.bmnShowCreateComposer = function () { openGuarded(); return true; };
+    W.bmnStudio = { supported: true, open: openGuarded, openUploader: openUploader, state: function () { return S; }, add: function (f) { open(); return addFiles([f]); }, openHub: open, openCamera: openCam, drafts: { list: listDrafts, save: saveCloudDraft, open: openCloudDraft } };
+    W.bmnOpenCamera = openGuarded; W.bmnShowCreateComposer = function () { openUploader(); return true; };   /* "Upload an edit" / photo / video actions -> the uploader; only Create/Record go camera-first */
     W.bmnAttachToCreate = function (f) { if (f) { open(); addFiles([f]); } };
-    if (W.bmnCV20) { W.bmnCV20.open = openGuarded; W.bmnCV20.pick = openGuarded; }
+    if (W.bmnCV20) { W.bmnCV20.open = openUploader; W.bmnCV20.pick = openUploader; }
     /* after an iOS page reload while the picker or camera was open, go straight back to the post */
     setTimeout(async function () { var r = await readDraft(); if (r && r.open && Date.now() - r.t < 30 * 60e3 && r.n && !isOpen()) { open(); resumeDraft(); } }, 1900);
   }

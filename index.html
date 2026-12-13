@@ -6381,6 +6381,9 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
 .lgtt:has(#lgttStage[data-view="feed"] .lgtt-slide.is-active) .lgtt-ambient i,
 .lgtt-stage:not([data-view="feed"]) .lgtt-v-feed .lgtt-scene .bl,
 .lgtt-stage:not([data-view="profile"]) .lgtt-bmn::after { animation-play-state: paused !important; }
+/* Full-screen creation surfaces (camera, Studio) are opaque and sit above everything, so nothing underneath can be seen: pause the decorative loops there too. */
+.lgtt:has(.lgtt-stage.bmn-cam-open) .lgtt-ambient i, .lgtt-stage.bmn-cam-open .lgtt-ambient i, .lgtt-stage.bmn-cam-open .lgtt-scene .bl, .lgtt-stage.bmn-cam-open .lgtt-bmn::after,
+html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene .bl, html:has(#bmnStudio.open) .lgtt-bmn::after { animation-play-state: paused !important; }
 @keyframes lgttFloat { 0%,100% { transform: translate(-50%, -50%) rotate(-4deg); } 50% { transform: translate(-50%, -56%) rotate(4deg) scale(1.05); } }
 @keyframes lgttGrid { to { background-position: 0 46px, 0 0; } }
 @keyframes lgttRing { 0% { transform: translate(-50%, -50%) scale(.2); opacity: .9; } 100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; } }
@@ -7034,20 +7037,29 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
     const L = { el: node, kind: o.kind || 'sheet', onClose: o.onClose, prev: document.activeElement };
     stack.push(L);
     node.inert = false; node.setAttribute('aria-hidden', 'false'); node.classList.add('is-open');
+    const M = window.BMNMotion, mo = M ? M.enter(node, { kind: L.kind, target: layerTarget(node) }) : false;   // iOS 26 liquid open: grows out of the tapped control (bmn-motion.js)
     syncLayers();
-    if (L.kind === 'sheet') setTimeout(() => wobble(node, { amp: 0.55, rot: 0.12 }), 430);
-    if (L.kind === 'over') setTimeout(() => wobble(node, { amp: 0.35, rot: 0.08 }), 480);
+    if (!mo || M.mode() !== 'full') {   // the spring in bmn-motion.js already overshoots: the old wobble is only for the no-motion path
+      if (L.kind === 'sheet') setTimeout(() => wobble(node, { amp: 0.55, rot: 0.12 }), 430);
+      if (L.kind === 'over') setTimeout(() => wobble(node, { amp: 0.35, rot: 0.08 }), 480);
+    }
     setTimeout(() => { try { if (!node.contains(document.activeElement)) node.focus({ preventScroll: true }); } catch (e) {} }, 60);
     return L;
   }
   function closeLayer(node) {
     const i = stack.findIndex(l => l.el === node); if (i < 0) return;
     const L = stack.splice(i, 1)[0];
-    node.classList.remove('is-open'); node.setAttribute('aria-hidden', 'true'); node.inert = true; node.style.transform = '';
+    node.setAttribute('aria-hidden', 'true'); node.inert = true;
+    const fin = () => { node.classList.remove('is-open'); node.style.transform = ''; };
+    const tg = layerTarget(node), M = window.BMNMotion;
+    // liquid close: the surface is pulled back into the control that opened it, then hidden. A sheet that is being dragged away keeps its own physics.
+    if (!(M && !node.style.transform && M.exit(node, { kind: L.kind, target: tg, finish: fin, finishNow: tg !== node }))) fin();
     syncLayers();
     try { L.onClose && L.onClose(); } catch (e) { console.error(e); }
     try { if (L.prev && L.prev.isConnected && L.prev.focus && !isCoarse()) L.prev.focus({ preventScroll: true }); } catch (e) {}
   }
+  /** The part of a layer that should move: a modal's card/menu (its scrim just fades), otherwise the layer itself. */
+  function layerTarget(node) { return node.querySelector(':scope > .lgtt-modal-card, :scope > .lgtt-menu') || node; }
   function closeTop() { const L = stack[stack.length - 1]; if (!L) return false; closeLayer(L.el); return true; }
   function closeAllLayers() { while (stack.length) closeLayer(stack[stack.length - 1].el); }
   const topLayer = () => stack[stack.length - 1] || null;
@@ -7730,6 +7742,8 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
       R.MenuList.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : '<button type="button" role="menuitem" data-mi="' + i + '" class="' + (it.danger ? 'danger' : '') + '">' + esc(it.label) + ico(it.icon || 'chev-r') + '</button>').join('');
       R.MenuList.onclick = e => { const b = e.target.closest('[data-mi]'); if (!b) return; const it = items[+b.dataset.mi]; closeLayer(R.Menu); haptic('tap'); it.fn && setTimeout(it.fn, 120); };
       openLayer(R.Menu, { kind: 'modal' });
+      /* Quick menu on the same material as the other BMN cards (blur + rim from glass.css). It was the one card left on the old light blur. Never on the Android/lite tier. */
+      try { const mn = R.Menu.querySelector('.lgtt-menu'); if (mn && window.__bmnGlassTier && window.__bmnGlassTier !== 'lite') { mn.classList.add('bmn-surface'); mn.dataset.bmnMaterial = 'card'; mn.dataset.bmnTone = 'dark'; } } catch (_) {}
     },
     forPost(slide) {
       if (!slide || !slide._post) return; const p = slide._post, b = baseId(p.id);
@@ -7762,7 +7776,7 @@ html.bmn-fx-1 .lgtt-ambient i, html.bmn-fx-1 .lgtt-scene .bl, html.bmn-fx-1 .lgt
       R.CreateBody.addEventListener('click', e => {
         const b = e.target.closest('[data-create]'); if (!b) return; const k = b.dataset.create;
         if (k === 'story') { closeLayer(R.Create); setTimeout(Stories.composer, 200); }
-        else if (k === 'upload') { closeLayer(R.Create); setTimeout(()=>{ if(typeof window.bmnShowCreateComposer==='function')window.bmnShowCreateComposer(); else toast('The Create editor is not ready. Please reload BMN and try again.','info'); },140); }
+        else if (k === 'upload') { /* Same call stack as the tap: iOS Safari only opens a file picker from a genuine user gesture, so no timer between the tap and the picker. */ closeLayer(R.Create); if(typeof window.bmnShowCreateComposer==='function')window.bmnShowCreateComposer(); else toast('The Create editor is not ready. Please reload BMN and try again.','info'); }
         else if (k === 'record') { closeLayer(R.Create); if(typeof window.bmnOpenCamera==='function')window.bmnOpenCamera(); else toast('Camera capture is not ready on this device. Use Upload an edit instead.','info'); }
         else { haptic('warn'); toast('LIVE streaming is not connected yet. Video uploads and posts are available through Upload an edit.','info'); }
       });
@@ -10829,7 +10843,7 @@ const toast=(m,i)=>{try{window.LGTT&&window.LGTT.toast&&window.LGTT.toast(m,i)}c
 /* ---- Create sheet: camera capture, 50 MB guard, status mirroring, duplicate-publish guard ---- */
 function openCamera(onFile,opts){
   opts=opts||{};
-  if(document.getElementById('bmnCam'))return;
+  {const ex=document.getElementById('bmnCam');if(ex&&!ex.dataset.closing)return;if(ex)ex.remove()}   /* a camera that is still sliding away must not block a new tap */
   const st=document.getElementById('lgttStage')||document.body;
   const toCreate=()=>{try{if(typeof window.bmnShowCreateComposer==='function')window.bmnShowCreateComposer();else window.LGTT&&LGTT.openCreate&&LGTT.openCreate()}catch(_){}};
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(typeof opts.onUnsupported==='function'){opts.onUnsupported();return}toast('Live camera is not available in this browser. Opening Create instead.','info');toCreate();return}
@@ -10843,7 +10857,7 @@ function openCamera(onFile,opts){
    +'<div class="bmn-cam-bot"><label class="bmn-cam-gal" aria-label="Open your photo library"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><input type="file" accept="image/*,video/*" multiple hidden></label><button type="button" class="bmn-cam-rec" data-r aria-label="Start recording"></button><span class="bmn-cam-sp"></span></div>'
    +'<div class="bmn-cam-review" hidden><div class="bmn-cam-prev"></div><div class="bmn-cam-rb"><button type="button" data-retake>Retake</button><button type="button" class="pri" data-next>Next</button></div></div>'
    +'<input class="bmn-cam-nat" type="file" accept="video/*" capture="environment" hidden>';
-  st.appendChild(d);
+  st.appendChild(d);try{window.BMNMotion&&BMNMotion.enter(d,{kind:'over'})}catch(_){}   /* liquid open from the Create / camera control */
   let pushed=false;try{history.pushState({bmnCam:1},'');pushed=true}catch(_){}
   const onPop=()=>{if(gone||window.__bmnCamSwallow)return;close('pop');if(typeof opts.onClose==='function'){try{opts.onClose()}catch(_){}}};   /* fallback when Community's own Back handler is not active */
   window.__bmnCamBack=()=>{if(gone)return false;close('pop');if(typeof opts.onClose==='function'){try{opts.onClose()}catch(_){}}return true};   /* called by bmnBackStep (Community's Back handler) */
@@ -10857,7 +10871,9 @@ function openCamera(onFile,opts){
   const maxSec=()=>mode==='15'?15:60;
   const msg=(t,html)=>{if(html)M.innerHTML=html;else M.textContent=t||''};
   const stopStream=()=>{try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(_){}stream=null;track=null;caps={}};
-  const close=(mode)=>{if(gone)return;gone=true;window.removeEventListener('popstate',onPop);document.removeEventListener('keydown',onKey,true);window.__bmnCamBack=null;clearInterval(timer);clearTimeout(counting);stopStream();if(resultURL)URL.revokeObjectURL(resultURL);d.remove();st.classList.remove('bmn-cam-open');try{window.LGTT&&LGTT.resume&&LGTT.resume()}catch(_){}if(pushed){pushed=false;if(mode==='pop'){}else if(mode==='handoff'&&opts.studio){try{history.replaceState({bmnStudio:1},'')}catch(_){}}else{window.__bmnCamSwallow=1;try{history.back()}catch(_){}setTimeout(()=>{window.__bmnCamSwallow=0},600)}}
+  const close=(mode)=>{if(gone)return;gone=true;window.removeEventListener('popstate',onPop);document.removeEventListener('keydown',onKey,true);window.__bmnCamBack=null;clearInterval(timer);clearTimeout(counting);stopStream();if(resultURL)URL.revokeObjectURL(resultURL);   /* the camera stream is stopped at once; only the empty overlay is animated away */
+  {const rm=()=>{d.remove()};d.dataset.closing='1';d.querySelector('.bmn-cam-v')&&(d.querySelector('.bmn-cam-v').srcObject=null);if(mode==='handoff'||!(window.BMNMotion&&BMNMotion.exit(d,{kind:'over',finish:rm})))rm()}
+  st.classList.remove('bmn-cam-open');try{window.LGTT&&LGTT.resume&&LGTT.resume()}catch(_){}if(pushed){pushed=false;if(mode==='pop'){}else if(mode==='handoff'&&opts.studio){try{history.replaceState({bmnStudio:1},'')}catch(_){}}else{window.__bmnCamSwallow=1;try{history.back()}catch(_){}setTimeout(()=>{window.__bmnCamSwallow=0},600)}}
     if(mode==='user'&&typeof opts.onClose==='function'){try{opts.onClose()}catch(_){}}};
   const done=f=>{close('handoff');onFile(f)};
   async function getStream(){
@@ -12037,6 +12053,7 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <script id="bmn-glass-loader">/* loads the Liquid Glass engine once, never on the lite (Android) tier */(function(){if(window.__bmnGlassTier==="lite"||window.BMNGlass||document.getElementById("bmn-glass-js"))return;var s=document.createElement("script");s.id="bmn-glass-js";s.async=true;s.src="bmn-glass/bmn-glass.js";document.body.appendChild(s)})();</script>
 <script src="/bmn-intelligence.js" defer></script>
 <link rel="stylesheet" href="/bmn-studio.css">
+<script src="/bmn-motion.js" defer></script>
 <script src="/bmn-studio.js" defer></script>
 <script src="/bmn-cover.js" defer></script>
 <link rel="stylesheet" href="/bmn-messaging.css">
@@ -12092,6 +12109,7 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
     try{
       if(window.__bmnCamSwallow)return true;   /* the history.back() the camera issues when it is closed with its own button */
       if(window.__bmnCamBack&&window.__bmnCamBack())return true;
+      if(window.__bmnStudioBack&&window.__bmnStudioBack())return true;
       var cv=createRoot();
       if(cv){var b=cv.querySelector(cv.classList.contains("editor")?'[data-act="back"]':'[data-act="close"]');if(b){b.click();return true}}
       var c=D.body.classList;

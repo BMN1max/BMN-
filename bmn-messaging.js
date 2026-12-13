@@ -1315,7 +1315,34 @@
   /* ======================================================================
    * Sheets, confirmations
    * ====================================================================== */
-  function closeSheet() { S.aiDraftNext = false; if (R.sheet) { R.sheet.hidden = true; R.sheet.innerHTML = ''; R.sheet.onclick = null; R.sheet.oninput = null; R.sheet.onchange = null; } }
+  /* Liquid motion (bmn-motion.js): sheets and the message menu grow out of the control / bubble that was pressed and are pulled back into it.
+     Content is swapped synchronously as before; only the hide is deferred by the length of the exit, and a newer sheet always wins. */
+  function motionIn() {
+    var M = window.BMNMotion; if (!M || !R.sheet) return;
+    try {
+      new MutationObserver(function () { R.sheet.__ct = null; var b = R.sheet.querySelector('.bm-sheetbox'); if (b && b !== R.sheet.__box) { R.sheet.__box = b; M.enter(b, { kind: 'sheet' }); } else if (!b) R.sheet.__box = null; }).observe(R.sheet, { childList: true });
+      new MutationObserver(function () { R.ctx.__ct = null; var ks = R.ctx.querySelectorAll('.bm-ctx-menu,.bm-ctx-react,.bm-ctx-msg'); if (!ks.length) return; var sc = R.ctx.querySelector('.bm-ctx-scrim'); if (sc) sc.style.opacity = ''; ks.forEach(function (k) { M.enter(k, { kind: 'menu' }); }); }).observe(R.ctx, { childList: true });
+    } catch (_) { }
+  }
+  function leave(box, kids, scrim, wipe) {
+    var M = window.BMNMotion, tok = {}; box.__ct = tok;
+    var done = function () { if (box.__ct === tok) { box.__ct = null; wipe(); } };
+    var ok = false;
+    if (M && kids.length && M.mode() !== 'off') {
+      if (scrim) { scrim.style.transition = 'opacity .2s ease'; scrim.style.opacity = '0'; }
+      kids.forEach(function (k, i) { var r = M.exit(k, { kind: k.classList.contains('bm-sheetbox') ? 'sheet' : 'menu', finish: i === 0 ? done : function () { } }); ok = ok || r; });
+    }
+    if (!ok) { box.__ct = null; wipe(); }
+  }
+  function closeSheet() {
+    S.aiDraftNext = false;
+    if (!R.sheet) return;
+    var wipe = function () { R.sheet.hidden = true; R.sheet.innerHTML = ''; R.sheet.onclick = null; R.sheet.oninput = null; R.sheet.onchange = null; };
+    var b = R.sheet.querySelector('.bm-sheetbox');
+    R.sheet.onclick = null; R.sheet.oninput = null; R.sheet.onchange = null;   // nothing is tappable while it leaves
+    if (R.sheet.hidden || !b) { wipe(); return; }
+    leave(R.sheet, [b], R.sheet.querySelector('.bm-scrim'), wipe);
+  }
   function sheet(title, items, extra, opts) {
     opts = opts || {};
     R.sheet.hidden = false;
@@ -1582,7 +1609,14 @@
   }
 
   /* ----- long-press context menu ----- */
-  function closeCtx() { if (R.ctx) { R.ctx.hidden = true; R.ctx.innerHTML = ''; R.ctx.onclick = null; } }
+  function closeCtx() {
+    if (!R.ctx) return;
+    var wipe = function () { R.ctx.hidden = true; R.ctx.innerHTML = ''; R.ctx.onclick = null; };
+    var ks = Array.prototype.slice.call(R.ctx.querySelectorAll('.bm-ctx-menu,.bm-ctx-react,.bm-ctx-msg'));
+    R.ctx.onclick = null;
+    if (R.ctx.hidden || !ks.length) { wipe(); return; }
+    leave(R.ctx, ks, R.ctx.querySelector('.bm-ctx-scrim'), wipe);
+  }
   function openCtx(id, el) {
     var m = rowById(id); if (!m || isSys(m) || m._pending) return;
     if (S.sel) { toggleSel(id); return; }
@@ -2375,7 +2409,7 @@
       msgs: $('#bmMsgs', root), fab: $('#bmFab', root), fabN: $('#bmFabN', root), note: $('#bmNote', root), form: $('#bmForm', root), input: $('#bmInput', root), send: $('#bmSend', root),
       quick: $('#bmQuick', root), name: $('#bmName', root), sub2: $('#bmSub2', root), av: $('#bmAv', root), who: $('#bmWho', root), backN: $('#bmBackN', root), sheet: $('#bmSheet', root), ctx: $('#bmCtx', root),
       file: $('#bmFile', root), wpFile: $('#bmWpFile', root), gFile: $('#bmGFile', root), pinbar: $('#bmPin', root), reqbar: $('#bmReqBar', root), reply: $('#bmReply', root), lock: $('#bmLock', root), selbar: $('#bmSelBar', root) };
-    S.built = true; applyTheme();
+    S.built = true; applyTheme(); motionIn();
 
     $('#bmClose', root).onclick = function () { close(); };
     $('#bmSelf', root).onclick = function () { openChat(meId()); };
