@@ -28,5 +28,7 @@ function buildPayload(n, actor) {
   };
 }
 const topicFor = (tag) => crypto.createHash('sha1').update(tag).digest('base64url').slice(0, 32);
-const urgencyFor = (n) => (n.type === 'message' || (n.type === 'system' && n.data && n.data.level === 'important') ? 'high' : (n.type === 'like' || n.type === 'repost' || n.type === 'follow') ? 'low' : 'normal');
+/* Never 'low' / 'very-low': Apple and Google hold those back until the phone is charging or awake (Doze), so a like or follow would never
+   "blink" onto the screen. Anything a person would want to see now is 'high'; the rest is 'normal' (still delivered immediately). */
+const urgencyFor = (n) => (n.type === 'message' || n.type === 'mention' || n.type === 'comment' || n.type === 'follow' || (n.type === 'system' && n.data && n.data.level === 'important') ? 'high' : 'normal');
 module.exports = { buildPayload, topicFor, urgencyFor, clean, safeUrl };
