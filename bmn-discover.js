@@ -225,6 +225,7 @@
   /* ---------- search over loaded posts and creators ---------- */
   function search(q) {
     st.q = String(q || '').trim(); input && (input.value = st.q); clearBtn && (clearBtn.hidden = !st.q);
+    var ev = document.getElementById('bspEvents'); if (ev) ev.hidden = !!st.q;
     if (!st.q) { results.hidden = true; results.innerHTML = ''; body.hidden = false; return; }
     var s = st.q.toLowerCase(), tag = s[0] === '#' ? s.slice(1) : null;
     var P = posts().filter(function (p) { return tag ? tagsOf(p).indexOf(tag) >= 0 : (caption(p).toLowerCase().indexOf(s) >= 0 || tagsOf(p).some(function (t) { return t.indexOf(s) >= 0; }) || nameOf(p.user_id).toLowerCase().indexOf(s) >= 0); });
@@ -249,6 +250,7 @@
       '<button type="button" class="bsp-ib bsp-manage" data-spot="manage" hidden>Manage</button>' +
       '<button type="button" class="bsp-ib" data-spot="info" aria-label="How Spotlight works">' + IC.info + '</button></header>' +
       '<label class="bsp-search">' + IC.search + '<input id="bspSearch" type="search" placeholder="Search videos, creators, #tags" aria-label="Search BMN" autocomplete="off" enterkeyhint="search"><button type="button" class="bsp-clear" data-spot="clear" aria-label="Clear search" hidden>' + IC.x + '</button></label>' +
+      '<div class="bmn-sp-stack bsp-events" id="bspEvents" aria-label="BMN Spotlight events"></div>' +
       '<div class="bsp-results" id="bspResults" hidden></div><div class="bsp-body" id="bspBody"></div></div>';
     var prof = stage.querySelector('[data-v="profile"]'); stage.insertBefore(view, prof || null);
     scroll = view.querySelector('#bspScroll'); body = view.querySelector('#bspBody'); results = view.querySelector('#bspResults');
@@ -267,6 +269,7 @@
     search(q || '');
     if (!q && scroll) scroll.scrollTop = 0;
     renderBody();
+    try { window.dispatchEvent(new Event('bmn-spotlight-open')); } catch (_) {}   // admin events (bmn-spotlight.js) fill #bspEvents
     Promise.all([loadFeatured(), loadTrends('all'), loadTrends('creators'), st.cat !== 'all' && st.cat !== 'creators' ? loadTrends(st.cat) : null]).then(function () { if (isOpen()) { renderBody(); if (st.q) search(st.q); } });
     F.isOwner().then(function (o) { st.owner = !!o; var b = view.querySelector('.bsp-manage'); if (b) b.hidden = !o; });
     return true;

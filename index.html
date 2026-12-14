@@ -2257,6 +2257,7 @@ html:root body #bmnSplash .sp-tag{position:relative;z-index:1}
 <div class="scrim" id="installScrim" role="dialog" aria-modal="true" aria-labelledby="installTitle"><div class="sheet glass"><div class="sheet-top"><div><span class="kicker">QUICK ACCESS</span><h2 id="installTitle">Add BMN to Home Screen.</h2></div><button class="close-btn" id="installClose" aria-label="Close instructions">×</button></div><p class="sheet-copy"><strong style="color:var(--fg)">iPhone (Safari)</strong><br>1. Open BMN in Safari (not inside another app).<br>2. Tap the Share icon.<br>3. Scroll and choose “Add to Home Screen”. If missing, tap Edit Actions.<br>4. Turn on “Open as Web App” if shown, then tap Add.</p><p class="sheet-copy"><strong style="color:var(--fg)">Android (Chrome)</strong><br>Tap the button below to install if Chrome offers it. Otherwise open ⋮ and choose “Install app” or “Add to Home screen”.</p><button class="backend-btn primary" id="installAction" type="button" style="width:100%;margin-top:8px">Try install BMN app ↗</button><p class="sheet-copy modal-note">Browsers control the final installation step. iPhone Safari does not allow a website button to add itself automatically; use Share → Add to Home Screen.</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>')</script>
+<script>window.supabase||document.write('<script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>')</script>
 <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.1.0/dist/tus.min.js"></script>
 <script>
 (()=>{'use strict';
@@ -2518,6 +2519,14 @@ const url=data?.signedUrl||raw;const rec={url,exp:Date.now()+21600000};(window._
 /* Profile pictures: profiles.avatar_url holds a bare path in the PRIVATE community-media bucket (e.g. "<uid>/avatars/<ts>.jpg"),
    so it is not a loadable address. Sign it (cached, same as post media) and keep it in avatar_display_url. Never overwrites profile data. */
 window.bmnSignAvatars=async function(list){const LOAD=/^(https?:|blob:|data:)/i;const arr=(Array.isArray(list)?list:[list]).filter(p=>p&&(p.avatar_url||p.cover_url));await Promise.all(arr.map(async p=>{try{if(p.avatar_url&&!LOAD.test(String(p.avatar_display_url||''))&&!LOAD.test(String(p.avatar_url))){const u=await resolveStorageUrl(p.avatar_url);if(LOAD.test(String(u||'')))p.avatar_display_url=u}}catch(_){}try{/* cover_url only exists on a profile row once the (proposed, not yet applied) cover column exists; nothing is read or written otherwise */if(p.cover_url&&!LOAD.test(String(p.cover_display_url||''))){const u=LOAD.test(String(p.cover_url))?p.cover_url:await resolveStorageUrl(p.cover_url);if(LOAD.test(String(u||'')))p.cover_display_url=u}}catch(_){}}));return list};
+/* Public profile counts for any person (follows and likes are readable by everyone). Cached 45 s per person; never throws. */
+window.__bmnCounts=window.__bmnCounts||{};window.__bmnCountsTry=window.__bmnCountsTry||{};
+window.bmnProfileCounts=async function(id,iFollow){const c=window.bmnSupabase;id=String(id||'');if(!c||!id)return null;const T=window.__bmnCountsTry;if(T[id]&&Date.now()-T[id]<45000)return window.__bmnCounts[id]||null;T[id]=Date.now();
+ try{const cnt=q=>q.then(r=>{if(r.error)throw r.error;return Number(r.count||0)});
+  const [fg,fr]=await Promise.all([cnt(c.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',id)),cnt(c.from('follows').select('*',{count:'exact',head:true}).eq('following_id',id))]);
+  let likes=0;const ps=await c.from('posts').select('id').eq('user_id',id).limit(1000);if(ps.error)throw ps.error;const ids=(ps.data||[]).map(p=>p.id);
+  for(let k=0;k<ids.length;k+=200){const r=await c.from('post_like_counts').select('like_count').in('post_id',ids.slice(k,k+200));if(r.error)throw r.error;(r.data||[]).forEach(x=>{likes+=Number(x.like_count)||0})}
+  return window.__bmnCounts[id]={following:fg,followers:fr,likes:likes,iFollow:!!iFollow,at:Date.now()}}catch(e){return window.__bmnCounts[id]||null}};
 const bmnViewedPosts=new Set();let bmnViewObserver=null;function trackCommunityPostViews(){if(!communityFeed||!bmnSupabase)return;if(!('IntersectionObserver'in window))return;if(bmnViewObserver)bmnViewObserver.disconnect();bmnViewObserver=new IntersectionObserver(entries=>{entries.forEach(async entry=>{if(!entry.isIntersecting)return;const card=entry.target,id=card.dataset.postId;if(!id||bmnViewedPosts.has(id))return;bmnViewedPosts.add(id);bmnViewObserver.unobserve(card);const post=cachedPosts.find(p=>p.id===id);if(!bmnSession?.user?.id||post?.user_id===bmnSession.user.id)return;try{const {data,error}=await bmnSupabase.rpc('increment_post_view_once',{p_post_id:id});if(error)return;const total=Number(data);if(!Number.isFinite(total)||total<0)return;if(post)post.views=total;const label=card.querySelector('.post-meta>small');if(label)label.textContent=shortDate(post?.created_at)+' · ◉ '+total.toLocaleString();}catch(_){}})},{threshold:.55});communityFeed.querySelectorAll('[data-post-id]').forEach(card=>{if(!bmnViewedPosts.has(card.dataset.postId))bmnViewObserver.observe(card)})}
 function bmnScrollToSharedPost(){const match=location.hash.match(/^#post-(.+)$/);if(!match)return;let id='';try{id=decodeURIComponent(match[1])}catch(_){return}if(!id)return;/* Shared links should bypass the current search and feed filters. */bmnFeedMode='fyp';if(communitySearch)communitySearch.value='';document.querySelectorAll('#communityFilters .platform-filter').forEach(button=>button.classList.toggle('active',button.dataset.communityFilter==='all'));const tabs=$('#bmnFeedTabs');tabs?.querySelectorAll('[data-feed-mode]').forEach(button=>button.classList.toggle('active',button.dataset.feedMode==='fyp'));if(cachedPosts.length)renderCommunityPosts(cachedPosts,cachedLikes,cachedMyLikes);const target=communityFeed?.querySelector('[data-post-id="'+CSS.escape(id)+'"]');if(target){setTimeout(()=>target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}),180);target.setAttribute('tabindex','-1');setTimeout(()=>target.focus({preventScroll:true}),450)}}
 window.addEventListener('hashchange',()=>{if(/^#post-/.test(location.hash))bmnScrollToSharedPost()});
@@ -2530,7 +2539,7 @@ async function bmnLoadLikeCounts(ids){const counts={},mine=new Set();const me=bm
  catch(_){const r=await bmnWithTimeout(bmnSupabase.from('likes').select('post_id,user_id').in('post_id',ids).limit(20000));if(r.error)return {counts,mine,ok:false};(r.data||[]).forEach(l=>{counts[l.post_id]=(counts[l.post_id]||0)+1;if(me===l.user_id)mine.add(l.post_id)});return {counts,mine,ok:true}}}
 async function loadCommunityPosts(){if(!bmnSupabase){setBackendStatus('Connecting to community service…',true);return}if(communityFeed)communityFeed.innerHTML='<div class="backend-empty">Loading BMN Community…</div>';try{const {data:posts,error}=await bmnWithTimeout(bmnSupabase.from('posts').select('*').order('created_at',{ascending:false}).limit(100));if(error)throw error;cachedPosts=(posts||[]).map(p=>{const mediaUrl=p.media_url||p.video_url||p.mediaUrl||null;const kind=bmnMediaKind({media_url:mediaUrl,media_type:p.media_type||p.type||''});return {...p,media_url:mediaUrl,media_type:kind,content:p.content??p.caption??p.title??''}});window.cachedPosts=cachedPosts;bmnFollowing.clear();if(bmnSession?.user?.id){try{const followResult=await bmnSupabase.from('follows').select('following_id').eq('follower_id',bmnSession.user.id);if(!followResult.error)(followResult.data||[]).forEach(row=>bmnFollowing.add(row.following_id))}catch(_){}}bmnFollowers.clear();if(bmnSession?.user?.id){try{const followerResult=await bmnSupabase.from('follows').select('follower_id').eq('following_id',bmnSession.user.id);if(!followerResult.error)(followerResult.data||[]).forEach(row=>bmnFollowers.add(row.follower_id))}catch(_){}}const userIds=[...new Set(cachedPosts.map(p=>p.user_id).filter(Boolean))];if(bmnSession?.user?.id&&!userIds.includes(bmnSession.user.id))userIds.push(bmnSession.user.id);bmnProfiles={};if(userIds.length){const pr=await bmnWithTimeout(bmnSupabase.from('profiles').select('*').in('id',userIds));if(!pr.error)(pr.data||[]).forEach(p=>bmnProfiles[p.id]=p)}window.bmnProfiles=bmnProfiles;
 // Resolve private-bucket URLs for posts and avatars without making the bucket public.
-await Promise.all(cachedPosts.map(async p=>{p.media_type=bmnMediaKind({media_url:p.media_url,media_type:p.media_type});try{p.media_display_url=await resolveStorageUrl(p.media_url)}catch(error){p.media_display_url='';p.media_resolution_error=error?.message||'Media URL could not be resolved'};try{const thumb=p.thumbnail_url||p.thumbnail||p.poster_url||'';p.thumbnail_display_url=thumb?await resolveStorageUrl(thumb):''}catch(_){p.thumbnail_display_url=''}}));await Promise.all(Object.values(bmnProfiles).map(async p=>{try{p.avatar_display_url=await resolveStorageUrl(p.avatar_url)}catch(_){p.avatar_display_url=''}}));try{window.bmnRefreshDiscover&&window.bmnRefreshDiscover()}catch(_){}
+await Promise.all(cachedPosts.map(async p=>{p.media_type=bmnMediaKind({media_url:p.media_url,media_type:p.media_type});try{p.media_display_url=await resolveStorageUrl(p.media_url)}catch(error){p.media_display_url='';p.media_resolution_error=error?.message||'Media URL could not be resolved'};try{const thumb=p.thumbnail_url||p.thumbnail||p.poster_url||'';p.thumbnail_display_url=thumb?await resolveStorageUrl(thumb):''}catch(_){p.thumbnail_display_url=''}}));await (window.bmnSignAvatars?window.bmnSignAvatars(Object.values(bmnProfiles)):Promise.all(Object.values(bmnProfiles).map(async p=>{try{p.avatar_display_url=await resolveStorageUrl(p.avatar_url)}catch(_){p.avatar_display_url=''}})));try{window.bmnRefreshDiscover&&window.bmnRefreshDiscover()}catch(_){}
 const __bmnIds=cachedPosts.map(p=>p.id).filter(Boolean).slice(0,300);const __lk=await bmnLoadLikeCounts(__bmnIds);cachedLikes=__lk.counts;cachedMyLikes=__lk.mine;window.__bmnLikesOk=__lk.ok;window.cachedLikes=cachedLikes;window.cachedMyLikes=cachedMyLikes;let commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,content,created_at').in('post_id',__bmnIds).order('created_at',{ascending:true}).limit(5000));if(commentsRes.error){commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,body,created_at').in('post_id',__bmnIds).order('created_at',{ascending:true}).limit(5000));if(!commentsRes.error)commentsRes.data=(commentsRes.data||[]).map(c=>({...c,content:c.body||''}));}cachedComments={};if(!commentsRes.error)(commentsRes.data||[]).forEach(c=>(cachedComments[c.post_id]||(cachedComments[c.post_id]=[])).push(c));window.cachedComments=cachedComments;window.__bmnCommentsOk=!commentsRes.error;if(communityFeed){renderCommunityPosts(cachedPosts,cachedLikes,cachedMyLikes);trackCommunityPostViews();bmnScrollToSharedPost()}if(bmnSession?.user?.id){fillProfileEditor(bmnProfiles[bmnSession.user.id]||{});updateAvatarEditor(bmnProfiles[bmnSession.user.id]||{});const select=$('#bmnMessageRecipient');if(select){const current=select.value;select.innerHTML='<option value="">Choose a creator</option>'+Object.values(bmnProfiles).filter(p=>p.id!==bmnSession.user.id).map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.display_name||p.username||'Creator')+' (@'+escapeHTML(p.username||'creator')+')</option>').join('');select.value=current}await loadSocialHub()}else{updateAvatarEditor({});loadSocialHub()}setBackendStatus(cachedPosts.length?'Community loaded · '+cachedPosts.length+' posts':'Community is ready. Be the first to post.');if(typeof window.bmnSyncLGTTRealData==='function')window.bmnSyncLGTTRealData();}catch(error){if(communityFeed)communityFeed.innerHTML='<div class="backend-empty">Could not load posts: '+escapeHTML(error.message||'Please reload and try again.')+'</div>';setBackendStatus('Could not load Community: '+(error.message||'check Supabase tables and permissions'),true)}}window.loadCommunityPosts=loadCommunityPosts;
 async function bmnCreateVideoThumbnail(file){
  if(!file||!String(file.type||'').startsWith('video/'))return null;
@@ -2574,8 +2583,9 @@ $('#bmnSendMessage')?.addEventListener('click',async()=>{if(!bmnSession){setBack
 $('#bmnRefreshHub')?.addEventListener('click',async()=>{await loadCommunityPosts();await loadSocialHub();setBackendStatus('Community activity refreshed.')});
 $('#bmnSocialHub')?.addEventListener('click',async event=>{const btn=event.target.closest('button');if(!btn||!bmnSession)return;try{if(btn.classList.contains('bmn-read-message')){const {error}=await bmnSupabase.from('messages').update({read_at:new Date().toISOString()}).eq('id',btn.dataset.id).eq('recipient_id',bmnSession.user.id);if(error)throw error;await loadSocialHub()}else if(btn.classList.contains('bmn-read-notification')){const {error}=await bmnSupabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',btn.dataset.id).eq('user_id',bmnSession.user.id);if(error)throw error;await loadSocialHub()}}catch(error){setBackendStatus(error.message||'Could not update read status.',true)}});
 // Create navigation is wired after the app screens are mounted.
-async function initBMNSupabase(){addBackendPanels();if(!window.supabase?.createClient){setBackendStatus('Supabase library did not load. Check your internet connection and reload.',true);return}try{bmnSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);window.bmnSupabase=bmnSupabase;const {data,error}=await bmnSupabase.auth.getSession();if(error)throw error;bmnSession=data.session;window.bmnSession=bmnSession;updateAuthUI();bmnSupabase.auth.onAuthStateChange((_event,session)=>{bmnSession=session;window.bmnSession=session;updateAuthUI();setTimeout(()=>{loadCommunityPosts();if(session){fillProfileEditor(bmnProfiles[session.user.id]||{});}},0)});await loadCommunityPosts()}catch(error){setBackendStatus('Supabase connection failed: '+(error.message||'check the project URL and publishable key'),true)}}
+let bmnInitTries=0;async function initBMNSupabase(){addBackendPanels();if(!window.supabase?.createClient){/* the library comes from a CDN: on a slow or blocked network keep trying instead of leaving sign-in dead until a manual reload */if(++bmnInitTries<=8){setBackendStatus('Connecting to BMN…');setTimeout(initBMNSupabase,2500);window.addEventListener('online',()=>{bmnInitTries=0;if(!window.bmnSupabase)initBMNSupabase()},{once:true})}else setBackendStatus('Supabase library did not load. Check your internet connection and reload.',true);return}try{bmnSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);window.bmnSupabase=bmnSupabase;const {data,error}=await bmnSupabase.auth.getSession();if(error)throw error;bmnSession=data.session;window.bmnSession=bmnSession;updateAuthUI();bmnSupabase.auth.onAuthStateChange((_event,session)=>{bmnSession=session;window.bmnSession=session;updateAuthUI();setTimeout(()=>{loadCommunityPosts();if(session){fillProfileEditor(bmnProfiles[session.user.id]||{});}},0)});await loadCommunityPosts()}catch(error){setBackendStatus('Supabase connection failed: '+(error.message||'check the project URL and publishable key'),true)}}
 initBMNSupabase();
+window.addEventListener('load',()=>{try{window.bmnPwEye&&window.bmnPwEye(document.getElementById('bmnAuthControls'))}catch(_){}});
 
 /* BMN® dual-page navigation: personal site + creator community. */
 const viewButtons=$$('[data-view]');
@@ -2636,7 +2646,7 @@ function mountCommunityPanels(){
 }
 mountCommunityPanels();
 syncInitialView();
-if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{}));}
 /* BMN social experience enhancement layer: full-screen feed, TikTok-like profile/inbox, camera composer. */
 const bmnEnhanceStyle=document.createElement('style');
 bmnEnhanceStyle.id='bmn-social-experience-v2';
@@ -3369,8 +3379,10 @@ document.addEventListener('error',async event=>{const v=event.target;if(!(v inst
  }
  function drawStill(){paint(0,false)}
  let tm=0;
- function again(){if(document.documentElement.classList.contains('lgtt-open')){tm=setTimeout(function(){tm=0;frame(performance.now())},125)}else raf=requestAnimationFrame(frame)}
- function frame(t){raf=0;if(paused||!visible||document.hidden)return;if(t-last<32){raf=requestAnimationFrame(frame);return}last=t;pointer.x+=(pointer.tx-pointer.x)*.025;pointer.y+=(pointer.ty-pointer.y)*.025;paint(t,true);again()}
+ /* BMN perf: when the glass layer hides this canvas (display:none) there is nothing to see, so only peek once a second instead of repainting a full-screen gradient 8x/s. */
+ function shown(){return canvas.offsetParent!==null||getComputedStyle(canvas).position==='fixed'&&getComputedStyle(canvas).display!=='none'}
+ function again(){if(!shown()){tm=setTimeout(function(){tm=0;if(shown()){frame(performance.now())}else again()},1000)}else if(document.documentElement.classList.contains('lgtt-open')){tm=setTimeout(function(){tm=0;frame(performance.now())},125)}else raf=requestAnimationFrame(frame)}
+ function frame(t){raf=0;if(paused||!visible||document.hidden)return;if(t-last<32){raf=requestAnimationFrame(frame);return}last=t;if(!shown()){again();return}pointer.x+=(pointer.tx-pointer.x)*.025;pointer.y+=(pointer.ty-pointer.y)*.025;paint(t,true);again()}
  function start(){if(!paused&&visible&&!document.hidden&&!raf&&!tm)raf=requestAnimationFrame(frame)}
  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;if(tm)clearTimeout(tm);tm=0;drawStill()}
  function setLowPower(on){paused=!!on;document.body.classList.toggle('low-power',paused);if(paused)stop();else start()}
@@ -4316,7 +4328,7 @@ function wireProfileRefresh(){addProfileArchitecture();addStories();}
 const observer=new MutationObserver(()=>{enhanceAll();wireProfileRefresh()});
 observer.observe(document.body,{childList:true,subtree:true});
 window.addEventListener('load',()=>{enhanceAll();wireProfileRefresh()});
-setInterval(()=>{if(document.body.classList.contains('community-mode')){enhanceAll();wireProfileRefresh()}},1500);
+setInterval(()=>{if(document.hidden)return;if(document.body.classList.contains('community-mode')){enhanceAll();wireProfileRefresh()}},1500);
 })();
 </script>
 
@@ -4843,9 +4855,46 @@ if(vv){const upd=()=>{const kb=Math.max(0,Math.round(window.innerHeight-vv.heigh
 
 /* ============ 5. Initial sync + PWA freshness ============ */
 syncChrome(body.dataset.appScreen==='home'||!body.dataset.appScreen?(window.bmnFeedMode==='following'?'following':'fyp'):body.dataset.appScreen);
-if('serviceWorker'in navigator){
- const refresh=()=>navigator.serviceWorker.getRegistration().then(r=>r&&r.update&&r.update()).catch(()=>{});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
+ /* Update layer (pairs with sw.js v1.2.0): keeps the saved copy of the WHOLE app current, learns when a newer build is ready, and applies it
+    at a safe moment (never while you are recording, editing, typing a message or uploading). */
+ const sw=()=>navigator.serviceWorker;
+ const refresh=()=>sw().getRegistration().then(r=>r&&r.update&&r.update()).catch(()=>{});
+ const check=(force)=>{try{if(navigator.onLine===false)return;const c=sw().controller;if(c)c.postMessage({type:'bmn-check',force:!!force,path:location.pathname==='/index.html'?'/index.html':'/'})}catch(_){}};
+ let pending=false,baseSig=null,stamp=window.__BMN_BUILD||'',hiddenAt=0,pill=null;
+ const busy=()=>{
+  const d=document,a=d.activeElement;
+  if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)||a&&a.isContentEditable)return true;
+  const q=['#bmnCam','#bmnStudio.open','#bmnCV20.open','.bm-composer-focus','body.bmn-recording'];
+  for(const s of q){try{if(d.querySelector(s))return true}catch(_){}}
+  return !!window.__bmnUploading;
+ };
+ const apply=()=>{try{sessionStorage.setItem('bmn-updated','1')}catch(_){}location.reload()};
+ const showPill=()=>{
+  if(pill||!document.body)return;
+  pill=document.createElement('button');pill.type='button';pill.id='bmnUpdatePill';pill.setAttribute('aria-live','polite');
+  pill.textContent='New version ready — tap to update';
+  pill.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:2147483000;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);color:#fff;font:600 14px/1.2 system-ui,-apple-system,sans-serif;background:rgba(18,22,34,.72);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 8px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3);cursor:pointer';
+  pill.addEventListener('click',apply);document.body.appendChild(pill);
+  if(window.BMNMotion)try{BMNMotion.enter(pill,{kind:'menu'})}catch(_){}
+ };
+ const newer=()=>{if(pending)return;pending=true;window.__bmnUpdateReady=true;showPill();};
+ sw().addEventListener('message',e=>{
+  const d=e.data||{};
+  if(d.type!=='bmn-build')return;
+  if(baseSig===null)baseSig=d.sig;
+  const changedIndex=!!(stamp&&d.index&&d.index!==stamp);
+  const changedFiles=baseSig!==null&&d.sig!==baseSig;
+  if(changedIndex||changedFiles)newer();
+ });
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();return}
+  refresh();check(false);
+  if(pending&&hiddenAt&&Date.now()-hiddenAt>8000&&!busy())apply();   /* coming back to the app: swap to the new build now, it is the least visible moment */
+ });
+ window.addEventListener('online',()=>{refresh();check(true)});
+ window.addEventListener('load',()=>setTimeout(()=>check(false),4000));
+ setInterval(()=>{if(!document.hidden)check(false)},5*60*1000);
 }
 })();
 </script>
@@ -7354,7 +7403,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       const s0 = slides[idx];
       if (ST.view !== 'feed' || document.hidden || !s0 || !s0._post || s0._paused || drag || blocked || s0._seeking) {
         clockRaf = 0; clockLast = now;
-        clockTimer = setTimeout(() => { clockTimer = 0; tick(performance.now()); }, (ST.view !== 'feed' || document.hidden) ? 300 : 120);
+        clockTimer = setTimeout(() => { clockTimer = 0; tick(performance.now()); }, (ST.view !== 'feed' || document.hidden) ? 400 : (s0 && s0._post ? 120 : 500));
         return;
       }
       clockRaf = requestAnimationFrame(tick);
@@ -8087,13 +8136,19 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       /* Founder appearance is resolved from the permanent owner ID list, so every visitor sees it on this profile. */
       try { const realId = u && (u.me ? (window.bmnSession && window.bmnSession.user && window.bmnSession.user.id) : u.id); R.root.classList.toggle('lgtt-founder-profile', !!(realId && window.bmnFounderOwnerIds && window.bmnFounderOwnerIds.has(String(realId)))); } catch (_) {}
       const myStory = u.me && S.myStories.length;
-      const followers = u.followers == null ? null : Number(u.followers) + (!u.me && f ? 1 : 0);
+      const cid = (() => { try { const r = u.me ? (window.bmnSession && window.bmnSession.user && window.bmnSession.user.id) : u.id; return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(r || '')) ? String(r) : ''; } catch (_) { return ''; } })();
+      const cn = cid ? (window.__bmnCounts || {})[cid] : null;
+      /* Real counts for every person (me included): loaded once, then the header repaints. A follow done after the load is added/removed locally. */
+      if (cid && typeof window.bmnProfileCounts === 'function') { const T = window.__bmnCountsTry || {}; if (!T[cid] || Date.now() - T[cid] > 45000) window.bmnProfileCounts(cid, f).then(r => { if (r && Profile.id() === u.id) renderHead(); }).catch(() => {}); }
+      const nFollowing = cn ? cn.following : u.following;
+      const nLikes = cn ? cn.likes : u.likes;
+      const followers = cn ? cn.followers + (!u.me && f !== cn.iFollow ? (f ? 1 : -1) : 0) : (u.followers == null ? null : Number(u.followers) + (!u.me && f ? 1 : 0));
       /* BMN identity layout (batch 3). Same data and same hooks as before: #lgttProfHead, .lgtt-prof-actions (Owner moderation, Spotlight and
          Intelligence add their buttons there), data-act buttons, data-stat counters. Only real values are shown; anything missing is left out. */
       const ownerProf = !!(window.bmnIsOwnerProfile && window.bmnIsOwnerProfile(u));
       const realProf = (() => { try { const rid = u.me ? (window.bmnSession && window.bmnSession.user && window.bmnSession.user.id) : u.id; return (rid && (window.bmnProfiles || {})[rid]) || {}; } catch (_) { return {}; } })();
       /* someone else's profile opened from a path that did not load their profile row (search, list, message header): fetch it once so their cover/avatar can show */
-      try { const rid = !u.me && String(u.id || ''); if (rid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid) && !(window.bmnProfiles || {})[rid] && typeof window.ensureProfiles === 'function') { const asked = (window.__bmnProfAsked = window.__bmnProfAsked || {}); if (!asked[rid]) { asked[rid] = 1; window.ensureProfiles([rid]).then(() => { if (((window.bmnProfiles || {})[rid] || {}).cover_display_url && Profile.id() === u.id) renderHead(); }).catch(() => {}); } } } catch (_) {}
+      try { const rid = !u.me && String(u.id || ''); if (rid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid) && typeof window.ensureProfiles === 'function') { const pr0 = (window.bmnProfiles || {})[rid]; const need = !pr0 || (pr0.cover_url && !pr0.cover_display_url) || (pr0.avatar_url && !pr0.avatar_display_url); const asked = (window.__bmnProfAsked = window.__bmnProfAsked || {}); if (need && !(asked[rid] && Date.now() - asked[rid] < 30000)) { asked[rid] = Date.now(); (async () => { if (!pr0) await window.ensureProfiles([rid]); const p1 = (window.bmnProfiles || {})[rid]; if (p1 && window.bmnSignAvatars) await window.bmnSignAvatars(p1); })().then(() => { const p2 = (window.bmnProfiles || {})[rid] || {}; if ((p2.cover_display_url || p2.avatar_display_url) && Profile.id() === u.id) renderHead(); }).catch(() => {}); } } } catch (_) {}
       const hueOf = String(u.id || u.handle || '').split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
       const joined = (() => { const d = realProf.created_at && new Date(realProf.created_at); return d && isFinite(d.getTime()) ? 'Joined ' + d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : ''; })();
       const nVideos = POSTS.filter(x => x.u === u.id).length;
@@ -8112,7 +8167,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         (ownerProf ? '<p class="bp-roles">' + (window.bmnCreatorMarkSVG ? window.bmnCreatorMarkSVG() : '') + '<span>Creator</span><i>·</i><span>Editor</span><i>·</i><span>Storyteller</span></p>' : '') +
         ((u.bio || '').trim() ? '<p class="lgtt-bio bp-bio">' + esc(u.bio).replace(/\n/g, '<br>') + '</p>' : '') +
         (facts ? '<div class="bp-facts">' + facts + '</div>' : '') +
-        (ownerProf ? '' : '<div class="lgtt-stats bp-stats"><button type="button" class="lgtt-stat" data-stat><b data-to="' + u.following + '">0</b><span>Following</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + followers + '">0</b><span>Followers</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + u.likes + '">0</b><span>Likes</span></button></div>') +
+        (ownerProf ? '' : '<div class="lgtt-stats bp-stats"><button type="button" class="lgtt-stat" data-stat><b data-to="' + nFollowing + '">0</b><span>Following</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + followers + '">0</b><span>Followers</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + nLikes + '">0</b><span>Likes</span></button></div>') +
         '<div class="lgtt-prof-actions bp-actions">' + (u.me
           ? '<button type="button" class="lgtt-btn lgtt-pill bp-primary" data-act="edit-profile">' + ico('edit') + 'Edit profile</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="share-profile">' + ico('share') + 'Share profile</button>'
           : '<button type="button" class="lgtt-btn lgtt-pill bp-primary' + (f ? '' : ' lgtt-primary') + '" data-act="follow" data-u="' + u.id + '">' + ico(f ? 'usercheck' : 'userplus') + (f ? 'Following' : 'Follow') + '</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="message" data-u="' + u.id + '">' + ico('mail') + 'Message</button>') +
@@ -10034,7 +10089,7 @@ async function refreshIdentity(force){
     maybeOnboard(p);
   }finally{busy=false}
 }
-setInterval(()=>{if(window.LGTT&&window.LGTT.setUser)refreshIdentity(false)},800);
+setInterval(()=>{if(document.hidden)return;if(window.LGTT&&window.LGTT.setUser)refreshIdentity(false)},800);
 
 /* ---- save profile to the person's own account ---- */
 window.bmnSaveProfile=async function(v){
@@ -10372,7 +10427,7 @@ async function checkRestriction(){
   }catch(_){}
 }
 let lastU='__x__';
-setInterval(()=>{const id=uid();if(id!==lastU){lastU=id;st.ownerFor=null;st.shownFor=null;checkOwner();checkRestriction();loadBadges()}},900);
+setInterval(()=>{if(document.hidden)return;const id=uid();if(id!==lastU){lastU=id;st.ownerFor=null;st.shownFor=null;checkOwner();checkRestriction();loadBadges()}},900);
 setTimeout(loadBadges,1500);setInterval(loadBadges,5*60*1000);
 
 /* ---------- user: request verification, see the real status ---------- */
@@ -10565,6 +10620,13 @@ html[data-bmn-theme="light"] .bmn-sh input,html[data-bmn-theme="light"] .bmn-sh 
 .bmn-sh .row{display:flex;gap:8px;margin-bottom:10px}.bmn-sh .row>button{flex:1}
 .bmn-sh .link{background:none;border:0;min-height:36px;font-weight:500;opacity:.8;text-decoration:underline}
 .bmn-sh .note{min-height:20px;font-size:13px;margin:2px 0 8px;color:#fca5a5}.bmn-sh .note.ok{color:#86efac}
+/* show / hide password */
+.bmn-pw{position:relative;display:block;margin:0 0 10px}.bmn-pw input{margin:0!important;padding-right:48px!important}
+.bmn-pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:999px;background:transparent;color:inherit;opacity:.72;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.bmn-pw-eye:active{opacity:1;background:rgba(255,255,255,.1)}.bmn-pw-eye[aria-pressed="true"]{opacity:1;color:#7dd3fc}
+.bmn-pw-eye svg{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.bmn-pw-eye .off{display:none}.bmn-pw-eye[aria-pressed="true"] .on{display:none}.bmn-pw-eye[aria-pressed="true"] .off{display:block}
+.bmn-sh .hint{margin:-4px 2px 10px;font-size:12px;opacity:.66}
 .bmn-sh button:disabled{opacity:.55}.bmn-sh button:focus-visible,.bmn-sh input:focus-visible,.bmn-sh select:focus-visible,.bmn-sh textarea:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
 </style>
 <script id="bmn-actions-bridge-js">
@@ -10582,6 +10644,7 @@ function sheet(html,onMount){
     host.addEventListener('click',e=>{if(!e.target.closest('[data-close]'))return;if(Date.now()-(+host.dataset.t0||0)<400)return;closeSheet()});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&host.dataset.open==='1')closeSheet()})}
   const box=host.querySelector('.bmn-sh');box.innerHTML=html;host.dataset.t0=String(Date.now());host.dataset.open='1';lastFocus=document.activeElement;
+  try{window.bmnPwEye&&window.bmnPwEye(box)}catch(e){console.warn(e)}
   try{onMount&&onMount(box)}catch(e){console.warn(e)}
   const f=box.querySelector('input,select,textarea,button');if(f)setTimeout(()=>f.focus({preventScroll:true}),60);return box;
 }
@@ -10604,34 +10667,86 @@ async function afterSignIn(reason){
   replay(reason);
 }
 window.bmnSheet=sheet;window.bmnCloseSheet=closeSheet;
+/* Eye button for any password field: wraps the input, keeps the keyboard and caret where they are while toggling. */
+window.bmnPwEye=function(root){
+  (root||document).querySelectorAll('input[type="password"]:not([data-pw-eye])').forEach(inp=>{
+    inp.setAttribute('data-pw-eye','1');
+    const w=document.createElement('span');w.className='bmn-pw';
+    if(inp.closest('.backend-field')){w.style.margin='0'}
+    inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+    const b=document.createElement('button');b.type='button';b.className='bmn-pw-eye';b.setAttribute('aria-label','Show password');b.setAttribute('aria-pressed','false');
+    b.innerHTML='<svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.3 6.4A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 4-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+    const keep=e=>e.preventDefault();   /* pressing the eye must not blur the field (the iPhone keyboard would close) */
+    b.addEventListener('pointerdown',keep);b.addEventListener('mousedown',keep);
+    b.addEventListener('click',e=>{
+      e.preventDefault();e.stopPropagation();
+      const show=inp.type==='password',s=inp.selectionStart,en=inp.selectionEnd;
+      inp.type=show?'text':'password';b.setAttribute('aria-pressed',show?'true':'false');b.setAttribute('aria-label',show?'Hide password':'Show password');
+      try{inp.focus({preventScroll:true});inp.setSelectionRange(s,en)}catch(_){}
+    });
+    w.appendChild(b);
+  });
+};
+
 window.requestCommunityAuth=function(reason){
   if(me())return true;
   reason=reason||'';setPending(reason);
   sheet('<button class="bmn-sh-x" data-close type="button" aria-label="Close">\u2715</button><h2>Sign in to BMN</h2><p>Browsing is open to everyone. Signing in lets you like, comment, follow, message and post.</p>'+
-   '<input id="bmnShEmail" type="email" autocomplete="email" inputmode="email" placeholder="Email" aria-label="Email">'+
-   '<input id="bmnShPass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">'+
+   '<input id="bmnShEmail" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Email" aria-label="Email">'+
+   '<input id="bmnShPass" type="password" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Password" aria-label="Password">'+
+   '<div class="hint">New here? Pick a password with at least 6 characters, then tap Create account.</div>'+
    '<div class="note" id="bmnShNote" role="status" aria-live="polite"></div>'+
    '<div class="row"><button class="pri" data-a="in" type="button">Sign in</button><button data-a="up" type="button">Create account</button></div>'+
+   '<div class="row"><button class="link" data-a="resend" type="button" hidden>Resend confirmation email</button></div>'+
    '<div class="row"><button data-a="g" type="button">Continue with Google</button></div>'+
    '<div class="row"><button class="link" data-a="forgot" type="button">Forgot password?</button></div><div class="row"><button data-close type="button" class="cancel">Cancel</button></div>',
   box=>{
     const note=(t,ok)=>{const n=box.querySelector('#bmnShNote');n.textContent=t||'';n.classList.toggle('ok',!!ok)};
-    const email=()=>box.querySelector('#bmnShEmail').value.trim(),pass=()=>box.querySelector('#bmnShPass').value;
+    const email=()=>box.querySelector('#bmnShEmail').value.trim().toLowerCase(),pass=()=>box.querySelector('#bmnShPass').value;
+    const resend=box.querySelector('[data-a="resend"]');
+    /* plain-language reasons instead of raw service messages */
+    const why=err=>{
+      const m=errMsg(err),st=err&&(err.status||err.code);
+      if(st===429||/rate limit|too many|over_email_send_rate_limit|security purposes/i.test(m))return 'Too many emails were sent just now. Please wait a few minutes and try again, or continue with Google.';
+      if(/email not confirmed|not confirmed/i.test(m)){resend.hidden=false;return 'Please confirm your email first. Open the link we sent you, or tap "Resend confirmation email".'}
+      if(/invalid login credentials/i.test(m))return 'That email and password do not match. If you are new here, tap Create account.';
+      if(/already registered|already been registered|already exists/i.test(m))return 'This email already has an account. Tap Sign in, or use Forgot password.';
+      if(/password.*(at least|short|weak)|weak_password/i.test(m))return 'Choose a stronger password (at least 6 characters).';
+      if(/valid email|invalid.*email|email address.*invalid/i.test(m))return 'That email address does not look right.';
+      if(/signups? (not allowed|are disabled)|signup_disabled/i.test(m))return 'New accounts are switched off right now. Please try again later.';
+      if(/failed to fetch|networkerror|load failed|network request failed/i.test(m)||navigator.onLine===false)return 'No connection. Check your internet and try again.';
+      if(/database error saving new user/i.test(m))return 'We could not finish creating your account. Please try again in a moment.';
+      return m;
+    };
     let busy=false;
-    box.addEventListener('click',async e=>{
-      const b=e.target.closest('[data-a]');if(!b||busy)return;const a=b.dataset.a,c=sb();
+    const run=async a=>{
+      const c=sb();if(busy)return;
       if(!c){note('BMN is still connecting. Try again in a moment.');return}
       busy=true;box.querySelectorAll('button').forEach(x=>x.disabled=true);
       try{
         if(a==='g'){try{localStorage.setItem('bmn-auth-intent','community')}catch(_){}const {error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)throw error;return}
         if(a==='forgot'){if(!email()){note('Enter your email first.');return}const {error}=await c.auth.resetPasswordForEmail(email(),{redirectTo:location.origin+location.pathname});if(error)throw error;note('If that email has an account, a reset link is on its way.',true);return}
+        if(a==='resend'){if(!email()){note('Enter your email first.');return}const {error}=await c.auth.resend({type:'signup',email:email(),options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;note('Confirmation email sent. Check your inbox and spam folder.',true);return}
         if(!email()||!pass()){note('Enter your email and password.');return}
-        if(a==='in'){const {data,error}=await c.auth.signInWithPassword({email:email(),password:pass()});if(error)throw error;window.bmnSession=data.session;try{sessionStorage.removeItem(PEND)}catch(_){}await afterSignIn(reason);return}
-        if(a==='up'){if(pass().length<6){note('Use a password with at least 6 characters.');return}const un=email().split('@')[0];const {data,error}=await c.auth.signUp({email:email(),password:pass(),options:{data:{username:un,display_name:un},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
-          if(data.session){window.bmnSession=data.session;try{sessionStorage.removeItem(PEND)}catch(_){}await afterSignIn(reason)}else note('Check your email to verify your account, then sign in.',true)}
-      }catch(err){note(errMsg(err))}
+        note('');
+        if(a==='in'){note('Signing in…',true);const {data,error}=await c.auth.signInWithPassword({email:email(),password:pass()});if(error)throw error;window.bmnSession=data.session;try{sessionStorage.removeItem(PEND)}catch(_){}await afterSignIn(reason);return}
+        if(a==='up'){
+          if(pass().length<6){note('Use a password with at least 6 characters.');return}
+          note('Creating your account…',true);
+          box.querySelector('#bmnShPass').setAttribute('autocomplete','new-password');
+          const un=email().split('@')[0];
+          const {data,error}=await c.auth.signUp({email:email(),password:pass(),options:{data:{username:un,display_name:un},emailRedirectTo:location.origin+location.pathname}});
+          if(error)throw error;
+          /* an address that already has an account comes back without an error but with no identities */
+          if(data&&data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){note('This email already has an account. Tap Sign in, or use Forgot password.');return}
+          if(data.session){window.bmnSession=data.session;try{sessionStorage.removeItem(PEND)}catch(_){}await afterSignIn(reason)}
+          else{resend.hidden=false;note('Almost done: we emailed you a confirmation link. Open it, then come back and tap Sign in.',true)}
+        }
+      }catch(err){note(why(err))}
       finally{busy=false;box.querySelectorAll('button').forEach(x=>x.disabled=false)}
-    });
+    };
+    box.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)run(b.dataset.a)});
+    box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.tagName==='INPUT'){e.preventDefault();run('in')}});
   });
   return false;
 };
@@ -11159,7 +11274,7 @@ function guard(){
     else if(communityOn&&!v.controls){ if(!v.paused)v.pause();if(!v.muted)v.muted=true }
   });
 }
-setInterval(guard,500);
+setInterval(()=>{if(!document.hidden)guard()},500);
 const stopAll=()=>{const all=new Set(document.querySelectorAll('video'));REG.forEach(v=>all.add(v));all.forEach(v=>{if(keep(v))return;try{v.pause();v.muted=true}catch(_){}})};
 const resume=()=>{try{window.LGTT&&window.LGTT.resume&&window.LGTT.resume()}catch(_){}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAll();else{guard();setTimeout(resume,150)}});

@@ -156,20 +156,28 @@
     if (document.hidden || (st.panel && st.panel.isConnected)) return;
     var inbox = $('#bmnMsg.open, #bmnRealInbox.open'); if (row.type === 'message' && inbox) return;   // the thread itself is already on screen
     hideBanner(true);
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'bmnn-banner'; b.setAttribute('role', 'status'); b.setAttribute('aria-live', 'polite');
+    var b = document.createElement('div'); b.setAttribute('role', 'button'); b.tabIndex = 0; b.className = 'bmnn-banner bmn-glassy'; b.setAttribute('aria-live', 'polite');
     var g = { type: row.type, rows: [row], actors: row.actor_id ? [row.actor_id] : [] };
-    b.innerHTML = avatarHTML(row.actor_id, row.type) + '<span class="bmnn-b-txt">' + groupText(g) + '</span><span class="bmnn-b-time">now</span>';
+    b.innerHTML = '<i class="bmnn-b-sheen" aria-hidden="true"></i>' + avatarHTML(row.actor_id, row.type) + '<span class="bmnn-b-txt">' + groupText(g) + '</span><span class="bmnn-b-time">now</span>';
+    // same material as every other BMN glass card on iPhone (the shared engine picks these attributes up); Android keeps the light CSS glass
+    if (window.__bmnGlassTier && window.__bmnGlassTier !== 'lite') { b.classList.add('bmn-surface'); b.setAttribute('data-bmn-material', 'card'); b.setAttribute('data-bmn-tone', document.documentElement.getAttribute('data-bmn-theme') === 'light' ? 'light' : 'dark'); }
     (document.getElementById('lgtt') || document.body).appendChild(b); st.banner = b;   // in the community app only #lgtt is displayed, so a body-level banner would be invisible
-    requestAnimationFrame(function () { b.classList.add('show'); });
-    var y0 = null;
-    b.addEventListener('pointerdown', function (e) { y0 = e.clientY; });
-    b.addEventListener('pointerup', function (e) { if (y0 != null && y0 - e.clientY > 24) { hideBanner(); } y0 = null; });
-    b.addEventListener('click', function (e) { if (!b.classList.contains('show')) return; hideBanner(true); activate([row]); });
-    st.bannerT = setTimeout(function () { hideBanner(); }, 5200);
+    var M = window.BMNMotion, moving = false;
+    b.classList.add('show');
+    if (M && M.drop(b)) moving = true;
+    var open = function () { if (st.banner !== b) return; hideBanner(true); activate([row]); };
+    var hold = function () { clearTimeout(st.bannerT); }, rearm = function () { clearTimeout(st.bannerT); st.bannerT = setTimeout(function () { hideBanner(); }, 4200); };
+    if (M && M.drag) M.drag(b, { onHold: hold, onRelease: rearm, onTap: open, onDismiss: function (dy, vy) { hideBanner(false, { startY: dy, vy: vy }); } });
+    else { b.addEventListener('click', open); }
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } if (e.key === 'Escape') hideBanner(); });
+    rearm();
   }
-  function hideBanner(now) {
-    clearTimeout(st.bannerT); var b = st.banner; if (!b) return; st.banner = null; b.classList.remove('show');
-    if (now || reduceMotion()) b.remove(); else setTimeout(function () { b.remove(); }, 260);
+  function hideBanner(now, o) {
+    clearTimeout(st.bannerT); var b = st.banner; if (!b) return; st.banner = null;
+    var M = window.BMNMotion, gone = function () { b.remove(); };
+    if (!now && M && M.lift(b, Object.assign({ finish: gone }, o || {}))) return;
+    b.classList.remove('show');
+    if (now || reduceMotion()) b.remove(); else setTimeout(gone, 260);
   }
 
   /* ------------------------------------------------------------------ navigation */
@@ -375,6 +383,34 @@
       if (!last || last.e !== sub.endpoint || Date.now() - last.t > 12 * 3600 * 1000) { var r2 = await subscribeDevice(false); pushActive = !!r2.ok && pushActive; }
     } catch (_) { /* try again next start */ }
   }
+  /* ------------------------------------------------------------------ one gentle invitation to turn on alerts
+     Most people never open Settings > Alerts, so they never get a push. After a short while in the app we ask ONCE (a real tap is
+     required by the browser), never again for a week if they say "Not now", never if they turned it off themselves or blocked it. */
+  var askT = 0, asked = false;
+  function scheduleAsk() { clearTimeout(askT); if (asked) return; askT = setTimeout(maybeAsk, 25000); }
+  function maybeAsk() {
+    if (asked || document.hidden || !st.uid || !('Notification' in window)) return;
+    var uid = st.uid, rec = safe(function () { return JSON.parse(localStorage.getItem('bmn-push-ask:' + uid) || 'null'); }, null) || { n: 0, t: 0 };
+    if (rec.n >= 3 || Date.now() - rec.t < 7 * 864e5) return;
+    if (Notification.permission !== 'default' || (st.prefs && st.prefs.push === false)) return;
+    if ($('#bmnStudio.open, #bmnCam, #bmnMsg.open, #bmnRealInbox.open, .bmnn-banner')) { askT = setTimeout(maybeAsk, 20000); return; }   // never in the middle of something
+    var sup = support(), needsHome = !sup.ok && isIOS() && !standalone();
+    if (!sup.ok && !needsHome) return;
+    asked = true; rec.n++; rec.t = Date.now(); safe(function () { localStorage.setItem('bmn-push-ask:' + uid, JSON.stringify(rec)); });
+    var c = document.createElement('div'); c.className = 'bmnn-ask bmn-glassy'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Turn on notifications');
+    c.innerHTML = '<i class="bmnn-b-sheen" aria-hidden="true"></i><div class="bmnn-ask-t"><strong>' + (needsHome ? 'Get alerts on your iPhone' : 'Never miss a message') + '</strong><span>' +
+      (needsHome ? 'Tap Share, then Add to Home Screen, and open BMN from there. Then you can turn on alerts for messages, likes and comments.' : 'Turn on notifications so you hear about new messages, likes and comments even when BMN is closed.') +
+      '</span></div><div class="bmnn-ask-b">' + (needsHome ? '' : '<button type="button" class="pri" data-a="on">Turn on</button>') + '<button type="button" data-a="no">' + (needsHome ? 'Got it' : 'Not now') + '</button></div>';
+    if (window.__bmnGlassTier && window.__bmnGlassTier !== 'lite') { c.classList.add('bmn-surface'); c.setAttribute('data-bmn-material', 'card'); c.setAttribute('data-bmn-tone', document.documentElement.getAttribute('data-bmn-theme') === 'light' ? 'light' : 'dark'); }
+    (document.getElementById('lgtt') || document.body).appendChild(c);
+    var M = window.BMNMotion; if (M) M.enter(c, { kind: 'menu' });
+    var close = function () { var f = function () { c.remove(); }; if (!(M && M.exit(c, { kind: 'menu', finish: f }))) f(); };
+    c.addEventListener('click', async function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.a === 'on') { b.disabled = true; var r = await enablePush(); toast(r.ok ? 'Notifications are on for this device.' : (r.message || 'Could not turn on notifications.')); }
+      close();
+    });
+  }
   // After sign-out this device must stop receiving the previous person's notifications: drop the browser subscription
   // (the push service then answers 410 and the server deletes the row).
   async function dropDeviceSubscription() {
@@ -397,7 +433,7 @@
     var uid = uidNow(); if (!uid || !sb()) return;
     if (st.uid === uid && st.started) return;
     reset(); st.uid = uid; st.started = true;
-    refreshCount(); loadPrefs().then(syncPush); subscribe();
+    refreshCount(); loadPrefs().then(syncPush).then(scheduleAsk); subscribe();
     var pend = location.hash; if (/^#(notifications|profile-)/.test(pend)) setTimeout(function () { route('/' + pend); }, 600);
   }
   function reset() {
@@ -467,21 +503,30 @@
     '.bmnn-act-ic{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#fe2c55,#ff6a3d);color:#fff;flex:none}.bmnn-act-ic svg{width:19px;height:19px}',
     '.bmnn-act-t{display:flex;flex-direction:column;min-width:0}.bmnn-act-t strong{font-weight:650;font-size:15px}.bmnn-act-t small{color:var(--bmnn-mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.bmnn-rowbadge{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:#fe2c55;color:#fff;font:700 12px/22px -apple-system,system-ui,sans-serif;text-align:center}',
-    /* banner: clear, lightly blurred glass, one at a time */
-    '.bmnn-banner{position:fixed;z-index:2147483000;left:50%;top:calc(10px + env(safe-area-inset-top,0px));width:min(440px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;border:0;border-radius:24px;text-align:left;color:#f5f6fa;font:14px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:rgba(24,24,28,.74);-webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(255,255,255,.1);transform:translate(-50%,-140%);opacity:0;transition:transform .28s cubic-bezier(.2,.9,.3,1.05),opacity .2s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
-    'html[data-bmn-theme="light"] .bmnn-banner{color:#11141c;background:rgba(255,255,255,.8);box-shadow:0 10px 30px rgba(20,30,50,.18),inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(17,20,28,.08)}',
-    '.bmnn-banner.show{transform:translate(-50%,0);opacity:1}',
-    '.bmnn-banner .bmnn-avwrap,.bmnn-banner .bmnn-av{width:40px;height:40px}.bmnn-banner .bmnn-ty{--ring:0;box-shadow:none}',
+    /* banner: iOS 26 style Liquid Glass capsule, one at a time. Position is fixed + centred with auto margins so WAAPI owns transform completely. */
+    '.bmnn-banner{position:fixed;z-index:2147483000;left:12px;right:12px;margin:0 auto;top:calc(8px + env(safe-area-inset-top,0px));width:min(440px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:11px 16px 11px 11px;border:0;border-radius:28px;text-align:left;color:#f5f6fa;font:14px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow:hidden;isolation:isolate;cursor:pointer;background:linear-gradient(180deg,rgba(60,66,84,.5),rgba(22,24,32,.62));-webkit-backdrop-filter:blur(26px) saturate(1.9) brightness(1.06);backdrop-filter:blur(26px) saturate(1.9) brightness(1.06);box-shadow:0 14px 36px rgba(0,0,0,.34),0 2px 8px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.55),inset 1px 0 0 rgba(255,255,255,.18),inset -1px 0 0 rgba(255,255,255,.1),inset 0 -1px 0 rgba(160,205,255,.28);transform:translateY(-140%);opacity:0;transition:transform .42s cubic-bezier(.2,.9,.3,1.12),opacity .2s;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;will-change:transform}',
+    '.bmnn-banner.bmn-surface{background:linear-gradient(180deg,rgba(54,60,78,.62),rgba(20,22,30,.74));-webkit-backdrop-filter:blur(30px) saturate(1.9);backdrop-filter:blur(30px) saturate(1.9)}html[data-bmn-theme="light"] .bmnn-banner.bmn-surface{background:linear-gradient(180deg,rgba(255,255,255,.8),rgba(238,242,250,.74))}',
+    '.bmnn-b-sheen{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:linear-gradient(115deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 30%,rgba(255,255,255,0) 52%),radial-gradient(120% 90% at 8% 0%,rgba(255,255,255,.22),rgba(255,255,255,0) 60%)}',
+    'html[data-bmn-theme="light"] .bmnn-banner{color:#11141c;background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(238,242,250,.7));box-shadow:0 14px 34px rgba(20,30,50,.2),0 2px 8px rgba(20,30,50,.1),inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(17,20,28,.08)}',
+    /* lite glass (Android / low power) has no backdrop blur, so the capsule gets a denser tint to stay readable over the header */
+    '.bmn-glass-lite .bmnn-banner,.bmn-glass-lite .bmnn-ask,html.bmn-fx-2 .bmnn-banner,html.bmn-fx-2 .bmnn-ask{background:linear-gradient(180deg,rgba(44,50,66,.94),rgba(22,24,32,.96))}html[data-bmn-theme="light"].bmn-glass-lite .bmnn-banner,html[data-bmn-theme="light"].bmn-glass-lite .bmnn-ask,html[data-bmn-theme="light"].bmn-fx-2 .bmnn-banner,html[data-bmn-theme="light"].bmn-fx-2 .bmnn-ask{background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(240,243,250,.96))}',
+    '.bmnn-banner.show{transform:none;opacity:1}',
+    '.bmnn-banner .bmnn-avwrap,.bmnn-banner .bmnn-av{width:42px;height:42px}.bmnn-banner .bmnn-ty{--ring:0;box-shadow:none}',
     '.bmnn-b-txt{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
     '.bmnn-b-time{flex:none;font-size:12px;opacity:.6}',
-    '@media (prefers-reduced-motion:reduce){.bmnn-banner{transition:opacity .15s}.bmnn-banner.show{transform:translate(-50%,0)}}',
-    '@media (prefers-reduced-transparency:reduce){.bmnn-banner{background:#1b1b20;-webkit-backdrop-filter:none;backdrop-filter:none}html[data-bmn-theme="light"] .bmnn-banner{background:#fff}}'
+    '.bmnn-ask{position:fixed;z-index:2147482900;left:12px;right:12px;margin:0 auto;bottom:calc(92px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100vw - 24px));padding:16px;border-radius:28px;color:#f5f6fa;font:14px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow:hidden;isolation:isolate;background:linear-gradient(180deg,rgba(60,66,84,.55),rgba(22,24,32,.68));-webkit-backdrop-filter:blur(26px) saturate(1.9);backdrop-filter:blur(26px) saturate(1.9);box-shadow:0 18px 44px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(160,205,255,.25)}',
+    '.bmnn-ask.bmn-surface{background:linear-gradient(180deg,rgba(54,60,78,.66),rgba(20,22,30,.78));-webkit-backdrop-filter:blur(30px) saturate(1.9);backdrop-filter:blur(30px) saturate(1.9)}html[data-bmn-theme="light"] .bmnn-ask.bmn-surface{background:linear-gradient(180deg,rgba(255,255,255,.84),rgba(238,242,250,.78))}',
+    '.bmnn-ask-t{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}.bmnn-ask-t strong{font-size:16px;font-weight:650}.bmnn-ask-t span{opacity:.78}',
+    '.bmnn-ask-b{display:flex;gap:8px;justify-content:flex-end}.bmnn-ask-b button{min-height:40px;padding:0 18px;border:0;border-radius:999px;font:600 14px/1 inherit;color:inherit;background:rgba(255,255,255,.14);cursor:pointer}.bmnn-ask-b .pri{background:#fe2c55;color:#fff}',
+    'html[data-bmn-theme="light"] .bmnn-ask{color:#11141c;background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(238,242,250,.74))}html[data-bmn-theme="light"] .bmnn-ask-b button{background:rgba(17,20,28,.08)}html[data-bmn-theme="light"] .bmnn-ask-b .pri{background:#fe2c55}',
+    '@media (prefers-reduced-motion:reduce){.bmnn-banner{transition:opacity .15s}}',
+    '@media (prefers-reduced-transparency:reduce){.bmnn-banner,.bmnn-banner.bmn-surface{background:#1b1b20;-webkit-backdrop-filter:none;backdrop-filter:none}html[data-bmn-theme="light"] .bmnn-banner{background:#fff}.bmnn-b-sheen{display:none}}'
   ].join('\n');
   document.head.appendChild(css);
 
   window.BMNNotify = {
     version: '1.0.0', open: open, close: closePanel, route: route, enablePush: enablePush, disablePush: disablePush, test: test,
     statusText: statusText, syncFlags: syncFlags, onToggle: onToggle, unread: function () { return st.unread; }, refresh: function () { refreshCount(); return load(false); },
-    _state: st, _group: group
+    _state: st, _group: group, _banner: banner, _ask: function () { asked = false; clearTimeout(askT); maybeAsk(); }
   };
 })();

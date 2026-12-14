@@ -1,6 +1,7 @@
 /* BMN Global Spotlight — frontend (Batch 3).
    1) Everyone: a Spotlight card on Discover (next to search) and, if the owner chose it, under the profile header. Content comes ONLY from the
       database (public.bmn_spotlight_active). Nothing is hardcoded here: no holidays, no events, no dates.
+   Cards can carry one optional picture (image_url, https only). Until the S1 database update is applied the field is simply absent and cards look as before.
    2) Owner only: a "Spotlight" manager (create, edit, schedule, publish, pause, delete, audit).
    The owner check here only decides whether the button is SHOWN; every owner RPC is checked again in the database (public.is_bmn_owner()).
    If the database migration 003_bmn_spotlight has not been applied, the RPC fails and this file shows nothing and changes nothing.
@@ -27,6 +28,9 @@
     return '';
   }
 
+  /* A picture is drawn only if it is an https:// link. */
+  function safeImg(u) { u = String(u || '').trim(); return /^https:\/\/[^\s]+$/.test(u) && u.length <= 500 ? u : ''; }
+
   /* ---------------------------------------------------------------- styles (no backdrop-filter, no animation loops: cheap on phones) */
   var CSS = '' +
     '.bmn-sp{display:flex;align-items:center;gap:12px;margin:10px 16px 4px;padding:12px 14px;border-radius:16px;color:#fff;text-decoration:none;position:relative;overflow:hidden;' +
@@ -38,6 +42,8 @@
     '.bmn-sp-cd{font-variant-numeric:tabular-nums;font-size:12.5px;font-weight:700;margin-top:4px;color:var(--sp,#f5b942)}' +
     '.bmn-sp-cta{flex:none;font-size:12.5px;font-weight:800;padding:7px 12px;border-radius:999px;background:var(--sp,#f5b942);color:#111}' +
     '.bmn-sp-stack{display:flex;flex-direction:column}' +
+    '.bmn-sp.has-img{flex-direction:column;align-items:stretch;gap:0;padding:0}.bmn-sp-img{display:block;width:100%;aspect-ratio:16/7;max-height:150px;object-fit:cover;background:rgba(255,255,255,.06)}.bmn-sp-main{display:flex;align-items:center;gap:12px;padding:12px 14px}' +
+    '#bspEvents:empty{display:none}#bspEvents{padding:4px 14px 2px}#bspEvents .bmn-sp{margin:8px 0 2px}' +
     '#bmnSpMgr{position:fixed;inset:0;z-index:2147483000;display:none;background:rgba(6,7,12,.72);color:#f2f4f8;font:14px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}#bmnSpMgr.open{display:block}' +
     '#bmnSpMgr .sp-panel{position:absolute;inset:0;max-width:720px;margin:0 auto;background:#12141e;display:flex;flex-direction:column}' +
     '#bmnSpMgr .sp-head{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 10px;border-bottom:1px solid rgba(255,255,255,.08)}' +
@@ -69,16 +75,23 @@
     var accent = ACCENTS[it.accent] || ACCENTS.gold;
     var cd = it.countdown_to && Date.parse(it.countdown_to) > now()
       ? '<div class="bmn-sp-cd" data-sp-cd="' + esc(it.countdown_to) + '">' + esc(it.countdown_label || 'Starts in') + ' <span></span></div>' : '';
-    var inner = (it.emoji ? '<div class="bmn-sp-em" aria-hidden="true">' + esc(it.emoji) + '</div>' : '') +
+    var img = safeImg(it.image_url);
+    var main = (it.emoji ? '<div class="bmn-sp-em" aria-hidden="true">' + esc(it.emoji) + '</div>' : '') +
       '<div class="bmn-sp-tx"><div class="bmn-sp-k">' + esc(KINDS[it.kind] || 'Spotlight') + '</div><div class="bmn-sp-t">' + esc(it.title) + '</div>' +
       (it.subtitle ? '<div class="bmn-sp-s">' + esc(it.subtitle) + '</div>' : '') + cd + '</div>' +
       (link && it.cta_label ? '<span class="bmn-sp-cta">' + esc(it.cta_label) + '</span>' : '');
-    if (link) return '<a class="bmn-sp" style="--sp:' + accent + '" href="' + esc(link) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + (it.cta_label ? '' : ' aria-label="' + esc(it.title) + '"') + '>' + inner + '</a>';
-    return '<div class="bmn-sp" style="--sp:' + accent + '" role="note">' + inner + '</div>';   // no link = information only, not a button
+    var inner = img ? '<img class="bmn-sp-img" src="' + esc(img) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="var a=this.parentNode;this.remove();a.classList.remove(\'has-img\');var m=a.querySelector(\'.bmn-sp-main\');if(m){while(m.firstChild)a.appendChild(m.firstChild);m.remove()}"><div class="bmn-sp-main">' + main + '</div>' : main;
+    var cls = 'bmn-sp' + (img ? ' has-img' : '');
+    if (link) return '<a class="' + cls + '" style="--sp:' + accent + '" href="' + esc(link) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + (it.cta_label ? '' : ' aria-label="' + esc(it.title) + '"') + '>' + inner + '</a>';
+    return '<div class="' + cls + '" style="--sp:' + accent + '" role="note">' + inner + '</div>';   // no link = information only, not a button
   }
   function stackHtml(items) { return items.map(cardHtml).join(''); }
 
+  /* The search icon opens the Spotlight page, which has its own events area (#bspEvents, outside the part that re-renders). */
+  function fill(host, list) { var html = stackHtml(list); if (host.__html !== html) { host.innerHTML = html; host.__html = html; } }
+  function mountEvents() { var ev = document.getElementById('bspEvents'); if (!ev) return; var list = feed.search || []; if (list.length) { fill(ev, list); startCountdowns(); } else { ev.innerHTML = ''; ev.__html = ''; } }
   function mount(surface) {
+    if (surface === 'search') mountEvents();
     var host = document.getElementById(surface === 'search' ? 'bmnSpotSearch' : 'bmnSpotProfile');
     var items = feed[surface] || [];
     if (!items.length) { if (host) host.remove(); return; }
@@ -180,6 +193,7 @@
       '<label for="spEmoji">Emoji (optional)</label><input type="text" id="spEmoji" maxlength="8" value="' + esc(v.emoji || '') + '">' +
       '<label for="spAccent">Colour</label><select id="spAccent">' + opt(ACCENTS, v.accent) + '</select>' +
       '<label for="spLink">Link (optional): https://… or an in-app path like /discover</label><input type="text" id="spLink" maxlength="500" inputmode="url" autocapitalize="off" autocorrect="off" value="' + esc(v.link_url || '') + '">' +
+      '<label for="spImg">Picture (optional): https:// link to an image</label><input type="text" id="spImg" maxlength="500" inputmode="url" autocapitalize="off" autocorrect="off" value="' + esc(v.image_url || '') + '"><div class="sp-hint">Shown as a wide picture on top of the card. Saved only after the Spotlight pictures database update (S1) is applied.</div>' +
       '<label for="spCta">Button text (optional, shown only when there is a link)</label><input type="text" id="spCta" maxlength="24" value="' + esc(v.cta_label || '') + '">' +
       '<label for="spStart">Starts (optional, your local time)</label><input type="datetime-local" id="spStart" value="' + esc(toLocal(v.starts_at)) + '">' +
       '<label for="spEnd">Ends (optional, your local time)</label><input type="datetime-local" id="spEnd" value="' + esc(toLocal(v.ends_at)) + '">' +
@@ -190,13 +204,13 @@
       '<label class="sp-chk"><input type="checkbox" id="spOnProf"' + (v.show_on_profiles ? ' checked' : '') + '> Show on profiles</label>' +
       '<div class="sp-hint">Saving keeps the current publish state. New items start as drafts and are invisible to users until you press Publish.</div>' +
       '<div class="sp-acts" style="margin-top:16px"><button type="button" class="pri" data-sp="save" id="spSave">Save</button><button type="button" data-sp="back">Cancel</button></div>';
-    ['spKind', 'spTitle', 'spSub', 'spEmoji', 'spAccent', 'spLink', 'spCta', 'spCd', 'spCdl'].forEach(function (id) { var el = document.getElementById(id); el.addEventListener('input', preview); el.addEventListener('change', preview); });
+    ['spKind', 'spTitle', 'spSub', 'spEmoji', 'spAccent', 'spLink', 'spImg', 'spCta', 'spCd', 'spCdl'].forEach(function (id) { var el = document.getElementById(id); el.addEventListener('input', preview); el.addEventListener('change', preview); });
     preview(); var t = document.getElementById('spTitle'); if (t) t.focus();
   }
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
   function preview() {
     var p = document.getElementById('bmnSpPrev'); if (!p) return;
-    var it = { kind: val('spKind'), title: val('spTitle') || 'Title preview', subtitle: val('spSub'), emoji: val('spEmoji'), accent: val('spAccent'), link_url: val('spLink'), cta_label: val('spCta'), countdown_to: fromLocal(val('spCd')) || null, countdown_label: val('spCdl') };
+    var it = { kind: val('spKind'), title: val('spTitle') || 'Title preview', subtitle: val('spSub'), emoji: val('spEmoji'), accent: val('spAccent'), link_url: val('spLink'), image_url: val('spImg'), cta_label: val('spCta'), countdown_to: fromLocal(val('spCd')) || null, countdown_label: val('spCdl') };
     p.innerHTML = '<div class="sp-hint">Preview</div>' + cardHtml(it); startCountdowns();
   }
   function collect() {
@@ -205,8 +219,9 @@
     var title = val('spTitle').trim(); if (!title) throw new Error('A title is required.');
     var link = val('spLink').trim(); if (link && !safeLink(link)) throw new Error('The link must start with https:// or be an in-app path starting with a single "/".');
     if (s && e && Date.parse(e) <= Date.parse(s)) throw new Error('The end must be after the start.');
+    var img = val('spImg').trim(); if (img && !safeImg(img)) throw new Error('The picture must be an https:// link to an image.');
     var pr = parseInt(val('spPri') || '0', 10); if (isNaN(pr) || pr < -100 || pr > 100) throw new Error('Priority must be between -100 and 100.');
-    return { kind: val('spKind'), title: title, subtitle: val('spSub').trim() || null, emoji: val('spEmoji').trim() || null, accent: val('spAccent'), link_url: link || null, cta_label: val('spCta').trim() || null,
+    return { kind: val('spKind'), title: title, subtitle: val('spSub').trim() || null, emoji: val('spEmoji').trim() || null, accent: val('spAccent'), link_url: link || null, image_url: img || null, cta_label: val('spCta').trim() || null,
       starts_at: s, ends_at: e, countdown_to: c, countdown_label: val('spCdl').trim() || null, priority: pr,
       show_in_search: document.getElementById('spInSearch').checked, show_on_profiles: document.getElementById('spOnProf').checked };
   }
@@ -230,7 +245,8 @@
     try {
       if (a === 'save') {
         var data = collect(); var saved = await rpc('bmn_spotlight_owner_save', { p_id: editing ? editing.id : null, p_data: data });
-        setMsg('ok', 'Saved' + (saved && saved.status === 'draft' ? ' as a draft. Press Publish when you are ready.' : '.')); await refresh(); return loadList();
+        var lost = !!data.image_url && !(saved && Object.prototype.hasOwnProperty.call(saved, 'image_url'));   // the old database function ignores keys it does not know
+        setMsg(lost ? 'err' : 'ok', 'Saved' + (saved && saved.status === 'draft' ? ' as a draft. Press Publish when you are ready.' : '.') + (lost ? ' The picture was NOT stored: the Spotlight pictures database update (S1) has not been applied yet.' : '')); await refresh(); return loadList();
       }
       if (a === 'status') { await rpc('bmn_spotlight_owner_set_status', { p_id: id, p_status: b.getAttribute('data-s') }); setMsg('ok', 'Updated.'); await refresh(); return loadList(); }
       if (a === 'delete') {
@@ -240,7 +256,7 @@
       }
     } catch (e) { setMsg('err', e.message); b.disabled = false; if (a === 'save') { var keep = null; try { keep = collectLoose(); } catch (_) {} renderForm(keep ? Object.assign({}, editing || {}, keep) : editing); } else { renderList(); } }
   }
-  function collectLoose() { return { kind: val('spKind'), title: val('spTitle'), subtitle: val('spSub'), emoji: val('spEmoji'), accent: val('spAccent'), link_url: val('spLink'), cta_label: val('spCta'), starts_at: fromLocal(val('spStart')) || null, ends_at: fromLocal(val('spEnd')) || null, countdown_to: fromLocal(val('spCd')) || null, countdown_label: val('spCdl'), priority: parseInt(val('spPri') || '0', 10) || 0, show_in_search: document.getElementById('spInSearch').checked, show_on_profiles: document.getElementById('spOnProf').checked }; }
+  function collectLoose() { return { kind: val('spKind'), title: val('spTitle'), subtitle: val('spSub'), emoji: val('spEmoji'), accent: val('spAccent'), link_url: val('spLink'), image_url: val('spImg'), cta_label: val('spCta'), starts_at: fromLocal(val('spStart')) || null, ends_at: fromLocal(val('spEnd')) || null, countdown_to: fromLocal(val('spCd')) || null, countdown_label: val('spCdl'), priority: parseInt(val('spPri') || '0', 10) || 0, show_in_search: document.getElementById('spInSearch').checked, show_on_profiles: document.getElementById('spOnProf').checked }; }
 
   /* ---------------------------------------------------------------- owner entry point */
   async function checkOwner() {
@@ -275,7 +291,8 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastFetch > 5 * 60 * 1000) refresh(); });
     setInterval(function () { if (!document.hidden && Date.now() - lastFetch > 10 * 60 * 1000) refresh(); }, 5 * 60 * 1000);
   }
+  window.addEventListener('bmn-spotlight-open', function () { mountEvents(); if (!lastFetch || Date.now() - lastFetch > 60000) refresh(); });
   window.bmnOpenSpotlight = function () { if (owner && owner.owner) openMgr(); };
-  window.__bmnSpotlight = { _refresh: refresh, _feed: feed, _cardHtml: cardHtml, _safeLink: safeLink };   // exposed for tests only; the database is the real gate
+  window.__bmnSpotlight = { _safeImg: safeImg, _refresh: refresh, _feed: feed, _cardHtml: cardHtml, _safeLink: safeLink };   // exposed for tests only; the database is the real gate
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
