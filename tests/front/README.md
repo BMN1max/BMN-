@@ -44,3 +44,12 @@ Database side (migration 004) is tested separately against a disposable local Po
 device/theme combination. Swipes are synthesised with the Chrome DevTools protocol (`Input.dispatchTouchEvent`), which produces genuine
 touch pointer events in Chromium. That is emulation: it is NOT iOS Safari and NOT an Android phone. See docs/MESSAGING-REDESIGN.md for the
 checks that still need a real device.
+
+Added in the sign-in / update / glass / profile phase:
+
+```
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_update_offline.js   # New-version layer (own ETag server on 8141): precache, deploy -> update pill, offline reload shows the NEW version (16 checks)
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_auth.js              # Sign-in/up: show-password eye, plain-language errors, resend, Enter key, autofill (31 checks)
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_banner_glass.js       # Liquid Glass in-app banner: drop, drag, tap, auto-hide, reduced motion, push invitation card (SHOT_DIR=... saves screenshots)
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_profile_spotlight.js  # Spotlight events + pictures on the search page; followers/following/likes, avatar and cover on everyone's profile (19 checks)
+```
