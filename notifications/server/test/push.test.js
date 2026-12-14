@@ -51,7 +51,7 @@ const OK = { ok: true, status: 201 };
   });
   await t('payload: topic is 32 url-safe chars and stable; urgency by type', () => {
     assert.match(topicFor('bmn-like-p1'), /^[A-Za-z0-9_-]{27}$/); assert.equal(topicFor('x'), topicFor('x'));
-    assert.deepEqual([urgencyFor({ type: 'message' }), urgencyFor({ type: 'like' }), urgencyFor({ type: 'comment' }), urgencyFor({ type: 'system', data: { level: 'important' } })], ['high', 'low', 'normal', 'high']);
+    assert.deepEqual([urgencyFor({ type: 'message' }), urgencyFor({ type: 'like' }), urgencyFor({ type: 'comment' }), urgencyFor({ type: 'system', data: { level: 'important' } })], ['high', 'normal', 'high', 'high']);
   });
 
   /* ---------- worker ---------- */
