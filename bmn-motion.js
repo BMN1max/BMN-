@@ -313,8 +313,24 @@
     'html.bmn-android .bmn-mo-rim,html.bmn-glass-lite .bmn-mo-rim,html.bmn-android .bmn-mo-glow,html.bmn-glass-lite .bmn-mo-glow{display:none}';
   (D.head || root).appendChild(css);
 
+  /* ---------- hold: a pressed bubble / row sinks under the finger while the long-press timer runs (like an iOS context-menu preview),
+     then springs back up when the menu opens (commit) or the finger leaves first (cancel). Scale only: no filters, no layout. ---------- */
+  var NOHOLD = { commit: function () { }, cancel: function () { } };
+  function curScale(el) { try { var v = parseFloat(getComputedStyle(el).scale); return v > 0 ? v : 1; } catch (_) { return 1; } }
+  function hold(el, o) {
+    o = o || {}; var m = mode(); if (!el || !el.animate || m === 'off' || m === 'fade') return NOHOLD;
+    var depth = o.depth || .955, done = false, sink;
+    try { sink = el.animate([{ scale: '1' }, { scale: String(depth) }], { duration: o.ms || 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }); } catch (_) { return NOHOLD; }
+    el.__moHold = sink; stats.holds = (stats.holds || 0) + 1;
+    var spring = function (kf, dur) { var from = curScale(el); try { sink.cancel(); } catch (_) { } if (el.__moHold === sink) el.__moHold = null; kf[0].scale = String(from); var a = el.animate(kf, { duration: dur, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'none' }); el.__moHold = a; a.finished.then(function () { if (el.__moHold === a) el.__moHold = null; }, function () { }); };
+    return {
+      commit: function () { if (done) return; done = true; spring([{ scale: '1' }, { scale: '1.045', offset: .42 }, { scale: '1' }], 460); },
+      cancel: function () { if (done) return; done = true; spring([{ scale: '1' }, { scale: '1.012', offset: .6 }, { scale: '1' }], 320); }
+    };
+  }
+
   W.BMNMotion = {
-    enter: enter, exit: exit, drop: drop, lift: lift, drag: dragBanner, press: press, mode: mode, stats: stats,
+    enter: enter, hold: hold, exit: exit, drop: drop, lift: lift, drag: dragBanner, press: press, mode: mode, stats: stats,
     running: function () { return stats.running; },
     setEnabled: function (on) { killed = !on; try { localStorage.setItem('bmn-motion', on ? 'on' : 'off'); } catch (_) { } },
     origin: origin

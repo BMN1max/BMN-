@@ -80,7 +80,7 @@
 #bmnStudio .st-flt[aria-pressed="true"] img { border-color: var(--st-acc); }
 #bmnStudio .st-tabs { display: flex; gap: 2px; overflow-x: auto; padding: 4px 8px 8px; scrollbar-width: none; justify-content: flex-start; }
 #bmnStudio .st-tabs::-webkit-scrollbar { display: none; }
-#bmnStudio .st-tab { flex: 1 0 56px; min-height: 52px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 650; color: var(--st-sub); }
+#bmnStudio .st-tab { flex: 1 0 48px; min-height: 52px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 650; color: var(--st-sub); }
 #bmnStudio .st-tab[aria-selected="true"] { color: var(--st-ink); background: var(--st-fill2); }
 #bmnStudio .st-tab[aria-selected="true"] svg { color: var(--st-acc); }
 #bmnStudio .st-swatches { display: flex; gap: 8px; }
@@ -183,3 +183,7 @@ html.bmn-android #bmnStudio .st-glass, html.bmn-android #bmnStudio .st-ib, html.
 #bmnStudio .st-dlg .row { flex-wrap: wrap; }
 #bmnStudio .st-dlg [data-d][hidden] { display: none; }
 @media (max-width: 380px) { #bmnStudio .st-dr { grid-template-columns: 52px minmax(0,1fr) auto; } #bmnStudio .st-dr .th { width: 52px; height: 66px; } }
+
+/* Tools tab (CapCut-style free tools) */
+#bmnStudio .st-sec { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--st-sub); margin-top: 4px; }
+#bmnStudio .st-chip.st-emo { font-size: 22px; line-height: 1; min-width: 46px; padding: 8px 10px; }

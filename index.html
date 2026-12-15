@@ -7329,7 +7329,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     function mediaWindow(i) {
       for (let j = 0; j < n; j++) {
         const v = slides[j] && slides[j].vid; if (!v) continue;
-        const want = j >= i - 1 && j <= i + 2, ds = v.getAttribute('data-bmn-src');
+        const want = j >= i - 1 && j <= i + 1, ds = v.getAttribute('data-bmn-src');   /* previous, current, next only: each loaded video holds a hardware decoder and memory on phones */
         if (want) { if (ds && v.getAttribute('src') !== ds) { v.preload = j === i ? 'auto' : 'metadata'; v.src = ds; } }
         else if (v.hasAttribute('src')) { try { v.pause(); } catch (e) {} v.removeAttribute('src'); try { v.load(); } catch (e) {} }
       }
@@ -7353,7 +7353,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       if (s.vid) { try { s.vid.pause(); s.vid.currentTime = 0; } catch (e) {} }
       paint(s, 0, s.vid ? s.vid.duration : ((s._post && s._post.dur) || 15));
     }
-    const isBlocked = () => !ST.open || (R.stage && R.stage.classList.contains('bmn-inbox-open') || R.stage.classList.contains('bmn-cam-open')) || ST.view !== 'feed' || stack.some(l => l.kind === 'over' || l.el === R.Story || l.el === R.Live) || document.hidden;
+    const isBlocked = () => !ST.open || (R.stage && R.stage.classList.contains('bmn-inbox-open') || R.stage.classList.contains('bmn-cam-open')) || ST.view !== 'feed' || stack.some(l => l.kind === 'over' || l.el === R.Story || l.el === R.Live || l.el === R.Create || l.el === R.Edit || l.el === R.StoryComposer) || !!document.querySelector('#bmnStudio.open') || document.hidden;   /* Create hub, Edit profile, Story composer and the Studio cover the video: no sound behind them (comments/share sheets keep playing) */
     function applyPlayback() {
       blocked = isBlocked();
       const s = slides[idx]; if (!s) return;
@@ -8269,7 +8269,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       if (tab === 'appearance') return [
         { theme: true },
         { h: 'Motion & feel', rows: [T('haptics', 'vibrate', '#b18cff', '#58aaff', 'Haptic feedback', HAS_VIBRATE ? 'Short pulses on taps, double pulse on likes' : 'This browser has no Vibration API (iOS Safari) — a subtle visual pulse is used instead'), T('wobble', 'zap', '#59f1e6', '#58aaff', 'Glass wobble', 'Springy physical motion on glass panels'), T('reduceMotion', 'eyeoff', '#8a93b8', '#5a6290', 'Reduce motion', 'Calmer animations everywhere')] },
-        { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Data saver', 'Lighter blur and effects')] },
+        { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
         { h: 'Language', rows: [NA(O('language', 'globe', '#b18cff', '#58aaff', 'Language', 'BMN is shown in English. This choice is saved but changes nothing yet.', ['English', 'Pidgin', 'Yoruba']))] }
       ];
       if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), NA(T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Videos have no caption tracks yet, so this switch changes nothing.'))] }];
@@ -8466,6 +8466,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     function applySettings() {
       if (!R.root) return;
       document.documentElement.classList.toggle('bmn-high-contrast', !!S.settings.highContrast); R.root.classList.toggle('is-calm', calm()); R.root.classList.toggle('is-lite', !!S.settings.dataSaver);
+      try { const want = !!S.settings.dataSaver; if (window.BMN_PERF && BMN_PERF.setMode && window.__bmnSaverApplied !== want) { const first = window.__bmnSaverApplied === undefined; window.__bmnSaverApplied = want; if (want) BMN_PERF.setMode('saver'); else if (!first && BMN_PERF.mode() === 'saver') BMN_PERF.setMode('auto'); } } catch (_) {}   /* the toggle now drives the performance governor (it used to change blur only) */
       $('use', R.Mute).setAttribute('href', '#lgi-' + (S.settings.sound ? 'vol' : 'mute')); R.Mute.setAttribute('aria-pressed', !S.settings.sound);
       Feed.muteChanged();
     }
@@ -9457,16 +9458,28 @@ html.bmn-android .bmn-sh{background:#14171f!important}
 #bmnCam .bmn-cam-fb{display:flex;flex-direction:column;gap:10px;align-items:center;margin-top:14px}
 #bmnCam .bmn-cam-fb button{margin:0;min-width:210px;min-height:46px;border-radius:23px;font:600 15px system-ui}
 #bmnCam .bmn-cam-fb .pri{background:#fff;color:#000;border-color:#fff}
-#bmnCam.nocam .bmn-cam-rail,#bmnCam.nocam .bmn-cam-modes,#bmnCam.nocam .bmn-cam-zoom,#bmnCam.nocam .bmn-cam-rec{display:none}
+#bmnCam.nocam .bmn-cam-hint,#bmnCam.nocam .bmn-cam-rail,#bmnCam.nocam .bmn-cam-modes,#bmnCam.nocam .bmn-cam-zoom,#bmnCam.nocam .bmn-cam-rec{display:none}
 #bmnCam .bmn-cam-top>.bmn-cam-drf{width:auto;height:34px;padding:0 14px;display:block;border:1px solid rgba(255,255,255,.35);border-radius:17px;background:rgba(0,0,0,.35);color:#fff;font:600 13px system-ui}
 #bmnCam .bmn-cam-msg button{margin-top:12px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.45);color:#fff;border-radius:22px;padding:10px 18px;font:600 15px system-ui}
 #bmnCam .bmn-cam-zoom{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 188px);display:flex;justify-content:center;gap:8px}
 #bmnCam .bmn-cam-zoom button{min-width:44px;height:34px;border-radius:17px;border:0;background:rgba(0,0,0,.45);color:#fff;font:700 13px system-ui}
 #bmnCam .bmn-cam-zoom button[aria-pressed="true"]{background:#fff;color:#000}
-#bmnCam .bmn-cam-modes{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);display:flex;justify-content:center;gap:6px}
-#bmnCam .bmn-cam-modes button{height:36px;padding:0 16px;border:0;border-radius:18px;background:transparent;color:#fff;font:800 15px system-ui;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-#bmnCam .bmn-cam-modes button[aria-pressed="true"]{background:#fff;color:#000;text-shadow:none}
-#bmnCam.rec .bmn-cam-modes,#bmnCam.rec .bmn-cam-zoom{display:none}
+#bmnCam .bmn-cam-modes{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);height:44px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 24%,#000 76%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 24%,#000 76%,transparent 100%)}
+#bmnCam .bmn-cam-pill{position:absolute;left:50%;top:4px;height:36px;width:var(--pw,84px);transform:translateX(-50%);border-radius:18px;pointer-events:none;background:rgba(255,255,255,.17);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),0 6px 18px rgba(0,0,0,.28);transition:width .42s cubic-bezier(.34,1.45,.5,1)}
+#bmnCam .bmn-cam-track{position:absolute;inset:0;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x}
+#bmnCam .bmn-cam-track::-webkit-scrollbar{display:none}
+#bmnCam .bmn-cam-track>i{flex:none;display:block;height:1px}
+html #bmnCam .bmn-cam-track button{flex:none;scroll-snap-align:center;scroll-snap-stop:always;height:36px;padding:0 15px;border:0;border-radius:18px;background:transparent;color:#fff;font:700 13px/36px system-ui,-apple-system,sans-serif;letter-spacing:.06em;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.65);touch-action:pan-x;transition:color .25s,opacity .25s}
+#bmnCam .bmn-cam-track button[aria-pressed="true"]{color:#ffd60a;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+#bmnCam .bmn-cam-hint{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 62px);transform:translate(-50%,-6px);max-width:min(78%,320px);padding:8px 14px;border-radius:16px;font:600 12.5px/1.35 system-ui,-apple-system,sans-serif;text-align:center;color:#fff;background:rgba(30,30,34,.38);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(255,255,255,.2);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+#bmnCam .bmn-cam-hint.on{opacity:1;transform:translate(-50%,0)}
+#bmnCam .bmn-cam-por{position:absolute;inset:0;display:none;pointer-events:none;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);-webkit-mask-image:radial-gradient(ellipse 42% 34% at 50% 46%,transparent 62%,#000 100%);mask-image:radial-gradient(ellipse 42% 34% at 50% 46%,transparent 62%,#000 100%)}
+#bmnCam.portrait .bmn-cam-por{display:block}
+html.bmn-fx-2 #bmnCam .bmn-cam-por{-webkit-backdrop-filter:none;backdrop-filter:none;background:radial-gradient(ellipse 60% 48% at 50% 46%,transparent 55%,rgba(0,0,0,.55) 100%);-webkit-mask-image:none;mask-image:none}
+html.bmn-fx-2 #bmnCam .bmn-cam-pill{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(88,88,96,.62)}
+html.bmn-fx-2 #bmnCam .bmn-cam-hint{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(30,30,34,.78)}
+@media (prefers-reduced-motion:reduce){#bmnCam .bmn-cam-pill,#bmnCam .bmn-cam-hint{transition:none}}
+#bmnCam.rec .bmn-cam-modes,#bmnCam.rec .bmn-cam-zoom,#bmnCam.rec .bmn-cam-hint{display:none}
 #bmnCam .bmn-cam-bot{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;align-items:center;justify-content:space-between;padding:0 34px}
 #bmnCam .bmn-cam-gal,#bmnCam .bmn-cam-sp{width:52px;height:52px}
 #bmnCam .bmn-cam-gal{border-radius:12px;border:2px solid #fff;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff;cursor:pointer}
@@ -9475,6 +9488,7 @@ html.bmn-android .bmn-sh{background:#14171f!important}
 #bmnCam .bmn-cam-rec::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff;transition:inset .2s,border-radius .2s,background .2s}
 #bmnCam.rec .bmn-cam-rec::after{inset:20px;border-radius:8px;background:#fe2c55}
 #bmnCam.photo .bmn-cam-rec::after{background:#fff}
+#bmnCam.lapse .bmn-cam-rec,#bmnCam.slo .bmn-cam-rec{border-color:#ffd60a}
 #bmnCam .bmn-cam-rec{background:conic-gradient(#fe2c55 calc(var(--p,0)*1%),rgba(255,255,255,.0) 0)}
 #bmnCam .bmn-cam-review{position:absolute;inset:0;background:#000;display:flex;flex-direction:column}
 #bmnCam .bmn-cam-review[hidden]{display:none}
@@ -10964,11 +10978,12 @@ function openCamera(onFile,opts){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(typeof opts.onUnsupported==='function'){opts.onUnsupported();return}toast('Live camera is not available in this browser. Opening Create instead.','info');toCreate();return}
   st.classList.add('bmn-cam-open');try{window.LGTT&&LGTT.resume&&LGTT.resume()}catch(_){}
   const d=document.createElement('div');d.id='bmnCam';d.className='';
-  d.innerHTML='<video class="bmn-cam-v" playsinline muted autoplay></video>'
+  d.innerHTML='<video class="bmn-cam-v" playsinline muted autoplay></video><div class="bmn-cam-por" aria-hidden="true"></div>'   /* the soft-focus ring sits directly above the video so it never blurs the controls */
    +'<div class="bmn-cam-top"><button type="button" data-x aria-label="Close camera"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button><span class="bmn-cam-t">0:00</span><span style="width:44px"></span></div>'
    +'<div class="bmn-cam-rail"><button type="button" data-f aria-label="Flip camera"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></svg><span>Flip</span></button><button type="button" data-fl hidden aria-label="Flash"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg><span>Flash</span></button><button type="button" data-fit aria-label="Switch between full view and fill"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg><span>Fit</span></button><button type="button" data-tm aria-label="Timer off"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg><span class="bmn-cam-tml">Off</span></button></div>'
    +'<div class="bmn-cam-count" aria-live="assertive"></div><div class="bmn-cam-msg" role="status" aria-live="polite"></div><div class="bmn-cam-zoom" hidden></div>'
-   +'<div class="bmn-cam-modes" role="group" aria-label="Capture mode"><button type="button" data-m="15" aria-pressed="false">15s</button><button type="button" data-m="60" aria-pressed="true">60s</button><button type="button" data-m="photo" aria-pressed="false">PHOTO</button></div>'
+   +'<div class="bmn-cam-hint" role="status" aria-live="polite"></div>'
+   +'<div class="bmn-cam-modes" role="group" aria-label="Capture mode"><span class="bmn-cam-pill" aria-hidden="true"></span><div class="bmn-cam-track"></div></div>'
    +'<div class="bmn-cam-bot"><label class="bmn-cam-gal" aria-label="Open your photo library"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><input type="file" accept="image/*,video/*" multiple hidden></label><button type="button" class="bmn-cam-rec" data-r aria-label="Start recording"></button><span class="bmn-cam-sp"></span></div>'
    +'<div class="bmn-cam-review" hidden><div class="bmn-cam-prev"></div><div class="bmn-cam-rb"><button type="button" data-retake>Retake</button><button type="button" class="pri" data-next>Next</button></div></div>'
    +'<input class="bmn-cam-nat" type="file" accept="video/*" capture="environment" hidden>';
@@ -10983,10 +10998,16 @@ function openCamera(onFile,opts){
   let stream=null,track=null,caps={},rec=null,chunks=[],timer=0,t0=0,facing='environment',mode='60',timerSecs=0,torch=false,result=null,resultURL='',pinch=null,curZoom=1,counting=0,gone=false;
   let fitMode='auto';
   function fitVideo(){const vw=video.videoWidth,vh=video.videoHeight;if(!vw||!vh)return;const b=d.getBoundingClientRect(),ar=vw/vh,br=b.width/b.height;const contain=fitMode==='fit'||(fitMode==='auto'&&ar>br*1.12);video.style.objectFit=contain?'contain':'cover';const l=d.querySelector('[data-fit] span');if(l)l.textContent=contain?'Fit':'Fill';return contain}
-  const maxSec=()=>mode==='15'?15:60;
+  /* capture modes (iPhone-style carousel). Time-lapse / Slo-mo only appear when the Creator Studio can apply the speed afterwards.
+     A recording is always real time; "speed" is attached to the file and applied by the Studio clip (nothing is faked inside the file). */
+  const STUDIO=!!opts.studio;
+  const MODES={lapse:{l:'TIME-LAPSE',max:60,speed:8,mute:true,studio:true,hint:'Records up to 60 s, plays back 8\u00d7 faster (about 7 s).'},slo:{l:'SLO-MO',max:15,speed:.5,studio:true},'15':{l:'15S',max:15},'60':{l:'VIDEO',max:60},photo:{l:'PHOTO'},portrait:{l:'PORTRAIT',hint:'Softens the background around the centre. It is a soft-focus effect, not depth sensing.'}};
+  const ORDER=['lapse','slo','15','60','photo','portrait'].filter(k=>!MODES[k].studio||STUDIO);
+  const isStill=()=>mode==='photo'||mode==='portrait';
+  const maxSec=()=>(MODES[mode]&&MODES[mode].max)||60;
   const msg=(t,html)=>{if(html)M.innerHTML=html;else M.textContent=t||''};
   const stopStream=()=>{try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(_){}stream=null;track=null;caps={}};
-  const close=(mode)=>{if(gone)return;gone=true;window.removeEventListener('popstate',onPop);document.removeEventListener('keydown',onKey,true);window.__bmnCamBack=null;clearInterval(timer);clearTimeout(counting);stopStream();if(resultURL)URL.revokeObjectURL(resultURL);   /* the camera stream is stopped at once; only the empty overlay is animated away */
+  const close=(mode)=>{if(gone)return;gone=true;window.removeEventListener('popstate',onPop);document.removeEventListener('keydown',onKey,true);window.__bmnCamBack=null;clearInterval(timer);clearTimeout(counting);clearTimeout(hintT);window.removeEventListener('resize',layoutModes);stopStream();if(resultURL)URL.revokeObjectURL(resultURL);   /* the camera stream is stopped at once; only the empty overlay is animated away */
   {const rm=()=>{d.remove()};d.dataset.closing='1';d.querySelector('.bmn-cam-v')&&(d.querySelector('.bmn-cam-v').srcObject=null);if(mode==='handoff'||!(window.BMNMotion&&BMNMotion.exit(d,{kind:'over',finish:rm})))rm()}
   st.classList.remove('bmn-cam-open');try{window.LGTT&&LGTT.resume&&LGTT.resume()}catch(_){}if(pushed){pushed=false;if(mode==='pop'){}else if(mode==='handoff'&&opts.studio){try{history.replaceState({bmnStudio:1},'')}catch(_){}}else{window.__bmnCamSwallow=1;try{history.back()}catch(_){}setTimeout(()=>{window.__bmnCamSwallow=0},600)}}
     if(mode==='user'&&typeof opts.onClose==='function'){try{opts.onClose()}catch(_){}}};
@@ -11004,7 +11025,7 @@ function openCamera(onFile,opts){
     video.srcObject=stream;video.onloadedmetadata=fitVideo;setTimeout(fitVideo,400);video.style.transform=facing==='user'?'scaleX(-1)':'none';
     track=stream.getVideoTracks()[0];try{caps=track.getCapabilities?track.getCapabilities():{}}catch(_){caps={}}
     $('[data-fl]').hidden=!caps.torch;torch=false;
-    buildZoom();
+    buildZoom();if(mode==='slo')slomoFps(true);
     if(!stream.getAudioTracks().length)msg('Microphone is off, so videos will have no sound.');
   }
   function buildZoom(){ZOOM.innerHTML='';curZoom=1;
@@ -11017,12 +11038,42 @@ function openCamera(onFile,opts){
   function setZoom(z){if(!track||!caps.zoom)return;z=Math.min(Math.max(z,caps.zoom.min),caps.zoom.max);curZoom=z;track.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{});
     ZOOM.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Math.abs(Number(b.dataset.z)-z)<0.06)))}
   const pick=()=>{for(const t of ['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']){if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))return t}return''};
-  function begin(){
+/* ---- glass mode carousel: swipe or tap; the selected label turns yellow and the glass pill morphs to its width ---- */
+  const TRK=$('.bmn-cam-track'),PILL=$('.bmn-cam-pill'),HINT=$('.bmn-cam-hint');let hintT=0,lastBtn=null,raf=0;
+  ORDER.forEach(k=>{const b=document.createElement('button');b.type='button';b.dataset.m=k;b.textContent=MODES[k].l;b.setAttribute('aria-pressed',String(k===mode));TRK.appendChild(b)});
+  const spL=document.createElement('i'),spR=document.createElement('i');TRK.insertBefore(spL,TRK.firstChild);TRK.appendChild(spR);
+  const mbtn=k=>TRK.querySelector('[data-m="'+k+'"]');
+  function layoutModes(){const w=TRK.clientWidth||d.clientWidth||360,bs=TRK.querySelectorAll('button'),f=bs[0],l=bs[bs.length-1];if(!f)return;spL.style.width=Math.max(0,w/2-f.offsetWidth/2)+'px';spR.style.width=Math.max(0,w/2-l.offsetWidth/2)+'px';const cur=mbtn(mode);if(cur){PILL.style.setProperty('--pw',cur.offsetWidth+'px');TRK.scrollLeft=cur.offsetLeft+cur.offsetWidth/2-TRK.clientWidth/2}}
+  function centerMode(b,smooth){if(!b)return;const left=b.offsetLeft+b.offsetWidth/2-TRK.clientWidth/2;try{TRK.scrollTo({left,behavior:smooth&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)?'smooth':'auto'})}catch(_){TRK.scrollLeft=left}}
+  function nearestMode(){const mid=TRK.scrollLeft+TRK.clientWidth/2;let best=null,bd=1e9;TRK.querySelectorAll('button').forEach(b=>{const dd=Math.abs(b.offsetLeft+b.offsetWidth/2-mid);if(dd<bd){bd=dd;best=b}});return best}
+  function showHint(t){clearTimeout(hintT);if(!t){HINT.classList.remove('on');return}HINT.textContent=t;HINT.classList.add('on');hintT=setTimeout(()=>HINT.classList.remove('on'),3200)}
+  function slomoFps(on){if(!track||!track.applyConstraints)return;try{track.applyConstraints({frameRate:{ideal:on?60:30}}).then(()=>{if(!on||mode!=='slo')return;let fr=0;try{fr=(track.getSettings&&track.getSettings().frameRate)||0}catch(_){}showHint(fr>=50?'Capturing at '+Math.round(fr)+' fps. Plays back at half speed.':'This camera runs at '+(Math.round(fr)||30)+' fps, so slow motion will look less smooth.')}).catch(()=>{})}catch(_){}}
+  function setMode(k){if(!MODES[k]||(rec&&rec.state==='recording'))return;const was=mode;mode=k;
+    d.classList.toggle('photo',isStill());d.classList.toggle('portrait',mode==='portrait');d.classList.toggle('lapse',mode==='lapse');d.classList.toggle('slo',mode==='slo');
+    TRK.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.m===k)));
+    const b=mbtn(k);if(b)PILL.style.setProperty('--pw',b.offsetWidth+'px');
+    REC.setAttribute('aria-label',isStill()?'Take photo':'Start recording');
+    if(was!==k){try{window.LGTT&&LGTT.haptic&&LGTT.haptic('tap')}catch(_){}
+      if(was==='slo')slomoFps(false);
+      if(k==='slo')slomoFps(true);else showHint(MODES[k].hint||'')}}
+  TRK.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const b=nearestMode();if(b&&b!==lastBtn){lastBtn=b;setMode(b.dataset.m)}})},{passive:true});
+  window.addEventListener('resize',layoutModes);
+  setTimeout(layoutModes,0);setTimeout(layoutModes,350);
+  /* Portrait: the web gives no depth data, so this is an honest soft-focus effect: a sharp oval in the centre, blurred surroundings. */
+  function softBackground(src){
+    const w=src.width,h=src.height,mk=(a,b)=>{const c=document.createElement('canvas');c.width=Math.max(2,Math.round(a));c.height=Math.max(2,Math.round(b));return c};
+    let cur=src;for(const k of [4,8,14]){const t=mk(w/k,h/k),tx=t.getContext('2d');tx.imageSmoothingEnabled=true;tx.imageSmoothingQuality='high';tx.drawImage(cur,0,0,t.width,t.height);cur=t}
+    const out=mk(w,h),ox=out.getContext('2d');ox.imageSmoothingEnabled=true;ox.imageSmoothingQuality='high';ox.drawImage(cur,0,0,w,h);
+    const m=mk(w,h),mx=m.getContext('2d');mx.drawImage(src,0,0);mx.globalCompositeOperation='destination-in';mx.save();mx.translate(w/2,h*.46);mx.scale(w*.42,h*.34);
+    const g=mx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'#000');g.addColorStop(.62,'#000');g.addColorStop(1,'rgba(0,0,0,0)');mx.fillStyle=g;mx.fillRect(-4,-4,8,8);mx.restore();
+    ox.drawImage(m,0,0);return out}
+    function begin(){
     if(!stream)return;if(!window.MediaRecorder){msg('',"<b>Recording isn't supported in this browser</b><div class=\"bmn-cam-fb\">"+(typeof opts.onGallery==='function'?'<button type="button" class="pri" data-gal>Choose from library</button>':'')+'<button type="button" data-nat>Use the phone camera</button></div>');return}
     chunks=[];const type=pick(),opts={videoBitsPerSecond:4e6};if(type)opts.mimeType=type;
     try{rec=new MediaRecorder(stream,opts)}catch(_){try{rec=new MediaRecorder(stream)}catch(e2){msg('Recording is not supported on this device.');return}}
     rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-    rec.onstop=()=>{const mt=String(rec.mimeType||type||'video/mp4').split(';')[0],ext=mt.indexOf('mp4')>-1?'mp4':'webm';review(new File(chunks,'bmn-recording-'+Date.now()+'.'+ext,{type:mt}),'video')};
+    const preset=MODES[mode]&&MODES[mode].speed&&STUDIO?{speed:MODES[mode].speed,mute:!!MODES[mode].mute,mode}:null;
+    rec.onstop=()=>{const mt=String(rec.mimeType||type||'video/mp4').split(';')[0],ext=mt.indexOf('mp4')>-1?'mp4':'webm',f=new File(chunks,'bmn-recording-'+Date.now()+'.'+ext,{type:mt});if(preset)f.bmnPreset=preset;review(f,'video')};
     rec.start(500);d.classList.add('rec');REC.setAttribute('aria-label','Stop recording');t0=Date.now();T.textContent='0:00';
     timer=setInterval(()=>{const sec=(Date.now()-t0)/1000;T.textContent=Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0');REC.style.setProperty('--p',Math.min(100,sec/maxSec()*100).toFixed(1));if(sec>=maxSec())end()},200)}
   function end(){clearInterval(timer);d.classList.remove('rec');REC.style.setProperty('--p',0);REC.setAttribute('aria-label','Start recording');if(rec&&rec.state!=='inactive')rec.stop()}
@@ -11035,12 +11086,13 @@ function openCamera(onFile,opts){
     $('.bmn-cam-review').hidden=false;stopStream()}
   function photo(){
     if(!video.videoWidth){msg('The camera is not ready yet.');return}
-    const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;const x=c.getContext('2d');
+    let c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;const x=c.getContext('2d');
     if(facing==='user'){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(video,0,0,c.width,c.height);
+    if(mode==='portrait'){try{c=softBackground(c)}catch(_){}}
     c.toBlob(b=>{if(!b){msg('Could not capture the photo.');return}review(new File([b],'bmn-photo-'+Date.now()+'.jpg',{type:'image/jpeg'}),'photo')},'image/jpeg',.92)}
   function shutter(){
     if(counting)return;
-    if(mode==='photo'){return withTimer(photo)}
+    if(isStill()){return withTimer(photo)}
     if(rec&&rec.state==='recording'){end();return}
     withTimer(begin)}
   function withTimer(fn){
@@ -11053,7 +11105,7 @@ function openCamera(onFile,opts){
     if('fl' in b.dataset){torch=!torch;try{track.applyConstraints({advanced:[{torch}]}).catch(()=>{torch=false})}catch(_){}b.style.opacity=torch?'1':'.7';return}
     if('fit' in b.dataset){const c=fitVideo();fitMode=c?'fill':'fit';fitVideo();return}
     if('tm' in b.dataset){timerSecs=timerSecs===0?3:timerSecs===3?10:0;b.querySelector('.bmn-cam-tml').textContent=timerSecs?timerSecs+'s':'Off';b.setAttribute('aria-label','Timer '+(timerSecs?timerSecs+' seconds':'off'));return}
-    if('m' in b.dataset){if(rec&&rec.state==='recording')return;mode=b.dataset.m;d.classList.toggle('photo',mode==='photo');d.querySelectorAll('[data-m]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));REC.setAttribute('aria-label',mode==='photo'?'Take photo':'Start recording');return}
+    if('m' in b.dataset){if(rec&&rec.state==='recording')return;setMode(b.dataset.m,true);centerMode(b,true);return}
     if('z' in b.dataset){setZoom(Number(b.dataset.z));return}
     if('r' in b.dataset){shutter();return}
     if('nat' in b.dataset){$('.bmn-cam-nat').click();return}

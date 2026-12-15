@@ -37,7 +37,7 @@
   function emit() { try { window.dispatchEvent(new CustomEvent('bmn-perf-level', { detail: { level: level, mode: mode } })); } catch (e) {} }
   function pauseBackground() { var n = 0; (function t() { if (window.BMNBackground && BMNBackground.pause) { try { level >= 1 ? BMNBackground.pause() : BMNBackground.resume(); } catch (e) {} } else if (n++ < 40) setTimeout(t, 250); })(); }
   function apply() { root.classList.toggle('bmn-fx-1', level >= 1); root.classList.toggle('bmn-fx-2', level >= 2); root.setAttribute('data-bmn-perf', String(level)); pauseBackground(); emit(); }
-  function setLevel(l, why) { l = Math.max(0, Math.min(2, l)); if (l === level) return; level = l; if (mode === 'auto') ls.s(LV_KEY, JSON.stringify({ l: l, t: Date.now(), why: why || '' })); apply(); }
+  function setLevel(l, why, temp) { l = Math.max(0, Math.min(2, l)); if (l === level) return; level = l; if (mode === 'auto' && !temp) ls.s(LV_KEY, JSON.stringify({ l: l, t: Date.now(), why: why || '' })); apply(); }
   apply();
 
   // scrolling flag: any scroller (capture) -> heavy per-frame effects skip while the finger is moving the feed
@@ -69,12 +69,18 @@
   /* Stage 1A: expose tab visibility as a class so CSS can pause decorative infinite animations while the tab is hidden. */
   function tabFlag() { root.classList.toggle('bmn-tab-hidden', !!document.hidden); }
   tabFlag();
+  /* Long-session cool-down: phones heat up long before they drop frames, so the frame monitor alone reacts too late. After 10 minutes of
+     visible time in auto mode the decorative per-frame effects (animated background, dock refraction, lens canvas) are switched off for the
+     rest of THIS session. Nothing is remembered; the core glass look stays. Switch off with ?perf=full. */
+  var fgSec = 0, COOL_AFTER = 600;
+  setInterval(function () { if (document.hidden || mode !== 'auto') return; fgSec += 30; if (fgSec >= COOL_AFTER && level < 1) setLevel(1, 'long-session', true); }, 30000);
   document.addEventListener('visibilitychange', function () { last = 0; samples = []; tabFlag(); });
   timer = setTimeout(begin, 2000);
 
   window.BMN_PERF = {
     level: function () { return level; }, mode: function () { return mode; },
-    skipHeavy: function () { return level >= 1; },          // decorative per-frame canvas work
+    skipHeavy: function () { return level >= 1; },
+    cooled: function () { return fgSec >= COOL_AFTER; }, _fastForward: function (sec) { fgSec += sec; if (mode === 'auto' && fgSec >= COOL_AFTER && level < 1) setLevel(1, 'long-session', true); },          // decorative per-frame canvas work
     scrolling: function () { return Date.now() < scrollUntil; },
     setMode: function (m) { if (m !== 'auto' && m !== 'full' && m !== 'saver') return false; mode = m; ls.s(MODE_KEY, m); ls.d(LV_KEY); level = m === 'saver' ? 2 : 0; if (m === 'auto' && (lowEnd || reduced)) level = 1; apply(); samples = []; bad = 0; born = Date.now(); windowsRun = 0; schedule(); return true; },
     stats: function () { return { level: level, mode: mode, lowEnd: !!lowEnd, reducedPrefs: reduced, windows: stats.windows, lastP75: stats.lastP75, lastFps: stats.lastFps }; }

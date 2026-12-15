@@ -1957,16 +1957,17 @@
       if (e.pointerType === 'mouse' || e.button > 0) return;
       var el = e.target.closest('.bm-msg[data-id]'); if (!el || e.target.closest('a,.bm-rx,.bm-quote,.bm-imgbtn[data-hold]')) { g = null; return; }
       if (e.clientX - R.root.getBoundingClientRect().left <= BACK_EDGE) { g = null; return; }
-      g = { el: el, id: el.dataset.id, x: e.clientX, y: e.clientY, dx: 0, mode: '', done: false };
-      clearLP(); if (!S.sel) lpT = setTimeout(function () { if (g && g.mode === '') { g.mode = 'lp'; S.suppress = true; openCtx(g.id, g.el); } }, 460);
+      g = { el: el, id: el.dataset.id, x: e.clientX, y: e.clientY, dx: 0, mode: '', done: false, hold: null };
+      clearLP(); if (g.hold) g.hold.cancel();
+      if (!S.sel) { var M0 = window.BMNMotion; g.hold = M0 && M0.hold ? M0.hold($('.bm-bub', el) || el) : null; lpT = setTimeout(function () { if (g && g.mode === '') { g.mode = 'lp'; S.suppress = true; if (g.hold) g.hold.commit(); openCtx(g.id, g.el); } }, 460); }
     }, { passive: true });
     R.msgs.addEventListener('pointermove', function (e) {
       if (!g || g.done) return;
       var dx = e.clientX - g.x, dy = e.clientY - g.y;
       if (g.mode === '') {
-        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { g.done = true; clearLP(); return; }
-        if (dx > 12 && dx > Math.abs(dy) * 1.4 && !S.sel && canReplyHere()) { g.mode = 'swipe'; clearLP(); try { R.msgs.setPointerCapture(e.pointerId); } catch (_) {} }
-        else if (Math.abs(dx) > 12) { g.done = true; clearLP(); return; }
+        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { g.done = true; clearLP(); if (g.hold) g.hold.cancel(); return; }
+        if (dx > 12 && dx > Math.abs(dy) * 1.4 && !S.sel && canReplyHere()) { g.mode = 'swipe'; clearLP(); if (g.hold) g.hold.cancel(); try { R.msgs.setPointerCapture(e.pointerId); } catch (_) {} }
+        else if (Math.abs(dx) > 12) { g.done = true; clearLP(); if (g.hold) g.hold.cancel(); return; }
       }
       if (g.mode === 'swipe') {
         g.dx = Math.max(0, Math.min(dx, 96)); var bub = $('.bm-col', g.el); if (bub) bub.style.transform = 'translateX(' + (g.dx * 0.8) + 'px)';
@@ -1975,7 +1976,7 @@
       }
     }, { passive: true });
     var endMsg = function () {
-      clearLP(); if (!g) return;
+      clearLP(); if (!g) return; if (g.hold && g.mode !== 'lp') g.hold.cancel();
       if (g.mode === 'swipe') {
         var bub = $('.bm-col', g.el); if (bub) { bub.style.transition = reduce ? '' : 'transform .22s cubic-bezier(.32,.72,0,1)'; bub.style.transform = ''; setTimeout(function () { bub.style.transition = ''; }, 260); }
         g.el.classList.remove('swiping'); S.suppress = true; setTimeout(function () { S.suppress = false; }, 350);
@@ -1985,7 +1986,7 @@
     };
     R.msgs.addEventListener('pointerup', endMsg); R.msgs.addEventListener('pointercancel', endMsg);
     R.msgs.addEventListener('contextmenu', function (e) { var el = e.target.closest('.bm-msg[data-id]'); if (!el) return; e.preventDefault(); openCtx(el.dataset.id, el); });
-    R.msgs.addEventListener('scroll', function () { clearLP(); });
+    R.msgs.addEventListener('scroll', function () { clearLP(); if (g && g.hold && g.mode !== 'lp') g.hold.cancel(); });
 
     /* ---- conversation rows ---- */
     var sw = null, openSw = null, lp2 = 0;
@@ -1999,18 +2000,19 @@
       if (openSw && openSw !== el && !e.target.closest('.bm-swb')) closeSw();
       if (e.target.closest('.bm-swb')) return;
       sw = { el: el, x: e.clientX, y: e.clientY, base: el === openSw ? -swW(el) : 0, mode: '', pos: 0 };
-      clearTimeout(lp2); lp2 = setTimeout(function () { if (sw && sw.mode === '') { sw.mode = 'lp'; S.suppress = true; haptic('tap'); rowMenu(el.dataset.key); } }, 520);
+      clearTimeout(lp2); var M1 = window.BMNMotion; sw.hold = M1 && M1.hold ? M1.hold($('.bm-row', el) || el, { depth: .97 }) : null;
+      lp2 = setTimeout(function () { if (sw && sw.mode === '') { sw.mode = 'lp'; S.suppress = true; haptic('tap'); if (sw.hold) sw.hold.commit(); rowMenu(el.dataset.key); } }, 520);
     }, { passive: true });
     R.rows.addEventListener('pointermove', function (e) {
       if (!sw) return; var dx = e.clientX - sw.x, dy = e.clientY - sw.y;
       if (sw.mode === '') {
-        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { clearTimeout(lp2); sw = null; return; }
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) { sw.mode = 'drag'; clearTimeout(lp2); try { R.rows.setPointerCapture(e.pointerId); } catch (_) {} S.suppress = true; }
+        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { clearTimeout(lp2); if (sw.hold) sw.hold.cancel(); sw = null; return; }
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) { sw.mode = 'drag'; clearTimeout(lp2); if (sw.hold) sw.hold.cancel(); try { R.rows.setPointerCapture(e.pointerId); } catch (_) {} S.suppress = true; }
       }
       if (sw.mode === 'drag') { var W = swW(sw.el); sw.pos = Math.max(-W - 28, Math.min(88, sw.base + dx)); setX(sw.el, sw.pos, false); }
     }, { passive: true });
     var endRow = function () {
-      clearTimeout(lp2); if (!sw) return;
+      clearTimeout(lp2); if (!sw) return; if (sw.hold && sw.mode !== 'lp') sw.hold.cancel();
       if (sw.mode === 'drag') {
         var W = swW(sw.el), key = sw.el.dataset.key, el = sw.el;
         if (sw.pos > 64) { setX(el, 0, true); openSw = null; rowAction(key, 'pin'); }
@@ -2021,7 +2023,7 @@
       sw = null;
     };
     R.rows.addEventListener('pointerup', endRow); R.rows.addEventListener('pointercancel', endRow);
-    R.rows.addEventListener('scroll', function () { clearTimeout(lp2); }, true);
+    R.rows.addEventListener('scroll', function () { clearTimeout(lp2); if (sw && sw.hold && sw.mode !== 'lp') sw.hold.cancel(); }, true);
     R.rows.addEventListener('contextmenu', function (e) { var el = e.target.closest('.bm-sw'); if (!el) return; e.preventDefault(); rowMenu(el.dataset.key); });
 
     /* ---- swipe right to go back (touch / pen), the conversation follows the finger ----
