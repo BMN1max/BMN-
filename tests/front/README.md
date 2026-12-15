@@ -53,3 +53,15 @@ DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_auth
 DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_banner_glass.js       # Liquid Glass in-app banner: drop, drag, tap, auto-hide, reduced motion, push invitation card (SHOT_DIR=... saves screenshots)
 DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_profile_spotlight.js  # Spotlight events + pictures on the search page; followers/following/likes, avatar and cover on everyone's profile (19 checks)
 ```
+
+Added in the camera / editor / press-and-hold / sound / heat phase (all Chromium emulation, none on a real phone):
+
+```
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_camera_modes.js    # Glass mode carousel in the + camera: order, default, pill morph, tap + touch swipe, slo-mo/time-lapse presets reach the Studio, portrait soft focus on real pixels (32 checks; SHOT_DIR=... saves screenshots)
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_studio_tools.js    # Editor Tools tab: mirror/flip, fades, sharpen/vignette/grain, colour-key remove background, stickers, freeze frame, speeds, baked photo (46 checks)
+tests/front/run.sh t_press_hold.js                                                                # Bubble / row sink-pop-spring on long press, cancel on scroll, reduced motion (iPhone + Android profiles, 30 checks)
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_audio_leak.js        # No audible video/audio on 13 pages once the For You feed is left (15 checks, includes a sensitivity check)
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_perf_heat.js         # Decoder count, idle wake-ups, long-session cool-down, "Cool & light mode" switch (8 checks)
+```
+
+`t_studio_tools.js` writes its own small PNG fixtures to the system temp folder. GPU load and temperature cannot be measured in this setup.
