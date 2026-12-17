@@ -2125,6 +2125,12 @@ body.community-mode #bmnProfileV2.bmn-founder-profile .bmn-profile-menu{border-c
 <style id="bmn-discover-search-repair">#bmnDiscoverResults{display:grid;gap:8px;margin:4px 0 18px}.bmn-discover-result{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:13px 14px;border:1px solid var(--clear-glass-border);border-radius:16px;background:var(--clear-glass-bg);color:var(--fg);font:inherit;cursor:pointer}.bmn-discover-result>span:first-child{display:flex;align-items:center;gap:8px}.bmn-discover-result strong{font-size:12px}.bmn-discover-result small{font-size:10px;color:var(--muted)}.bmn-discover-result-caption{font-size:12px;line-height:1.45;color:var(--muted)}.bmn-discover-result-count{margin:4px 2px;font-size:11px;color:var(--muted)}.bmn-discover-creator{min-height:42px}</style>
 <style id="bmn-action-sheet-visibility-repair">html.bmn-community-app body>#bmnActionSheetHost{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;position:fixed!important;inset:0!important;z-index:2147482500!important}html.bmn-community-app body>#bmnActionSheetHost #bmn-action-backdrop.open{display:block!important;visibility:visible!important;pointer-events:auto!important}html.bmn-community-app body>#bmnActionSheetHost #bmn-action-sheet.open{display:block!important;visibility:visible!important;pointer-events:auto!important}html.bmn-community-app body>#bmnActionSheetHost #bmn-action-sheet:not(.open){pointer-events:none!important}</style>
 <script src="/bmn-perf.js"></script>
+<script src="/bmn-media-guard.js"></script>
+<script src="/bmn-i18n.js"></script>
+<script src="/bmn-tour.js"></script>
+<link rel="stylesheet" href="/bmn-refract.css">
+<script src="/bmn-refract.js"></script>
+<script>/* signed-in members: the repost buttons and the Reposts tab load their state from public.post_reposts */(function(){var n=0,t=setInterval(function(){n++;try{if(window.bmnSession&&window.LGTT&&window.LGTT.loadReposts){clearInterval(t);window.LGTT.loadReposts()}}catch(e){}if(n>40)clearInterval(t)},1500)})();</script>
 <script id="bmn-liquid-switch">/* BMN Liquid layer switch: ?liquid=off turns bmn-liquid.css off (remembered), ?liquid=on turns it back on. Default on. */(function(){var r=document.documentElement;try{var q=/[?&]liquid=(on|off)(&|$)/.exec(location.search);if(q)localStorage.setItem('bmn-liquid',q[1]);if(localStorage.getItem('bmn-liquid')!=='off')r.classList.add('bmn-lq')}catch(e){r.classList.add('bmn-lq')}})();</script>
 <link rel="stylesheet" href="/bmn-liquid.css">
 <link rel="stylesheet" href="/bmn-liquid-surfaces.css">
@@ -5182,7 +5188,7 @@ html:root body.community-mode[data-app-screen="home"] #community .post-preview.h
 html:root body.community-mode #community .community-post.bmn-squeeze{scale:.98;border-radius:26px!important;overflow:hidden}
 
 /* ---- 5. Spring press feedback on every button ---- */
-.bmn-press{scale:.88;transition:scale .11s cubic-bezier(.2,.8,.4,1)}
+.bmn-press{}
 .bmn-spring{animation:bmnSpringBack .66s cubic-bezier(.22,1,.36,1) both}
 @keyframes bmnSpringBack{0%{scale:.88}28%{scale:1.1 .94}52%{scale:.97 1.03}76%{scale:1.02 .99}100%{scale:1}}
 @media (prefers-reduced-motion:reduce){.bmn-press{scale:.96}.bmn-spring{animation:none}}
@@ -5374,12 +5380,7 @@ document.addEventListener('dragstart',e=>{if(e.target&&e.target.closest&&e.targe
 /* ============ F. Spring press feedback ============ */
 const WOB='button,[role="button"],.pill,.backend-btn,.platform-filter,.post-action,.dock-create,.bmn-story,.close-btn,.swatch,.bmn-row,.bmn-oauth-button';
 let wobEl=null;
-document.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'&&e.button!==0)return;
-  const b=e.target.closest&&e.target.closest(WOB);if(!b||b.disabled)return;
-  if(wobEl&&wobEl!==b)wobEl.classList.remove('bmn-press');
-  wobEl=b;b.classList.remove('bmn-spring');b.classList.add('bmn-press');
-},{capture:true,passive:true});
+/* retired: the one press feel now lives in bmn-motion.js (small controls only, starts after 70 ms, one smooth settle, no wobble, rows and messages stay still) */
 function wobRelease(){
   if(!wobEl)return;const b=wobEl;wobEl=null;b.classList.remove('bmn-press');
   if(reduce.matches)return;void b.offsetWidth;b.classList.add('bmn-spring');
@@ -5542,16 +5543,16 @@ ctx.addEventListener('click',e=>{
   else if(act==='delete'){postEl(id)?.querySelector('.bmn-delete')?.click()}
 });
 
-/* ============ K. Repost (real, backed by a `reposts` table) ============ */
+/* ============ K. Repost (real, backed by public.post_reposts) ============ */
 window.bmnRepostPost=async function(id){
   if(!ensureAuth('Sign in to repost.'))return;
   const sb=window.bmnSupabase,me=window.bmnSession.user.id,rec=postById(id);
   if(rec&&rec.user_id===me){toast("You can't repost your own video.");return}
   try{
-    const {error}=await sb.from('reposts').insert({user_id:me,post_id:id});
+    const {error}=await sb.from('post_reposts').insert({user_id:me,post_id:id});
     if(error){
       if(error.code==='23505'){toast('You already reposted this video.');return}
-      if(/reposts|schema cache|PGRST205|42P01|does not exist/i.test(String(error.message||'')+String(error.code||''))){toast('Reposts are not switched on for this server yet.',3600);return}
+      if(/post_reposts|schema cache|PGRST205|42P01|does not exist/i.test(String(error.message||'')+String(error.code||''))){toast('Reposts are not available right now. Try again later.',3600);return}
       throw error;
     }
     ;
@@ -5731,7 +5732,7 @@ document.addEventListener('click',e=>{
 
 /* ============ N. Offline synchronisation ============ */
 const QKEY='bmn-offline-queue-v1',CKEY='bmn-offline-cache-index-v1';
-const QTABLES=new Set(['likes','comments','follows','messages','notifications','profiles','reposts','posts']);
+const QTABLES=new Set(['likes','comments','follows','messages','notifications','profiles','post_reposts','posts']);
 const CTABLES=new Set(['posts','profiles']);
 const WRITE=new Set(['insert','update','delete','upsert']);
 let queue=safe(()=>JSON.parse(localStorage.getItem(QKEY)||'[]'));if(!Array.isArray(queue))queue=[];
@@ -7256,6 +7257,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
           act('comment', 'comment', countOf(p, 'comments'), 'lgtt-is-cmt', false, 'Comments') +
           act('save', 'bookmark', countOf(p, 'saves'), 'lgtt-is-save', saved, 'Save to favourites', true) +
           act('share', 'share', countOf(p, 'shares'), 'lgtt-is-share', false, 'Share') +
+          (u.me ? '' : act('repost', 'repeat', null, 'lgtt-is-repost', !!S.reposted[baseId(p.id)], 'Repost to your profile', true)) +
           '<div class="lgtt-disc" aria-hidden="true">' + avatar(u) + '</div>' +
         '</div>' +
         '<div class="lgtt-prog" data-nodrag role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="lgtt-prog-track"><div class="lgtt-prog-fill"></div><div class="lgtt-prog-thumb"></div></div><span class="lgtt-prog-time">0:00</span></div>'; /* BMN front: real duration appears once the video reports it */
@@ -7269,7 +7271,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     function act(name, icon, count, cls, on, label, fillable) {
       return '<div class="lgtt-act"><button type="button" class="lgtt-btn lgtt-round lgtt-lg lgtt-act-btn ' + cls + (on ? ' on' : '') + '" data-act="' + name + '"' +
         (name === 'like' ? ' data-haptic="none"' : '') + ' aria-label="' + label + '"' + (fillable ? ' aria-pressed="' + (on ? 'true' : 'false') + '"' : '') + '>' + ico(icon) + '</button>' +
-        '<span class="lgtt-act-n' + (count == null ? ' is-word' : '') + '" data-n="' + name + '">' + (count == null ? ({ like: 'Like', comment: 'Comment', save: 'Save', share: 'Share' }[name] || '') : fmt(count)) + '</span></div>'; /* BMN front: a word, not a dash, when no real counter exists */
+        '<span class="lgtt-act-n' + (count == null ? ' is-word' : '') + '" data-n="' + name + '">' + (count == null ? ({ like: 'Like', comment: 'Comment', save: 'Save', share: 'Share', repost: 'Repost' }[name] || '') : fmt(count)) + '</span></div>'; /* BMN front: a word, not a dash, when no real counter exists */
     }
     /** Refresh counters/state of every slide that shows this post (clones share state). */
     function syncPost(b) {
@@ -7279,6 +7281,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         set('like', countOf(p, 'likes')); set('comment', countOf(p, 'comments')); set('save', countOf(p, 'saves')); set('share', countOf(p, 'shares'));
         const lb = $('[data-act="like"]', s), sb = $('[data-act="save"]', s);
         lb.classList.toggle('on', liked); lb.setAttribute('aria-pressed', liked); sb.classList.toggle('on', saved); sb.setAttribute('aria-pressed', saved);
+        const rb = $('[data-act="repost"]', s); if (rb) { const ro = !!S.reposted[b]; rb.classList.toggle('on', ro); rb.setAttribute('aria-pressed', ro); const rn = $('[data-n="repost"]', s); if (rn) rn.textContent = ro ? 'Reposted' : 'Repost'; }
       });
     }
 
@@ -7509,6 +7512,20 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       haptic(S.saved[b] ? 'success' : 'tap'); toast(S.saved[b] ? 'Saved on this device' : 'Removed from this device', 'bookmark');
       slideOfBase(b).forEach(s => wobble($('[data-act="save"]', s), { amp: 1.3, rot: 4 }));
     }
+    async function toggleRepost(p) {
+      const b = baseId(p.id);
+      if (!window.bmnSession) { if (window.requestCommunityAuth) window.requestCommunityAuth('repost'); return; }
+      const on = !!S.reposted[b];
+      const ok = on ? await (window.bmnUnrepostReal && window.bmnUnrepostReal(b)) : await (window.bmnRepostReal && window.bmnRepostReal(b));
+      if (!ok) return;
+      on ? delete S.reposted[b] : (S.reposted[b] = 1); save(); syncPost(b); haptic(on ? 'tap' : 'success');
+      slideOfBase(b).forEach(s => wobble($('[data-act="repost"]', s), { amp: 1.3, rot: 4 }));
+    }
+    /* on sign-in the Reposts tab and the button states come from the server (public.post_reposts), not only from this device */
+    async function loadReposts() {
+      if (!window.bmnSession || !window.bmnMyReposts) return; const ids = await window.bmnMyReposts(); if (!ids) return;
+      const next = {}; ids.forEach(i => { next[i] = 1; }); S.reposted = next; save(); try { refreshAll(); } catch (_) {} if (ST.view === 'profile') { try { Profile.render(Profile.id()); } catch (_) {} }
+    }
     function follow(uid) {
       const was = !!S.follows[uid]; was ? delete S.follows[uid] : (S.follows[uid] = 1); save();
       haptic(was ? 'tap' : 'success');
@@ -7589,7 +7606,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     }
 
     return {
-      bind, build, setMode, go, jump, restart, startClock, stopClock, applyPlayback, togglePlay, setLike, toggleSave, follow, notInterested, syncPost, refreshCounts, refreshAll, isBlocked, activeVid: () => (slides[idx] && slides[idx].vid) || null,
+      bind, build, setMode, go, jump, restart, startClock, stopClock, applyPlayback, togglePlay, setLike, toggleSave, toggleRepost, loadReposts, follow, notInterested, syncPost, refreshCounts, refreshAll, isBlocked, activeVid: () => (slides[idx] && slides[idx].vid) || null,
       mode: () => mode, idx: () => idx, cur: () => slides[idx] || null, slideOfBase,
       onLayersChanged() { applyPlayback(); },
       layout, relayout() { H = R.Feed.clientHeight || H; layout(); },
@@ -7743,6 +7760,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       R.ShareActions.innerHTML =
         '<button type="button" class="lgtt-btn' + (S.saved[b] ? ' on' : '') + '" data-sa="save">' + ico('bookmark') + (S.saved[b] ? 'Saved' : 'Favourite') + '</button>' +
         '<button type="button" class="lgtt-btn' + (S.reposted[b] ? ' on' : '') + '" data-sa="repost">' + ico('repeat') + (S.reposted[b] ? 'Reposted' : 'Repost') + '</button>' +
+        '<button type="button" class="lgtt-btn" data-sa="download">' + ico('download') + 'Download video</button>' +
         '<button type="button" class="lgtt-btn" data-sa="ni">' + ico('eyeoff') + 'Not interested</button>' +
         '<button type="button" class="lgtt-btn" data-sa="report">' + ico('flag') + 'Report</button>';
       R.ShareSend.hidden = sel.size === 0;
@@ -7764,7 +7782,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       R.ShareActions.addEventListener('click', e => {
         const b = e.target.closest('[data-sa]'); if (!b) return; const a = b.dataset.sa, base = baseId(post.id);
         if (a === 'save') { Feed.toggleSave(post); render(); }
-        else if (a === 'repost') { if (!window.bmnSession) { closeLayer(R.Share); if (window.requestCommunityAuth) window.requestCommunityAuth('repost'); return; } window.bmnRepostReal(base).then(ok => { if (ok) { S.reposted[base] = 1; save(); haptic('success'); render(); } }); }
+        else if (a === 'repost') { if (!window.bmnSession) { closeLayer(R.Share); if (window.requestCommunityAuth) window.requestCommunityAuth('repost'); return; } Feed.toggleRepost(post).then(() => render()); }
+        else if (a === 'download') { if (!post.src) { toast('No video file is available to download', 'info'); return; } if (window.bmnSaveVideo) window.bmnSaveVideo(post.src, post.id); else toast('Download is not ready yet', 'info'); }
         else if (a === 'ni') { closeLayer(R.Share); Feed.notInterested(Feed.cur()); }
         else if (a === 'report') { closeLayer(R.Share); Confirm.ask('Report this video?', 'We will review it against the community guidelines. You will not be identified.', 'Report', () => window.bmnReportReal(base), true); }
       });
@@ -7801,7 +7820,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         { label: 'Playback speed · 0.5×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 0.5; v.play().catch(() => {}); toast('Playback speed 0.5×', 'play'); } } },
         { label: 'Playback speed · 1×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 1; v.play().catch(() => {}); toast('Playback speed 1×', 'play'); } } },
         { label: 'Playback speed · 2×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 2; v.play().catch(() => {}); toast('Playback speed 2×', 'play'); } } },
-        { label: 'Download video / Save to Photos', icon: 'download', fn: () => { if (!p.src) return toast('No video file is available to download', 'info'); if (window.bmnSaveVideo) window.bmnSaveVideo(p.src, p.id); } },
+        { label: S.reposted[b] ? 'Remove repost' : 'Repost to your profile', icon: 'repeat', fn: () => Feed.toggleRepost(p) },
+        { label: 'Download video', icon: 'download', fn: () => { if (!p.src) return toast('No video file is available to download', 'info'); if (window.bmnSaveVideo) window.bmnSaveVideo(p.src, p.id); } },
         { label: 'Copy link', icon: 'link', fn: () => copyText(postUrl(p)).then(() => toast('Link copied', 'link')) },
         { label: 'Share…', icon: 'share', fn: () => Share.open(p) },
         '-',
@@ -8167,7 +8187,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         (ownerProf ? '<p class="bp-roles">' + (window.bmnCreatorMarkSVG ? window.bmnCreatorMarkSVG() : '') + '<span>Creator</span><i>·</i><span>Editor</span><i>·</i><span>Storyteller</span></p>' : '') +
         ((u.bio || '').trim() ? '<p class="lgtt-bio bp-bio">' + esc(u.bio).replace(/\n/g, '<br>') + '</p>' : '') +
         (facts ? '<div class="bp-facts">' + facts + '</div>' : '') +
-        (ownerProf ? '' : '<div class="lgtt-stats bp-stats"><button type="button" class="lgtt-stat" data-stat><b data-to="' + nFollowing + '">0</b><span>Following</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + followers + '">0</b><span>Followers</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + nLikes + '">0</b><span>Likes</span></button></div>') +
+        ('<div class="lgtt-stats bp-stats"><button type="button" class="lgtt-stat" data-stat><b data-to="' + nFollowing + '">0</b><span>Following</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + followers + '">0</b><span>Followers</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + nLikes + '">0</b><span>Likes</span></button></div>') +
         '<div class="lgtt-prof-actions bp-actions">' + (u.me
           ? '<button type="button" class="lgtt-btn lgtt-pill bp-primary" data-act="edit-profile">' + ico('edit') + 'Edit profile</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="share-profile">' + ico('share') + 'Share profile</button>'
           : '<button type="button" class="lgtt-btn lgtt-pill bp-primary' + (f ? '' : ' lgtt-primary') + '" data-act="follow" data-u="' + u.id + '">' + ico(f ? 'usercheck' : 'userplus') + (f ? 'Following' : 'Follow') + '</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="message" data-u="' + u.id + '">' + ico('mail') + 'Message</button>') +
@@ -8270,14 +8290,14 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         { theme: true },
         { h: 'Motion & feel', rows: [T('haptics', 'vibrate', '#b18cff', '#58aaff', 'Haptic feedback', HAS_VIBRATE ? 'Short pulses on taps, double pulse on likes' : 'This browser has no Vibration API (iOS Safari) — a subtle visual pulse is used instead'), T('wobble', 'zap', '#59f1e6', '#58aaff', 'Glass wobble', 'Springy physical motion on glass panels'), T('reduceMotion', 'eyeoff', '#8a93b8', '#5a6290', 'Reduce motion', 'Calmer animations everywhere')] },
         { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
-        { h: 'Language', rows: [NA(O('language', 'globe', '#b18cff', '#58aaff', 'Language', 'BMN is shown in English. This choice is saved but changes nothing yet.', ['English', 'Pidgin', 'Yoruba']))] }
+        { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
       if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), NA(T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Videos have no caption tracks yet, so this switch changes nothing.'))] }];
       if (tab === 'data') return [
         { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
         { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
       ];
-      return [{ h: 'Support & about', rows: [L('help', 'info', '#59f1e6', '#58aaff', 'Help center', '', ''), L('policy', 'shield', '#3ddc84', '#59f1e6', 'Privacy center', '', ''), L('terms', 'info', '#58aaff', '#9b6bff', 'Terms and policies', '', ''), L('about', 'info', '#58aaff', '#59f1e6', 'About BMN', '', 'v18')] }];
+      return [{ h: 'Support & about', rows: [L('guides', 'info', '#ffd166', '#ff8a5c', 'Show the app guide again', 'Replay the app tour and the tips for each page.', ''), L('help', 'info', '#59f1e6', '#58aaff', 'Help center', '', ''), L('policy', 'shield', '#3ddc84', '#59f1e6', 'Privacy center', '', ''), L('terms', 'info', '#58aaff', '#9b6bff', 'Terms and policies', '', ''), L('about', 'info', '#58aaff', '#59f1e6', 'About BMN', '', 'v18')] }];
     }
     function rowHTML(r) {
       const ic = '<span class="lgtt-set-ic" style="--c1:' + r.c1 + ';--c2:' + r.c2 + '">' + ico(r.icon) + '</span>', txt = '<span class="lgtt-set-txt"><strong>' + esc(r.title) + (r.tag ? '<em class="bs-tag bs-tag-' + r.tagk + '">' + esc(r.tag) + '</em>' : '') + '</strong>' + (r.desc ? '<small>' + esc(r.desc) + '</small>' : '') + '</span>';
@@ -8329,6 +8349,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
  if (id === 'freespace') return window.bmnFreeSpace && window.bmnFreeSpace();
  if (id === 'help' || id === 'policy' || id === 'terms') return window.bmnInfoSheet && window.bmnInfoSheet(id);
  if (id === 'clear') return Confirm.ask('Reset app preferences?', 'This clears favourites, filters and local preferences on this device. Your account and posts are not touched.', 'Reset', () => { resetData(); toast('Preferences reset', 'check'); }, true);
+ if (id === 'guides') { return Confirm ? (window.BMNTour && (closeAllLayers(), setTimeout(() => window.BMNTour.replay(), 350))) : 0; }
+ if (id === 'language') return window.BMNI18n && window.BMNI18n.openPicker();
  if (id === 'pushtest') return window.BMNNotify && window.BMNNotify.test();
  if (id === 'about') return toast('BMN Community r18', 'info');
  }
@@ -8337,6 +8359,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       Stories.render(); Feed.build(Feed.mode()); render(); Profile.render(ME.id); Dm.badge(); haptic('success');
     }
     function bind() {
+      /* the row value and the section texts are rebuilt when the language changes (settings may be closed: render is cheap and guarded) */
+      window.addEventListener('bmn:lang', () => { try { render(); } catch (_) {} });
       $('#lgttSetTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (!b) return; haptic('select'); setTab(b.dataset.stab); });
       /* inside an area, the header back arrow returns to the settings home; from the home it closes settings as before */
       R.Settings.addEventListener('click', e => { const b = e.target.closest('.lgtt-over-h [data-act="close-layer"]'); if (!b || tab === 'hub') return; e.stopPropagation(); e.preventDefault(); haptic('tap'); setTab('hub'); }, true);
@@ -8494,6 +8518,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         case 'comment': post && Comments.open(post); break;
         case 'save': post && Feed.toggleSave(post); break;
         case 'share': post && Share.open(post); break;
+        case 'repost': post && Feed.toggleRepost(post); break;
         case 'follow': Feed.follow(a.dataset.u); break;
         case 'open-profile': Views.set('profile', a.dataset.u); break;
         case 'tag': Views.set('discover'); Discover.search('#' + a.dataset.tag); break;
@@ -8640,6 +8665,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     setUser(u) { if (u && u.id) U[u.id] = Object.assign({ hue: 210, followers: null, following: null, likes: null }, U[u.id] || {}, u); },
     refreshProfile() { if (ST.view === 'profile') Profile.render(Profile.id()); },
     patchCounts() { Feed.refreshAll(); },
+    loadReposts() { return Feed.loadReposts(); },
+    closeAll() { closeAllLayers(); },
     profileId: () => Profile.id(),
     audioState: () => ({ active: Feed.activeVid(), blocked: Feed.isBlocked(), sound: !!S.settings.sound }),
     setView: (v, u) => Views.set(v, u),
@@ -9103,7 +9130,7 @@ function installCreateBridge(){
 window.bmnInstallCreateBridge=installCreateBridge;
 
 /* ---------- Friends: keep existing real-data implementation, relabel Discover as Friends ---------- */
-function relabelFriends(){const d=$('#lgttDock [data-dock="discover"]');if(d){const label=d.querySelector('span');if(label&&label.textContent!=='Friends')label.textContent='Friends';const use=d.querySelector('use');if(use&&use.getAttribute('href')!=='#lgi-users')use.setAttribute('href','#lgi-users')}const title=$('#lgttDiscScroll .lgtt-page-h h2');if(title&&title.textContent!=='Friends')title.textContent='Friends'}
+function relabelFriends(){const d=$('#lgttDock [data-dock="discover"]');if(d){const label=d.querySelector('span');{const fl=window.BMNI18n?window.BMNI18n.t('Friends'):'Friends';if(label&&label.textContent!==fl&&label.textContent!=='Friends')label.textContent='Friends'}const use=d.querySelector('use');if(use&&use.getAttribute('href')!=='#lgi-users')use.setAttribute('href','#lgi-users')}const title=$('#lgttDiscScroll .lgtt-page-h h2');if(title&&title.textContent!=='Friends')title.textContent='Friends'}
 let friendsViewBound=false, friendsTab='posts';
 function renderFriendsV17(){
  const host=$('#lgttDiscScroll');if(!host)return;relabelFriends();
@@ -9462,8 +9489,24 @@ html.bmn-android .bmn-sh{background:#14171f!important}
 #bmnCam .bmn-cam-top>.bmn-cam-drf{width:auto;height:34px;padding:0 14px;display:block;border:1px solid rgba(255,255,255,.35);border-radius:17px;background:rgba(0,0,0,.35);color:#fff;font:600 13px system-ui}
 #bmnCam .bmn-cam-msg button{margin-top:12px;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.45);color:#fff;border-radius:22px;padding:10px 18px;font:600 15px system-ui}
 #bmnCam .bmn-cam-zoom{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 188px);display:flex;justify-content:center;gap:8px}
-#bmnCam .bmn-cam-zoom button{min-width:44px;height:34px;border-radius:17px;border:0;background:rgba(0,0,0,.45);color:#fff;font:700 13px system-ui}
-#bmnCam .bmn-cam-zoom button[aria-pressed="true"]{background:#fff;color:#000}
+#bmnCam .bmn-cam-zoom button{min-width:40px;height:34px;padding:0 9px;border-radius:17px;border:0;background:rgba(20,20,22,.42);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font:700 13px system-ui;transition:background .2s,color .2s,transform .2s}
+#bmnCam .bmn-cam-zoom button[aria-pressed="true"]{background:rgba(20,20,22,.62);color:#ffd60a;transform:scale(1.08)}
+html.bmn-fx-2 #bmnCam .bmn-cam-zoom button{-webkit-backdrop-filter:none;backdrop-filter:none}
+#bmnCam.zdial .bmn-cam-zoom{opacity:0;pointer-events:none}
+#bmnCam .bmn-cam-zoom{transition:opacity .2s}
+#bmnCam .bmn-cam-dial{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 172px);height:118px;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(10px) scale(.985);transition:opacity .22s,transform .3s cubic-bezier(.22,1,.36,1),visibility 0s .3s;touch-action:none;user-select:none;-webkit-user-select:none}
+#bmnCam.zdial .bmn-cam-dial{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .22s,transform .3s cubic-bezier(.22,1,.36,1),visibility 0s}
+#bmnCam .bmn-cam-dial[hidden]{display:block;visibility:hidden}
+#bmnCam .bmn-cam-dial-val{position:absolute;left:50%;top:0;transform:translateX(-50%);min-width:58px;text-align:center;font:700 15px system-ui,-apple-system,sans-serif;color:#ffd60a;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#bmnCam .bmn-cam-dial-wheel{position:absolute;left:8%;right:8%;top:30px;height:88px;overflow:hidden;border-radius:50% 50% 0 0 / 100% 100% 0 0;background:rgba(24,24,28,.38);-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(255,255,255,.2);border-bottom:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+html.bmn-fx-2 #bmnCam .bmn-cam-dial-wheel{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(40,40,46,.78)}
+#bmnCam .bmn-cam-dial-ring{position:absolute;left:50%;top:0;width:660px;height:660px;margin-left:-330px;transform:rotate(var(--rot,0deg));will-change:transform;pointer-events:none}
+#bmnCam .bmn-cam-dial-ring>i{position:absolute;left:50%;top:7px;width:2px;height:8px;margin-left:-1px;border-radius:1px;background:rgba(255,255,255,.5);transform-origin:1px 323px}
+#bmnCam .bmn-cam-dial-ring>i.maj{height:14px;background:rgba(255,255,255,.92)}
+#bmnCam .bmn-cam-dial-ring>i b{position:absolute;left:50%;top:19px;transform:translateX(-50%);font:600 11px system-ui,-apple-system,sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap}
+#bmnCam .bmn-cam-dial-mark{position:absolute;left:50%;top:32px;width:3px;height:20px;margin-left:-1.5px;border-radius:2px;background:#ffd60a;box-shadow:0 0 8px rgba(255,214,10,.55);pointer-events:none}
+#bmnCam.rec .bmn-cam-dial{display:none}
+@media (prefers-reduced-motion:reduce){#bmnCam .bmn-cam-dial,#bmnCam .bmn-cam-zoom,#bmnCam .bmn-cam-zoom button{transition:none}}
 #bmnCam .bmn-cam-modes{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);height:44px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 24%,#000 76%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 24%,#000 76%,transparent 100%)}
 #bmnCam .bmn-cam-pill{position:absolute;left:50%;top:4px;height:36px;width:var(--pw,84px);transform:translateX(-50%);border-radius:18px;pointer-events:none;background:rgba(255,255,255,.17);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),0 6px 18px rgba(0,0,0,.28);transition:width .42s cubic-bezier(.34,1.45,.5,1)}
 #bmnCam .bmn-cam-track{position:absolute;inset:0;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x}
@@ -9488,7 +9531,7 @@ html.bmn-fx-2 #bmnCam .bmn-cam-hint{-webkit-backdrop-filter:none;backdrop-filter
 #bmnCam .bmn-cam-rec::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff;transition:inset .2s,border-radius .2s,background .2s}
 #bmnCam.rec .bmn-cam-rec::after{inset:20px;border-radius:8px;background:#fe2c55}
 #bmnCam.photo .bmn-cam-rec::after{background:#fff}
-#bmnCam.lapse .bmn-cam-rec,#bmnCam.slo .bmn-cam-rec{border-color:#ffd60a}
+#bmnCam.slo .bmn-cam-rec{border-color:#ffd60a}
 #bmnCam .bmn-cam-rec{background:conic-gradient(#fe2c55 calc(var(--p,0)*1%),rgba(255,255,255,.0) 0)}
 #bmnCam .bmn-cam-review{position:absolute;inset:0;background:#000;display:flex;flex-direction:column}
 #bmnCam .bmn-cam-review[hidden]{display:none}
@@ -9560,14 +9603,13 @@ html.bmn-community-app,html.bmn-standalone{scrollbar-width:none}
 html.bmn-community-app body,html.bmn-standalone body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html.bmn-community-app input,html.bmn-community-app textarea,html.bmn-standalone input,html.bmn-standalone textarea,html.bmn-community-app .bmn-ri-msg,html.bmn-community-app .lgtt-cm-text{-webkit-user-select:text;user-select:text}
 #lgtt .lgtt-scroll,#bmnRealInbox .bmn-ri-list,#bmnRealInbox .bmn-ri-messages{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.bmn-tap{animation:bmnTap .38s cubic-bezier(.34,1.56,.64,1)}
+.bmn-tap{}
 @keyframes bmnTap{0%{scale:1}35%{scale:.92}100%{scale:1}}
 @media (prefers-reduced-motion:reduce){.bmn-tap{animation:none}}
 </style>
 <script id="bmn-app-feel-js">
 (()=>{'use strict';
 const sel='button,[role="button"],a,.bmn-ri-row,.lgtt-tile,.lgtt-set-row,.pill,.icon-btn';
-document.addEventListener('pointerdown',e=>{const t=e.target&&e.target.closest&&e.target.closest(sel);if(!t||t.disabled||t.matches('input,textarea,select'))return;t.classList.remove('bmn-tap');void t.offsetWidth;t.classList.add('bmn-tap');setTimeout(()=>t.classList.remove('bmn-tap'),420)},{passive:true,capture:true});
 document.addEventListener('contextmenu',e=>{if(e.target&&e.target.closest&&e.target.closest('input,textarea,.bmn-ri-msg'))return;e.preventDefault()});
 document.addEventListener('dragstart',e=>{if(e.target&&e.target.closest&&e.target.closest('img,video,a'))e.preventDefault()});
 })();
@@ -9803,7 +9845,7 @@ html.bmn-ios #lgtt .lgtt-seg-ind,html.bmn-ios #lgtt .lgtt-tab-ind{background:rad
 html.bmn-ios #lgtt .lgtt-sheet.lgtt-glass-strong{background:linear-gradient(165deg,rgba(40,44,70,.52),rgba(14,16,28,.66))!important;-webkit-backdrop-filter:blur(36px) saturate(1.9) brightness(1.05)!important;backdrop-filter:blur(36px) saturate(1.9) brightness(1.05)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),inset 0 0 26px rgba(255,255,255,.06),0 -14px 50px rgba(0,0,0,.4)!important;border:0!important}
 html.bmn-ios #lgtt .lgtt-grab{background:rgba(255,255,255,.5);box-shadow:0 0 6px rgba(255,255,255,.3)}
 /* press physics: swell up like a bubble, then settle with overshoot */
-html.bmn-ios .bmn-tap{animation:bmnGlassPress .62s cubic-bezier(.34,1.56,.64,1)}
+html.bmn-ios .bmn-tap{}
 @keyframes bmnGlassPress{0%{scale:1}20%{scale:1.14 1.1}52%{scale:.975 1.02}78%{scale:1.015}100%{scale:1}}
 /* feed (over video): white labels and icons in every theme */
 html.bmn-ios #lgttStage[data-view="feed"] .lgtt-dock .lgtt-dk,html.bmn-ios #lgttStage[data-view="feed"] .lgtt-tabs button,html.bmn-ios #lgttStage[data-view="feed"] .lgtt-top .lgtt-btn,html.bmn-ios #lgttStage[data-view="feed"] .lgtt-top .lgtt-ico{color:rgba(255,255,255,.82)!important}
@@ -10196,7 +10238,7 @@ window.bmnExportData=async function(){
   const c=sbc(),id=uid();if(!c||!id){window.requestCommunityAuth&&window.requestCommunityAuth('profile');return}
   toast('Preparing your data\u2026','download');
   const out={exported_at:new Date().toISOString(),user:{id,email:window.bmnSession.user.email}};
-  for(const [k,t,col] of [['profile','profiles','id'],['posts','posts','user_id'],['comments','comments','user_id'],['likes','likes','user_id'],['follows','follows','follower_id'],['reposts','reposts','user_id']]){
+  for(const [k,t,col] of [['profile','profiles','id'],['posts','posts','user_id'],['comments','comments','user_id'],['likes','likes','user_id'],['follows','follows','follower_id'],['reposts','post_reposts','user_id']]){
     try{const r=await c.from(t).select('*').eq(col,id);out[k]=r.error?{error:r.error.message}:(k==='profile'?(r.data||[])[0]||null:r.data||[])}catch(e){out[k]={error:String(e)}}}
   const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'}),file=new File([blob],'bmn-my-data.json',{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'My BMN data'});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -10814,7 +10856,7 @@ window.bmnEnsureCommentProfiles=async function(postId){
   try{const {data,error}=await c.from('profiles').select('*').in('id',ids);if(!error){const rows=(data||[]);await (window.bmnSignAvatars?window.bmnSignAvatars(rows):0);rows.forEach(p=>{P[p.id]={...(P[p.id]||{}),...p}})}}catch(_){}
 };
 
-/* ---------- REPOST (real: public.reposts) ---------- */
+/* ---------- REPOST (real: public.post_reposts; select / insert / delete are allowed for the owner of the row by its policies) ---------- */
 const repostPending=new Set();
 window.bmnRepostReal=async function(id){
   const c=sb(),uid=me();if(!c||!uid){window.requestCommunityAuth('repost');return false}
@@ -10822,15 +10864,27 @@ window.bmnRepostReal=async function(id){
   if(post&&post.user_id===uid){toast("You can't repost your own video.");return false}
   if(repostPending.has(id))return false;repostPending.add(id);
   try{
-    const {error}=await c.from('reposts').insert({user_id:uid,post_id:id});
+    const {error}=await c.from('post_reposts').insert({user_id:uid,post_id:id});
     if(error){
       if(error.code==='23505'){toast('You already reposted this video.');return true}
-      if(/reposts|schema cache|PGRST205|42P01|does not exist/i.test(String(error.message||'')+String(error.code||''))){toast('Reposts are not switched on for this server yet.');return false}
+      if(/post_reposts|schema cache|PGRST205|42P01|does not exist/i.test(String(error.message||'')+String(error.code||''))){toast('Reposts are not available right now. Try again later.');return false}
       throw error}
     ;
     toast('Reposted to your profile','repeat');return true;
   }catch(e){toast('Repost failed: '+errMsg(e),'lock');return false}
   finally{repostPending.delete(id)}
+};
+
+window.bmnUnrepostReal=async function(id){
+  const c=sb(),uid=me();if(!c||!uid){window.requestCommunityAuth('repost');return false}
+  if(repostPending.has(id))return false;repostPending.add(id);
+  try{const {error}=await c.from('post_reposts').delete().eq('user_id',uid).eq('post_id',id);if(error)throw error;toast('Repost removed','repeat');return true}
+  catch(e){toast('Could not remove the repost: '+errMsg(e),'lock');return false}
+  finally{repostPending.delete(id)}
+};
+window.bmnMyReposts=async function(){
+  const c=sb(),uid=me();if(!c||!uid)return null;
+  try{const {data,error}=await c.from('post_reposts').select('post_id').eq('user_id',uid).limit(1000);if(error)return null;return (data||[]).map(r=>String(r.post_id))}catch(_){return null}
 };
 
 /* ---------- REPORT (real: public.content_reports) ---------- */
@@ -10998,11 +11052,11 @@ function openCamera(onFile,opts){
   let stream=null,track=null,caps={},rec=null,chunks=[],timer=0,t0=0,facing='environment',mode='60',timerSecs=0,torch=false,result=null,resultURL='',pinch=null,curZoom=1,counting=0,gone=false;
   let fitMode='auto';
   function fitVideo(){const vw=video.videoWidth,vh=video.videoHeight;if(!vw||!vh)return;const b=d.getBoundingClientRect(),ar=vw/vh,br=b.width/b.height;const contain=fitMode==='fit'||(fitMode==='auto'&&ar>br*1.12);video.style.objectFit=contain?'contain':'cover';const l=d.querySelector('[data-fit] span');if(l)l.textContent=contain?'Fit':'Fill';return contain}
-  /* capture modes (iPhone-style carousel). Time-lapse / Slo-mo only appear when the Creator Studio can apply the speed afterwards.
+  /* capture modes (iPhone-style carousel). Slo-mo only appears when the Creator Studio can apply the speed afterwards.
      A recording is always real time; "speed" is attached to the file and applied by the Studio clip (nothing is faked inside the file). */
   const STUDIO=!!opts.studio;
-  const MODES={lapse:{l:'TIME-LAPSE',max:60,speed:8,mute:true,studio:true,hint:'Records up to 60 s, plays back 8\u00d7 faster (about 7 s).'},slo:{l:'SLO-MO',max:15,speed:.5,studio:true},'15':{l:'15S',max:15},'60':{l:'VIDEO',max:60},photo:{l:'PHOTO'},portrait:{l:'PORTRAIT',hint:'Softens the background around the centre. It is a soft-focus effect, not depth sensing.'}};
-  const ORDER=['lapse','slo','15','60','photo','portrait'].filter(k=>!MODES[k].studio||STUDIO);
+  const MODES={slo:{l:'SLO-MO',max:15,speed:.5,studio:true},'15':{l:'15S',max:15},'60':{l:'VIDEO',max:60},photo:{l:'PHOTO'},portrait:{l:'PORTRAIT',hint:'Softens the background around the centre. It is a soft-focus effect, not depth sensing.'}};
+  const ORDER=['slo','15','60','photo','portrait'].filter(k=>!MODES[k].studio||STUDIO);
   const isStill=()=>mode==='photo'||mode==='portrait';
   const maxSec=()=>(MODES[mode]&&MODES[mode].max)||60;
   const msg=(t,html)=>{if(html)M.innerHTML=html;else M.textContent=t||''};
@@ -11022,21 +11076,72 @@ function openCamera(onFile,opts){
       const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
       d.classList.add('nocam');msg('',(denied?'<b>Camera access is off</b><br>Allow camera and microphone for this site in your browser or phone settings, then try again. You can still post from your library.':'<b>The camera could not start</b><br>'+(e&&e.name==='NotFoundError'?'No camera was found on this device.':'Something stopped it ('+(e&&e.name||'error')+').'))+'<div class="bmn-cam-fb">'+(typeof opts.onGallery==='function'?'<button type="button" class="pri" data-gal>Choose from library</button>':'')+'<button type="button" data-retry>Try again</button><button type="button" data-nat>Use the phone camera</button></div>');return}
     d.classList.remove('nocam')
-    video.srcObject=stream;video.onloadedmetadata=fitVideo;setTimeout(fitVideo,400);video.style.transform=facing==='user'?'scaleX(-1)':'none';
+    video.srcObject=stream;video.onloadedmetadata=fitVideo;setTimeout(fitVideo,400);video.style.transform=facing==='user'?'scaleX(-1)':'none';digZ=1;
     track=stream.getVideoTracks()[0];try{caps=track.getCapabilities?track.getCapabilities():{}}catch(_){caps={}}
     $('[data-fl]').hidden=!caps.torch;torch=false;
-    buildZoom();if(mode==='slo')slomoFps(true);
+    buildZoom();if(mode==='slo')slomoFps(true);if(isStill())stillRes(true);
     if(!stream.getAudioTracks().length)msg('Microphone is off, so videos will have no sound.');
   }
-  function buildZoom(){ZOOM.innerHTML='';curZoom=1;
-    if(!caps.zoom||typeof caps.zoom.min!=='number'){ZOOM.hidden=true;return}
-    const opts=[0.5,1,2,3].filter(z=>z>=caps.zoom.min-0.01&&z<=caps.zoom.max+0.01);
-    if(opts.indexOf(1)===-1&&caps.zoom.min<=1&&caps.zoom.max>=1)opts.push(1);
-    opts.sort((a,b)=>a-b);
-    opts.forEach(z=>{const b=document.createElement('button');b.type='button';b.dataset.z=z;b.textContent=(z<1?'.5':z)+'x';b.setAttribute('aria-pressed',String(z===1));ZOOM.appendChild(b)});
-    ZOOM.hidden=opts.length<2;setZoom(Math.min(Math.max(1,caps.zoom.min),caps.zoom.max))}
-  function setZoom(z){if(!track||!caps.zoom)return;z=Math.min(Math.max(z,caps.zoom.min),caps.zoom.max);curZoom=z;track.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{});
-    ZOOM.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Math.abs(Number(b.dataset.z)-z)<0.06)))}
+  /* ---- zoom: stop chips (.5 1 2 5 10 30 100, only what this camera can do) + an Apple-style circular dial ----
+     Range comes from the camera itself (track.getCapabilities().zoom). Photos may go up to 10x on any phone: whatever the lens cannot do is
+     finished digitally and cropped into the saved picture. Video is only ever as far as the real lens goes (a digital crop is not recorded). */
+  let hwMin=1,hwMax=1,hasHw=false,digZ=1,lastHw=1,hwBusy=false,hwWant=null,zRamp=0,zIdle=0;
+  const STOPS=[.5,1,2,5,10,30,100],K=34,R=330;   /* K: degrees of dial per doubling of zoom, R: dial radius in px */
+  const fmtZ=z=>z<10?(Math.round(z*10)/10).toString().replace(/^0\./,'.')+'×':Math.round(z)+'×';
+  const zLimits=()=>{const lo=hasHw?Math.min(1,hwMin):1;let hi=isStill()?Math.min(100,Math.max(10,hasHw?hwMax:1)):(hasHw?Math.min(100,hwMax):1);if(hi<lo)hi=lo;return[lo,hi]};
+  const vidTransform=()=>{const t=[];if(facing==='user')t.push('scaleX(-1)');if(digZ>1.001)t.push('scale('+digZ.toFixed(4)+')');return t.length?t.join(' '):'none'};
+  function applyHw(z){hwWant=z;if(hwBusy||!track)return;hwBusy=true;const go=()=>{const w=hwWant;hwWant=null;lastHw=w;let pr;try{pr=track.applyConstraints({advanced:[{zoom:w}]})}catch(_){pr=Promise.resolve()}Promise.resolve(pr).catch(()=>{}).then(()=>{if(hwWant!==null&&Math.abs(hwWant-w)>.004)go();else hwBusy=false})};go()}
+  function setZoom(z,quiet,force){const[lo,hi]=zLimits();z=Math.min(Math.max(+z||1,lo),hi);curZoom=z;
+    const hw=hasHw?Math.min(Math.max(z,hwMin),hwMax):1;digZ=Math.max(1,z/hw);
+    if(hasHw&&(force||Math.abs(hw-lastHw)>.004))applyHw(hw);
+    video.style.transform=vidTransform();paintZoom(quiet)}
+  function rampZoom(to,ms){cancelAnimationFrame(zRamp);const from=curZoom,t0=performance.now(),dur=(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)?0:(ms||300);
+    if(!dur||Math.abs(Math.log(to/from))<.01){setZoom(to);return}
+    const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);setZoom(k>=1?to:Math.exp(Math.log(from)+(Math.log(to)-Math.log(from))*e),false,k>=1);if(k<1)zRamp=requestAnimationFrame(step)};zRamp=requestAnimationFrame(step)}
+  const DIAL=document.createElement('div');DIAL.className='bmn-cam-dial';DIAL.hidden=true;DIAL.setAttribute('role','slider');DIAL.setAttribute('aria-label','Zoom');
+  DIAL.innerHTML='<div class="bmn-cam-dial-val"></div><div class="bmn-cam-dial-wheel"><div class="bmn-cam-dial-ring"></div></div><i class="bmn-cam-dial-mark"></i>';
+  d.insertBefore(DIAL,ZOOM.nextSibling);
+  const RING=DIAL.querySelector('.bmn-cam-dial-ring'),DVAL=DIAL.querySelector('.bmn-cam-dial-val');
+  function dialTicks(lo,hi){RING.innerHTML='';
+    const vals=[];const add=(a,b,st)=>{for(let v=a;v<=b+1e-6;v+=st)vals.push(Math.round(v*100)/100)};
+    add(.5,.9,.1);add(1,1.9,.1);add(2,4.8,.2);add(5,9.5,.5);add(10,28,2);add(30,90,10);vals.push(100);
+    const major={.5:1,1:1,2:1,3:1,5:1,10:1,20:1,30:1,50:1,100:1};
+    vals.filter(v=>v>=lo-1e-6&&v<=hi+1e-6).forEach(v=>{const t=document.createElement('i'),m=!!major[v];t.className=m?'maj':'';t.style.transform='rotate('+(Math.log2(v)*K).toFixed(2)+'deg)';if(m){const l=document.createElement('b');l.textContent=fmtZ(v);t.appendChild(l)}RING.appendChild(t)})}
+  function paintZoom(quiet){
+    const act=[...ZOOM.querySelectorAll('button')].filter(b=>Number(b.dataset.z)<=curZoom+.04).pop()||ZOOM.querySelector('button');
+    ZOOM.querySelectorAll('button').forEach(b=>{const on=b===act;b.setAttribute('aria-pressed',String(on));b.textContent=on?fmtZ(curZoom):fmtZ(Number(b.dataset.z))});
+    RING.style.setProperty('--rot',(-Math.log2(curZoom)*K).toFixed(2)+'deg');DVAL.textContent=fmtZ(curZoom);DIAL.setAttribute('aria-valuenow',curZoom.toFixed(2));
+    d.dataset.zoom=curZoom.toFixed(2)}
+  function openDial(){if(ZOOM.hidden)return;DIAL.hidden=false;void DIAL.offsetWidth;d.classList.add('zdial');paintZoom();keepDial()}
+  function closeDial(){d.classList.remove('zdial');clearTimeout(zIdle);setTimeout(()=>{if(!d.classList.contains('zdial'))DIAL.hidden=true},320)}
+  function keepDial(){clearTimeout(zIdle);zIdle=setTimeout(closeDial,2600)}
+  function buildZoom(){ZOOM.innerHTML='';curZoom=1;digZ=1;lastHw=1;cancelAnimationFrame(zRamp);
+    hasHw=!!(caps.zoom&&typeof caps.zoom.min==='number'&&typeof caps.zoom.max==='number');hwMin=hasHw?caps.zoom.min:1;hwMax=hasHw?caps.zoom.max:1;
+    const[lo,hi]=zLimits();let st=STOPS.filter(z=>z>=lo-.01&&z<=hi+.01);if(st.indexOf(1)===-1&&lo<=1&&hi>=1)st.push(1);st.sort((a,b)=>a-b);
+    st.forEach(z=>{const b=document.createElement('button');b.type='button';b.dataset.z=z;b.textContent=fmtZ(z);b.setAttribute('aria-pressed','false');ZOOM.appendChild(b)});
+    ZOOM.hidden=st.length<2&&hi-lo<.5;dialTicks(lo,hi);d.classList.remove('zdial');DIAL.hidden=true;
+    video.style.transform=vidTransform();
+    if(hasHw){const z0=Math.min(Math.max(1,hwMin),hwMax);lastHw=-1;setZoom(z0)}else paintZoom()}
+  /* the mode changed (video <-> photo): the allowed range changes too */
+  function zoomModeChanged(){const[lo,hi]=zLimits();const had=[...ZOOM.querySelectorAll('button')].map(b=>b.dataset.z).join(),keep=curZoom;
+    const st=STOPS.filter(z=>z>=lo-.01&&z<=hi+.01);if(st.indexOf(1)===-1&&lo<=1&&hi>=1)st.push(1);st.sort((a,b)=>a-b);
+    if(st.join()!==had){ZOOM.innerHTML='';st.forEach(z=>{const b=document.createElement('button');b.type='button';b.dataset.z=z;b.textContent=fmtZ(z);b.setAttribute('aria-pressed','false');ZOOM.appendChild(b)});dialTicks(lo,hi)}
+    ZOOM.hidden=st.length<2&&hi-lo<.5;if(ZOOM.hidden)closeDial();
+    setZoom(Math.min(keep,hi))}
+  /* dial: drag the wheel sideways; the tick under the yellow mark is the zoom. Small detents at the lens stops. */
+  let dg=null;
+  DIAL.addEventListener('pointerdown',e=>{cancelAnimationFrame(zRamp);dg={x:e.clientX,rot:-Math.log2(curZoom)*K,id:e.pointerId,last:curZoom};try{DIAL.setPointerCapture(e.pointerId)}catch(_){}keepDial();e.preventDefault()});
+  DIAL.addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const[lo,hi]=zLimits(),rot=dg.rot+(e.clientX-dg.x)/R*57.2958;let z=Math.pow(2,-rot/K);z=Math.min(Math.max(z,lo),hi);
+    for(const s of STOPS){if(s>=lo&&s<=hi&&Math.abs(Math.log(z/s))<.018){if(Math.abs(Math.log(dg.last/s))>=.018){try{window.LGTT&&LGTT.haptic&&LGTT.haptic('tap')}catch(_){}}z=s;break}}
+    dg.last=z;setZoom(z);keepDial()});
+  const dEnd=e=>{if(dg&&e.pointerId===dg.id){dg=null;keepDial()}};DIAL.addEventListener('pointerup',dEnd);DIAL.addEventListener('pointercancel',dEnd);
+  /* chips: a tap on another stop glides there, a tap on the active one (or a long press on any) opens the dial */
+  let lp=0,lpHit=false;
+  ZOOM.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;lpHit=false;clearTimeout(lp);lp=setTimeout(()=>{lpHit=true;openDial()},420)});
+  const lpOff=()=>clearTimeout(lp);ZOOM.addEventListener('pointerup',lpOff);ZOOM.addEventListener('pointercancel',lpOff);ZOOM.addEventListener('pointerleave',lpOff);
+  ZOOM.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(lpHit){lpHit=false;return}
+    if(b.getAttribute('aria-pressed')==='true'){d.classList.contains('zdial')?closeDial():openDial();return}
+    rampZoom(Number(b.dataset.z));if(d.classList.contains('zdial'))keepDial()});
   const pick=()=>{for(const t of ['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']){if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))return t}return''};
 /* ---- glass mode carousel: swipe or tap; the selected label turns yellow and the glass pill morphs to its width ---- */
   const TRK=$('.bmn-cam-track'),PILL=$('.bmn-cam-pill'),HINT=$('.bmn-cam-hint');let hintT=0,lastBtn=null,raf=0;
@@ -11049,13 +11154,14 @@ function openCamera(onFile,opts){
   function showHint(t){clearTimeout(hintT);if(!t){HINT.classList.remove('on');return}HINT.textContent=t;HINT.classList.add('on');hintT=setTimeout(()=>HINT.classList.remove('on'),3200)}
   function slomoFps(on){if(!track||!track.applyConstraints)return;try{track.applyConstraints({frameRate:{ideal:on?60:30}}).then(()=>{if(!on||mode!=='slo')return;let fr=0;try{fr=(track.getSettings&&track.getSettings().frameRate)||0}catch(_){}showHint(fr>=50?'Capturing at '+Math.round(fr)+' fps. Plays back at half speed.':'This camera runs at '+(Math.round(fr)||30)+' fps, so slow motion will look less smooth.')}).catch(()=>{})}catch(_){}}
   function setMode(k){if(!MODES[k]||(rec&&rec.state==='recording'))return;const was=mode;mode=k;
-    d.classList.toggle('photo',isStill());d.classList.toggle('portrait',mode==='portrait');d.classList.toggle('lapse',mode==='lapse');d.classList.toggle('slo',mode==='slo');
+    d.classList.toggle('photo',isStill());d.classList.toggle('portrait',mode==='portrait');d.classList.toggle('slo',mode==='slo');
     TRK.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.m===k)));
     const b=mbtn(k);if(b)PILL.style.setProperty('--pw',b.offsetWidth+'px');
     REC.setAttribute('aria-label',isStill()?'Take photo':'Start recording');
     if(was!==k){try{window.LGTT&&LGTT.haptic&&LGTT.haptic('tap')}catch(_){}
       if(was==='slo')slomoFps(false);
-      if(k==='slo')slomoFps(true);else showHint(MODES[k].hint||'')}}
+      if(k==='slo')slomoFps(true);else showHint(MODES[k].hint||'');
+      const sw=(was==='photo'||was==='portrait')!==isStill();if(sw)stillRes(isStill());zoomModeChanged()}}
   TRK.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const b=nearestMode();if(b&&b!==lastBtn){lastBtn=b;setMode(b.dataset.m)}})},{passive:true});
   window.addEventListener('resize',layoutModes);
   setTimeout(layoutModes,0);setTimeout(layoutModes,350);
@@ -11077,19 +11183,32 @@ function openCamera(onFile,opts){
     rec.start(500);d.classList.add('rec');REC.setAttribute('aria-label','Stop recording');t0=Date.now();T.textContent='0:00';
     timer=setInterval(()=>{const sec=(Date.now()-t0)/1000;T.textContent=Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0');REC.style.setProperty('--p',Math.min(100,sec/maxSec()*100).toFixed(1));if(sec>=maxSec())end()},200)}
   function end(){clearInterval(timer);d.classList.remove('rec');REC.style.setProperty('--p',0);REC.setAttribute('aria-label','Start recording');if(rec&&rec.state!=='inactive')rec.stop()}
-  function review(file,kind){
+  function review(file,kind,contain){
     if(!file||!file.size){toast('Nothing was recorded.','info');return}
     result=file;if(resultURL)URL.revokeObjectURL(resultURL);resultURL=URL.createObjectURL(file);
     const box=$('.bmn-cam-prev');box.innerHTML='';
     if(kind==='video'){const v=document.createElement('video');v.src=resultURL;v.loop=true;v.playsInline=true;v.autoplay=true;v.muted=false;v.setAttribute('playsinline','');v.controls=false;box.appendChild(v);v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});box.onclick=()=>{v.paused?v.play():v.pause()}}
-    else{const i=document.createElement('img');i.src=resultURL;i.alt='Photo preview';box.appendChild(i)}
+    else{const i=document.createElement('img');i.decoding='sync';i.alt='Photo preview';i.style.objectFit=contain?'contain':'cover';i.src=resultURL;box.appendChild(i)}
     $('.bmn-cam-review').hidden=false;stopStream()}
+  /* stills use the sharpest picture the camera offers (about 8 MP at most, to keep the phone cool); video goes back to 1080p */
+  async function stillRes(on){
+    if(!track||!track.applyConstraints||!caps.width||!caps.height)return;
+    try{const s=track.getSettings?track.getSettings():{},port=(s.height||video.videoHeight)>(s.width||video.videoWidth);
+      const big=Math.max(caps.width.max||0,caps.height.max||0);if(!big)return;
+      const long=on?Math.min(3264,big):1920,short=on?Math.round(long*3/4):1080;
+      await track.applyConstraints({width:{ideal:port?short:long},height:{ideal:port?long:short}});setTimeout(fitVideo,150)}catch(_){}}
+  /* the picture is cut exactly like the live view (fill = the visible part, fit = everything), then digital zoom is applied */
   function photo(){
     if(!video.videoWidth){msg('The camera is not ready yet.');return}
-    let c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;const x=c.getContext('2d');
-    if(facing==='user'){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(video,0,0,c.width,c.height);
+    const vw=video.videoWidth,vh=video.videoHeight,b=d.getBoundingClientRect(),contain=video.style.objectFit==='contain';
+    let sx=0,sy=0,sw=vw,sh=vh;
+    if(!contain&&b.width&&b.height){const ar=vw/vh,br=b.width/b.height;if(ar>br){sw=vh*br;sx=(vw-sw)/2}else{sh=vw/br;sy=(vh-sh)/2}}
+    if(digZ>1.001){const nw=sw/digZ,nh=sh/digZ;sx+=(sw-nw)/2;sy+=(sh-nh)/2;sw=nw;sh=nh}
+    const sc=Math.min(1,4096/Math.max(sw,sh));
+    let c=document.createElement('canvas');c.width=Math.max(2,Math.round(sw*sc));c.height=Math.max(2,Math.round(sh*sc));const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+    if(facing==='user'){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(video,sx,sy,sw,sh,0,0,c.width,c.height);
     if(mode==='portrait'){try{c=softBackground(c)}catch(_){}}
-    c.toBlob(b=>{if(!b){msg('Could not capture the photo.');return}review(new File([b],'bmn-photo-'+Date.now()+'.jpg',{type:'image/jpeg'}),'photo')},'image/jpeg',.92)}
+    c.toBlob(bl=>{if(!bl){msg('Could not capture the photo.');return}review(new File([bl],'bmn-photo-'+Date.now()+'.jpg',{type:'image/jpeg'}),'photo',contain)},'image/jpeg',.95)}
   function shutter(){
     if(counting)return;
     if(isStill()){return withTimer(photo)}
@@ -11106,7 +11225,7 @@ function openCamera(onFile,opts){
     if('fit' in b.dataset){const c=fitVideo();fitMode=c?'fill':'fit';fitVideo();return}
     if('tm' in b.dataset){timerSecs=timerSecs===0?3:timerSecs===3?10:0;b.querySelector('.bmn-cam-tml').textContent=timerSecs?timerSecs+'s':'Off';b.setAttribute('aria-label','Timer '+(timerSecs?timerSecs+' seconds':'off'));return}
     if('m' in b.dataset){if(rec&&rec.state==='recording')return;setMode(b.dataset.m,true);centerMode(b,true);return}
-    if('z' in b.dataset){setZoom(Number(b.dataset.z));return}
+    if('z' in b.dataset)return;
     if('r' in b.dataset){shutter();return}
     if('nat' in b.dataset){$('.bmn-cam-nat').click();return}
     if('retry' in b.dataset){start();return}
@@ -11118,8 +11237,8 @@ function openCamera(onFile,opts){
   $('.bmn-cam-bot input').addEventListener('change',e=>{const fl=Array.from(e.target.files||[]);e.target.value='';if(fl.length)done(fl.length>1?fl:fl[0])});
   $('.bmn-cam-nat').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)done(f)});
   // pinch to zoom (only when the camera exposes real zoom)
-  d.addEventListener('touchstart',e=>{if(e.touches.length===2&&caps.zoom){pinch={d:Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY),z:curZoom}}},{passive:true});
-  d.addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){const nd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);setZoom(pinch.z*nd/pinch.d)}},{passive:true});
+  d.addEventListener('touchstart',e=>{cancelAnimationFrame(zRamp);if(e.touches.length===2&&!ZOOM.hidden){pinch={d:Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY),z:curZoom}}},{passive:true});
+  d.addEventListener('touchmove',e=>{if(pinch&&e.touches.length===2){const nd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);setZoom(pinch.z*nd/pinch.d,true);if(d.classList.contains('zdial'))keepDial()}},{passive:true});
   d.addEventListener('touchend',()=>{pinch=null},{passive:true});
   start();
 }

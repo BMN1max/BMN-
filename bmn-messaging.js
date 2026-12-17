@@ -1959,7 +1959,7 @@
       if (e.clientX - R.root.getBoundingClientRect().left <= BACK_EDGE) { g = null; return; }
       g = { el: el, id: el.dataset.id, x: e.clientX, y: e.clientY, dx: 0, mode: '', done: false, hold: null };
       clearLP(); if (g.hold) g.hold.cancel();
-      if (!S.sel) { var M0 = window.BMNMotion; g.hold = M0 && M0.hold ? M0.hold($('.bm-bub', el) || el) : null; lpT = setTimeout(function () { if (g && g.mode === '') { g.mode = 'lp'; S.suppress = true; if (g.hold) g.hold.commit(); openCtx(g.id, g.el); } }, 460); }
+      if (!S.sel) { /* no press-down on bubbles: a finger that lands while scrolling must not make a message shrink */ lpT = setTimeout(function () { if (g && g.mode === '') { g.mode = 'lp'; S.suppress = true; if (g.hold) g.hold.commit(); openCtx(g.id, g.el); } }, 460); }
     }, { passive: true });
     R.msgs.addEventListener('pointermove', function (e) {
       if (!g || g.done) return;
@@ -2000,7 +2000,7 @@
       if (openSw && openSw !== el && !e.target.closest('.bm-swb')) closeSw();
       if (e.target.closest('.bm-swb')) return;
       sw = { el: el, x: e.clientX, y: e.clientY, base: el === openSw ? -swW(el) : 0, mode: '', pos: 0 };
-      clearTimeout(lp2); var M1 = window.BMNMotion; sw.hold = M1 && M1.hold ? M1.hold($('.bm-row', el) || el, { depth: .97 }) : null;
+      clearTimeout(lp2); 
       lp2 = setTimeout(function () { if (sw && sw.mode === '') { sw.mode = 'lp'; S.suppress = true; haptic('tap'); if (sw.hold) sw.hold.commit(); rowMenu(el.dataset.key); } }, 520);
     }, { passive: true });
     R.rows.addEventListener('pointermove', function (e) {

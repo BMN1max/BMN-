@@ -271,36 +271,53 @@
 
   /* ---------- touch response: glass swells under the finger and a soft light follows it ---------- */
   /* Uses the individual `scale` property, so it composes with whatever transform the control already has (never fights it). */
-  var PRESS = '.lg-glass,.lgtt-btn,.bmnn-banner,.bmn-glassy';
+  var PRESS = '.lg-glass,.lgtt-btn,.lgtt-dk,.lgtt-act-btn,.lgtt-tile,.pill,.icon-btn,.post-action,.close-btn,.swatch,.backend-btn,.bmnn-banner,.bmn-glassy,.bm-circle,.bm-pill,.st-chip,.st-tab,button,[role="button"]';
+  var NOPRESS = '.bm-msg,.bm-row,.bm-bub,input,textarea,select,video,.bmn-ri-row,[data-nopress]';
   function press(el, e) {
-    if (mode() !== 'full' || !el.animate) return;
+    var md = mode(); if ((md !== 'full' && md !== 'lite') || !el.animate) return;
     var a = el.__moPress; if (a) { try { a.cancel(); } catch (_) { } }
     var big = el.getBoundingClientRect(); if (big.width > 260 || big.height > 120 || !big.width) return;       // small controls only; big glass surfaces stay still
-    var up = 1.06;
-    var anim = el.animate([{ scale: '1' }, { scale: String(up), offset: .55 }, { scale: String(up) }], { duration: 160, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' });
+    var up = 1.045;
+    /* the glass library animates its own controls: never stack a second scale on top (that is what looked like a wobble) */
+    var foreign = false; try { foreign = el.getAnimations().length > 0; } catch (_) { }
+    var anim = foreign ? { cancel: function () { }, dummy: 1 } : el.animate([{ scale: '1' }, { scale: String(up) }], { duration: 190, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
     el.__moPress = anim;
     var glow = null;
     try {
-      if (getComputedStyle(el).position !== 'static') {
+      if (md === 'full' && getComputedStyle(el).position !== 'static') {
         glow = D.createElement('i'); glow.className = 'bmn-mo-glow'; glow.setAttribute('aria-hidden', 'true');
         glow.style.left = (e.clientX - big.left) + 'px'; glow.style.top = (e.clientY - big.top) + 'px';
         el.appendChild(glow); glow.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.4)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 180, easing: 'ease-out', fill: 'forwards' });
       }
     } catch (_) { }
     var release = function () {
-      D.removeEventListener('pointerup', release, true); D.removeEventListener('pointercancel', release, true);
+      D.removeEventListener('pointerup', release, true); D.removeEventListener('pointercancel', release, true); D.removeEventListener('pointermove', drift, true);
       if (el.__moPress !== anim) return;
-      var back = el.animate([{ scale: String(up) }, { scale: '.97', offset: .35 }, { scale: '1.012', offset: .65 }, { scale: '1' }], { duration: 460, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'none' });
+      if (anim.dummy) { el.__moPress = null; if (glow) { var g0 = glow; glow = null; var f0 = g0.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' }); f0.finished.then(function () { g0.remove(); }, function () { g0.remove(); }); } return; }
+      var from = curScale(el), back = el.animate([{ scale: String(from) }, { scale: '1' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'none' });   /* one smooth settle, no wobble */
       try { anim.cancel(); } catch (_) { } el.__moPress = back; back.finished.then(function () { if (el.__moPress === back) el.__moPress = null; }, function () { });
       if (glow) { var g = glow; glow = null; var f = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' }); f.finished.then(function () { g.remove(); }, function () { g.remove(); }); }
     };
+    /* a finger that starts scrolling after the press began lets go of it at once */
+    var sx = e.clientX, sy = e.clientY;
+    var drift = function (ev) { if (Math.abs(ev.clientX - sx) > 10 || Math.abs(ev.clientY - sy) > 10) { D.removeEventListener('pointermove', drift, true); release(); } };
+    D.addEventListener('pointermove', drift, true);
     D.addEventListener('pointerup', release, true); D.addEventListener('pointercancel', release, true);
   }
   D.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button > 0) return;
-    var el = e.target && e.target.closest && e.target.closest('button,[role="button"],a[href],.bmnn-banner');   // only things you can actually press
-    if (el && el.matches(PRESS) && !el.disabled && !el.closest('[inert]')) press(el, e);
+    var el = e.target && e.target.closest && e.target.closest(PRESS);   // only things you can actually press
+    if (el && !el.disabled && !el.closest('[inert]') && !el.closest(NOPRESS)) arm(el, e);
   }, { capture: true, passive: true });
+  /* the press look starts after 70 ms and only if the finger has not moved: scrolling over a control must never make it jump */
+  function arm(el, e) {
+    var sx = e.clientX, sy = e.clientY, t = 0;
+    var off = function () { clearTimeout(t); D.removeEventListener('pointermove', mv, true); D.removeEventListener('pointerup', up, true); D.removeEventListener('pointercancel', off, true); };
+    var mv = function (ev) { if (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8) off(); };
+    var up = function () { off(); press(el, e); setTimeout(function () { D.dispatchEvent(new Event('pointerup')); }, 90); };   /* quick tap: show a short press, then release */
+    t = setTimeout(function () { off(); press(el, e); }, 70);
+    D.addEventListener('pointermove', mv, true); D.addEventListener('pointerup', up, true); D.addEventListener('pointercancel', off, true);
+  }
 
   /* ---------- css (injected, so the feature is one file) ---------- */
   var css = D.createElement('style'); css.id = 'bmn-motion-css';

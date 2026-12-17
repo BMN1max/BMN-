@@ -1,0 +1,11 @@
+/* bmn-refract.css: pairs with bmn-refract.js. Only active while <html class="bmn-refract-on"> (Chromium engines on capable devices).
+   Each glass pill that got a displacement filter carries data-bmn-rf and a --bmn-rf: url(#bmnRfN) variable. The attribute is repeated to out-rank the
+   existing glass rules (which use !important) without touching them. Delete this file and bmn-refract.js to remove the feature. */
+html.bmn-refract-on [data-bmn-rf][data-bmn-rf][data-bmn-rf][data-bmn-rf][data-bmn-rf],
+html.bmn-refract-on #lgtt [data-bmn-rf][data-bmn-rf][data-bmn-rf],
+html.bmn-refract-on #bmnMsg [data-bmn-rf][data-bmn-rf][data-bmn-rf],
+/* the dock has its own id-level rules from the glass engine (backdrop-filter:none): out-rank them */
+html.bmn-refract-on.bmn-refract-on.bmn-refract-on.bmn-refract-on body #lgtt #lgttDock.lgtt-dock[data-bmn-rf] {
+  -webkit-backdrop-filter: var(--bmn-rf) blur(1.2px) saturate(1.55) brightness(1.05) !important;
+  backdrop-filter: var(--bmn-rf) blur(1.2px) saturate(1.55) brightness(1.05) !important;
+}

@@ -39,6 +39,7 @@
   var I = {
     x: P('<path d="M6 6l12 12M18 6 6 18"/>'), back: P('<path d="M15 5l-7 7 7 7"/>'), fwd: P('<path d="M9 5l7 7-7 7"/>'), left: P('<path d="M15 6l-6 6 6 6"/>'), right: P('<path d="M9 6l6 6-6 6"/>'),
     undo: P('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'), redo: P('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),
+    check: P('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>', pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
     flip: P('<path d="M12 3v18"/><path d="M8 7 3 17h5z"/><path d="m16 7 5 10h-5z"/>'), snow: P('<path d="M12 2v20M4.9 7l14.2 10M4.9 17 19.1 7"/>'),
     tools: P('<path d="M14.7 6.3a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3z"/><path d="M14.7 6.3 18 3l3 3-3.3 3.3"/>'), plus: P('<path d="M12 5v14M5 12h14"/>'), photo: P('<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>'),
@@ -229,7 +230,7 @@
         var a = await makeAsset(f);
         if (replaceId) { var c = S.clips.filter(function (x) { return x.id === replaceId; })[0]; if (c) { commit(); c.a = a.id; c.ts = 0; c.te = a.dur || 0; c.speed = 1; c.rot = 0; c.zoom = 1; c.px = c.py = 0; added++; } break; }
         if (!added) commit(); S.clips.push(newClip(a.id)); added++;
-        /* camera presets (Time-lapse / Slo-mo): the recording is real time; the speed is applied here as an ordinary, editable clip speed */
+        /* camera presets (Slo-mo (older drafts may still carry a Time-lapse preset, which keeps working)): the recording is real time; the speed is applied here as an ordinary, editable clip speed */
         if (f.bmnPreset && a.kind === 'video' && f.bmnPreset.speed > 0) { S.clips[S.clips.length - 1].speed = Number(f.bmnPreset.speed); if (f.bmnPreset.mute && S.clips.length === 1) S.audio.orig = false; }
       } catch (e) { bad.push(f.name + ' could not be opened in this browser' + (e.message === 'timeout' ? ' (it took too long to load).' : '.')); }
     }
@@ -292,8 +293,8 @@
     if (as.kind === 'video') { var target = c.ts + L.local * c.speed; if (Math.abs(as.el.currentTime - target) > .02) { try { as.el.currentTime = target; } catch (_) { } await seeked(as.el); } }
     if (tok !== PL.tok) return; drawPreview(); updTime();
   }
-  function updTime() { if (R.time) R.time.textContent = fmtT1(PL.t) + ' / ' + fmtT1(totalLen()); if (R.scrub && !R.scrub._drag) { R.scrub.max = String(Math.max(.1, totalLen())); R.scrub.value = String(PL.t); } }
-  function setPlayIcon() { if (R.play) { R.play.innerHTML = PL.playing ? I.pause : I.play; R.play.setAttribute('aria-label', PL.playing ? 'Pause' : 'Play'); R.play.classList.toggle('hide', PL.playing); } }
+  function updTime() { if (R.time) R.time.textContent = fmtT1(PL.t) + ' / ' + fmtT1(totalLen()); if (R.scrub && !R.scrub._drag) { R.scrub.max = String(Math.max(.1, totalLen())); R.scrub.value = String(PL.t); } tlSync(); }
+  function setPlayIcon() { if (!root) return; $$('[data-act="play"]').forEach(function (b) { b.innerHTML = PL.playing ? I.pause : I.play; b.setAttribute('aria-label', PL.playing ? 'Pause' : 'Play'); if (b.classList.contains('st-playbtn')) b.classList.toggle('hide', PL.playing); }); }
   function startClip(i, local) {
     stopEls(); var c = S.clips[i], as = asOf(c); PL.cur = { i: i, wall: performance.now() - local * 1000, el: null };
     if (as.kind === 'video') {
@@ -408,10 +409,11 @@
       + '<div class="st-selhead"><h4>Your selection</h4><span class="st-note" data-count></span></div><div class="st-grid" data-grid></div></div>'
       + '<div class="st-foot"><button type="button" class="st-pill" data-pick="lib" aria-label="Add more">' + I.plus + '<span>Add</span></button><button type="button" class="st-pill st-pri" data-act="toedit" disabled>Edit ' + I.fwd + '</button></div></section>'
       + '<section class="st-screen st-edit" aria-label="Edit"><div class="st-top"><button type="button" class="st-ib" data-act="toselect" aria-label="Back to media">' + I.back + '</button>'
-      + '<button type="button" class="st-ib" data-act="undo" aria-label="Undo">' + I.undo + '</button><button type="button" class="st-ib" data-act="redo" aria-label="Redo">' + I.redo + '</button><h2 data-edtitle>Edit</h2>'
-      + '<button type="button" class="st-pill st-pri" data-act="topub">Next</button></div>'
-      + '<div class="st-ed"><div class="st-stagewrap" data-stagewrap><div class="st-stage" data-stage><canvas data-cv aria-label="Preview"></canvas><button type="button" class="st-playbtn" data-act="play" aria-label="Play"></button><div class="st-time" data-time></div><div class="st-busy">Opening…</div></div></div>'
-      + '<div class="st-ctl"><div class="st-scrub"><input type="range" data-scrub min="0" max="1" step="0.01" value="0" aria-label="Playhead"></div><div class="st-strip" data-strip></div><div class="st-panel" data-panel></div>'
+      + '<h2 data-edtitle>Edit</h2><button type="button" class="st-pill st-pri" data-act="topub">Next</button></div>'
+      + '<div class="st-ed"><div class="st-main"><div class="st-stagewrap" data-stagewrap><div class="st-stage" data-stage><canvas data-cv aria-label="Preview"></canvas><button type="button" class="st-playbtn" data-act="play" aria-label="Play"></button><div class="st-busy">Opening\u2026</div></div></div>'
+      + '<div class="st-xport"><div class="st-time" data-time></div><button type="button" class="st-xplay" data-act="play" aria-label="Play"></button><div class="st-xr"><button type="button" class="st-ib" data-act="undo" aria-label="Undo">' + I.undo + '</button><button type="button" class="st-ib" data-act="redo" aria-label="Redo">' + I.redo + '</button></div></div></div>'
+      + '<div class="st-ctl"><div class="st-tl"><div class="st-scrub"><input type="range" data-scrub min="0" max="1" step="0.01" value="0" aria-label="Playhead"></div><div class="st-strip" data-strip></div><i class="st-head" aria-hidden="true"></i></div>'
+      + '<div class="st-sheet" data-sheet><div class="st-sh-top"><b data-shtitle></b><button type="button" class="st-ib st-done" data-act="closesheet" aria-label="Done">' + I.check + '</button></div><div class="st-panel" data-panel></div></div>'
       + '<div class="st-tabs" role="tablist" aria-label="Tools" data-tabs></div></div></div></section>'
       + '<section class="st-screen st-drafts" aria-label="Drafts"><div class="st-top"><button type="button" class="st-ib" data-act="dr-back" aria-label="Back">' + I.back + '</button><h2>Drafts</h2><span style="width:44px"></span></div>'
       + '<div class="st-sel-body"><div class="st-note" data-drnote role="status" aria-live="polite"></div><div class="st-dr-list" data-drlist></div></div></section>'
@@ -428,12 +430,18 @@
       + '<div class="st-media" aria-hidden="true" data-media></div><input type="file" hidden multiple accept="image/*,video/*" data-in="lib"><input type="file" hidden multiple accept="video/*" data-in="vid"><input type="file" hidden multiple accept="image/*" data-in="img"><input type="file" hidden accept="video/*" capture="environment" data-in="rec"><input type="file" hidden accept="image/*" capture="environment" data-in="snap">'
       + '<input type="file" hidden accept="image/*,video/*" data-in="repl"><input type="file" hidden accept="audio/*" data-in="aud"><input type="file" hidden accept="image/*" data-in="cover">';
     D.documentElement.appendChild(root);
-    R = { cv: $('[data-cv]'), stage: $('[data-stage]'), stagewrap: $('[data-stagewrap]'), play: $('[data-act="play"]'), time: $('[data-time]'), scrub: $('[data-scrub]'), strip: $('[data-strip]'), panel: $('[data-panel]'), tabs: $('[data-tabs]'), undo: $('[data-act="undo"]'), redo: $('[data-act="redo"]'), grid: $('[data-grid]'), edtitle: $('[data-edtitle]') };
-    R.tabs.innerHTML = [['clip', 'Clip', I.clip], ['crop', 'Crop', I.crop], ['filters', 'Filters', I.filt], ['adjust', 'Adjust', I.adj], ['text', 'Text', I.text], ['audio', 'Audio', I.music], ['tools', 'Tools', I.tools]].map(function (t) { return '<button type="button" class="st-tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === TAB) + '">' + t[2] + '<span>' + t[1] + '</span></button>'; }).join('');
+    R = { cv: $('[data-cv]'), stage: $('[data-stage]'), stagewrap: $('[data-stagewrap]'), play: $('[data-act="play"]'), time: $('[data-time]'), scrub: $('[data-scrub]'), strip: $('[data-strip]'), panel: $('[data-panel]'), sheet: $('[data-sheet]'), shtitle: $('[data-shtitle]'), edit: $('.st-edit'), tabs: $('[data-tabs]'), undo: $('[data-act="undo"]'), redo: $('[data-act="redo"]'), grid: $('[data-grid]'), edtitle: $('[data-edtitle]') };
+    R.tabs.innerHTML = [['clip', 'Edit', I.clip], ['crop', 'Crop', I.crop], ['filters', 'Filters', I.filt], ['adjust', 'Adjust', I.adj], ['text', 'Text', I.text], ['audio', 'Audio', I.music], ['tools', 'Tools', I.tools]].map(function (t) { return '<button type="button" class="st-tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === TAB) + '">' + t[2] + '<span>' + t[1] + '</span></button>'; }).join('');
     root.addEventListener('click', onClick); root.addEventListener('change', onChange, true); root.addEventListener('input', onInput, true);
     root.addEventListener('pointerdown', function (e) { if (e.target.closest('[data-pick]')) pickAt = Date.now(); }, true);
     R.scrub.addEventListener('input', function () { R.scrub._drag = true; stopPlay(); seekTo(Number(R.scrub.value)); syncSel(true); });
     R.scrub.addEventListener('change', function () { R.scrub._drag = false; });
+    /* the timeline slides under a fixed centre playhead (like CapCut): dragging it is scrubbing */
+    R.strip.addEventListener('scroll', function () {
+      if (R.tlSet != null && Math.abs(R.strip.scrollLeft - R.tlSet) < 1.5) return;
+      R.tlUser = true; clearTimeout(R.tlT); R.tlT = setTimeout(function () { R.tlUser = false; }, 220);
+      stopPlay(); seekTo(xToT(R.strip.scrollLeft)); syncSel(true);
+    }, { passive: true });
     $('[data-cap]').addEventListener('input', function () { S.caption = this.value; persistSoon(); }); $('[data-desc]').addEventListener('input', function () { S.desc = this.value; persistSoon(); });
     $('[data-cap]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
     $('[data-tagin]').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',' || e.key === ' ') { e.preventDefault(); addTag(); } });
@@ -458,7 +466,8 @@
   function go(s) {
     step = s; root.dataset.step = s; if (s !== 'edit') stopPlay();
     if (s === 'select') renderSelect();
-    if (s === 'edit') { if (!PV) { try { PV = Renderer(R.cv); } catch (e) { PV = null; } } layoutStage(); renderStrip(); renderPanel(); syncHist(); setPlayIcon(); seekTo(PL.t); R.edtitle.textContent = S.clips.length + (S.clips.length === 1 ? ' clip' : ' clips'); }
+    if (s !== 'edit') { try { closeSheet(); } catch (_) { } }
+    if (s === 'edit') { closeSheet(); if (!PV) { try { PV = Renderer(R.cv); } catch (e) { PV = null; } } layoutStage(); renderStrip(); renderPanel(); syncHist(); setPlayIcon(); seekTo(PL.t); R.edtitle.textContent = S.clips.length + (S.clips.length === 1 ? ' clip' : ' clips'); requestAnimationFrame(function () { R.tlUser = false; tlSync(); }); }
     if (s === 'publish') renderPublish();
     if (s === 'drafts') renderDrafts();
   }
@@ -482,13 +491,40 @@
     var ar = projectAspect(S), w = Math.min(aw, ah * ar), h = w / ar; R.stage.style.width = Math.round(w) + 'px'; R.stage.style.height = Math.round(h) + 'px';
     var dpr = Math.min(2, W.devicePixelRatio || 1), sz = outSize(S, Math.min(1080, Math.round(Math.max(w, h) * dpr))); R.cv.width = sz[0]; R.cv.height = sz[1]; drawPreview();
   }
+  /* timeline geometry: every clip is PPS px per second (never narrower than a thumbnail); time <-> scroll position is piecewise linear */
+  var PPS = 44, TLGAP = 4, MINW = 52;
+  function tlPos() { return R.tl || []; }
+  function tTox(t) { var pos = tlPos(); if (!pos.length) return 0; var L = locate(t), p = pos[Math.min(L.i, pos.length - 1)]; return p.x + (p.len > 0 ? clamp(L.local / p.len, 0, 1) : 0) * p.w; }
+  function xToT(x) {
+    var pos = tlPos(), st = starts(); if (!pos.length) return 0;
+    for (var i = 0; i < pos.length; i++) { var p = pos[i]; if (x < p.x + p.w + TLGAP / 2 || i === pos.length - 1) return st[i] + clamp((x - p.x) / p.w, 0, 1) * p.len; }
+    return totalLen();
+  }
+  function tlSync() { if (!R.strip || !R.tl || R.tlUser) return; var x = Math.round(tTox(PL.t)); R.tlSet = x; if (Math.abs(R.strip.scrollLeft - x) > .5) R.strip.scrollLeft = x; }
   function renderStrip() {
-    R.strip.innerHTML = S.clips.map(function (c, i) { var a = asOf(c); return '<button type="button" class="st-clip' + (c.id === S.sel ? ' on' : '') + '" data-clip="' + c.id + '" aria-label="Clip ' + (i + 1) + '"><img alt="" src="' + a.thumb + '"><span>' + fmtT1(clipLen(c)) + '</span></button>'; }).join('')
-      + (S.clips.length < MAX_CLIPS ? '<button type="button" class="st-add" data-act="addmore" aria-label="Add photo or video">' + I.plus + '</button>' : '');
+    var st = starts(), pos = [], x = 0, rule = '', cl = '', tx = '', hasTx = false;
+    S.clips.forEach(function (c, i) {
+      var a = asOf(c), len = clipLen(c), w = Math.max(MINW, Math.round(len * PPS)), tk = '';
+      pos.push({ x: x, w: w, len: len });
+      for (var k = 0; k < len - .01; k++) tk += '<i style="left:' + Math.round(k / len * w) + 'px"></i>';
+      rule += '<div class="seg" style="width:' + w + 'px">' + tk + '<u>' + fmtT1(st[i]) + '</u></div>';
+      cl += '<button type="button" class="st-clip' + (c.id === S.sel ? ' on' : '') + '" data-clip="' + c.id + '" style="width:' + w + 'px" aria-label="Clip ' + (i + 1) + '"><span class="th" style="background-image:url(&quot;' + a.thumb + '&quot;)"></span><span class="dur">' + fmtT1(len) + '</span></button>';
+      if (c.texts && c.texts.length) { hasTx = true; tx += '<span class="pl t" style="left:' + x + 'px;width:' + w + 'px">T&nbsp;' + esc(String(c.texts[0].t || 'Text').slice(0, 18)) + '</span>'; }
+      x += w + TLGAP;
+    });
+    var total = Math.max(0, x - TLGAP), ea = S.audio.ext && S.assets[S.audio.ext.a];
+    R.tl = pos;
+    R.strip.innerHTML = '<div class="st-trk" style="width:' + (total + (S.clips.length < MAX_CLIPS ? 64 : 0)) + 'px"><div class="st-rl">' + rule + '</div><div class="st-cl">' + cl
+      + (S.clips.length < MAX_CLIPS ? '<button type="button" class="st-add" data-act="addmore" aria-label="Add photo or video">' + I.plus + '</button>' : '') + '</div>'
+      + (hasTx ? '<div class="st-row2">' + tx + '</div>' : '') + (ea ? '<div class="st-row2"><span class="pl a" style="left:0;width:' + Math.max(total, 120) + 'px">♪&nbsp;' + esc(String(ea.file.name).slice(0, 40)) + '</span></div>' : '') + '</div>';
     R.edtitle.textContent = S.clips.length + (S.clips.length === 1 ? ' clip' : ' clips') + ' · ' + fmtT(totalLen());
+    R.tlUser = false; tlSync();
   }
   function syncSel(rerender) { var L = locate(PL.t), c = S.clips[L.i]; if (c && c.id !== S.sel) { S.sel = c.id; selText = null; $$('.st-clip', R.strip).forEach(function (b) { b.classList.toggle('on', b.dataset.clip === c.id); }); if (rerender) renderPanel(); } }
-  function setTab(t) { TAB = t; $$('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === t)); }); renderPanel(); }
+  var sheetOn = false, TABNAMES = { clip: 'Edit clip', crop: 'Crop & canvas', filters: 'Filters', adjust: 'Adjust', text: 'Text', audio: 'Audio', tools: 'Tools' };
+  function openSheet() { sheetOn = true; if (R.edit) R.edit.classList.add('st-shopen'); if (R.shtitle) R.shtitle.textContent = TABNAMES[TAB] || ''; }
+  function closeSheet() { sheetOn = false; if (R.edit) R.edit.classList.remove('st-shopen'); $$('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', 'false'); }); }
+  function setTab(t) { if (sheetOn && t === TAB) { closeSheet(); return; } TAB = t; $$('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === t)); }); renderPanel(); openSheet(); }
   var slider = function (key, label, min, max, step_, val, fmt) { return '<label class="row"><span>' + label + '</span><b data-v="' + key + '">' + fmt(val) + '</b></label><input type="range" data-r="' + key + '" min="' + min + '" max="' + max + '" step="' + step_ + '" value="' + val + '" aria-label="' + label + '">'; };
   function renderPanel() {
     if (!R.panel) return; var c = curClip(), h = ''; if (!c) { R.panel.innerHTML = ''; return; } var as = asOf(c), vid = as.kind === 'video';
@@ -571,6 +607,7 @@
       case 'close': closeStudio(); break;
       case 'toedit': if (S.clips.length) { if (!curClip()) S.sel = S.clips[0].id; go('edit'); } break;
       case 'toselect': go('select'); break;
+      case 'closesheet': closeSheet(); break;
       case 'topub': go('publish'); break;
       case 'livecam': openCam(); break;
       case 'drafts': go('drafts'); break;
@@ -613,7 +650,7 @@
     var inp = e.target.closest && e.target.closest('input[data-in]'); if (inp) {
       var files = inp.files ? Array.prototype.slice.call(inp.files) : []; try { inp.value = ''; } catch (_) { } pickAt = 0; var k = inp.dataset.in;
       if (!files.length) { if (k === 'rec' || k === 'snap') note('No ' + (k === 'rec' ? 'video' : 'photo') + ' was captured. On a computer, these buttons open a file chooser instead of the camera.'); return; }
-      if (k === 'lib' || k === 'vid' || k === 'img' || k === 'rec' || k === 'snap') await addFiles(files);
+      if (k === 'lib' || k === 'vid' || k === 'img' || k === 'rec' || k === 'snap') { await addFiles(files); if (isOpen() && step === 'select' && S.clips.length) go('edit'); }   /* straight into the editor: no media / text step first */
       else if (k === 'repl') { var rid = R.replaceId; R.replaceId = null; await addFiles(files.slice(0, 1), rid); if (step === 'edit') { stopPlay(); renderStrip(); layoutStage(); renderPanel(); seekTo(PL.t); } }
       else if (k === 'aud') { var f = files[0]; if (!isAud(f)) { note('Choose an audio file (mp3, m4a, wav…).', true); return; } if (f.size > 40 * 1048576) { note('That audio file is larger than 40 MB.', true); return; } var id = uid('a'), url = URL.createObjectURL(f); S.assets[id] = { id: id, kind: 'audio', file: f, url: url, el: null }; commit(); S.audio.ext = { a: id }; extEl = null; changed(); renderPanel(); }
       else if (k === 'cover') { var cf = files[0]; if (!isImg(cf)) return; if (S.cover && S.cover.custom) { try { URL.revokeObjectURL(S.cover.custom.url); } catch (_) { } } S.cover = S.cover || { ver: S.ver, items: [], sel: 0 }; S.cover.custom = { file: cf, url: URL.createObjectURL(cf) }; S.cover.sel = -1; renderCovers(); }
@@ -997,7 +1034,7 @@
     if (!hasGL()) { W.bmnStudio = { supported: false }; return; }
     W.bmnStudio = { supported: true, open: openGuarded, openUploader: openUploader, state: function () { return S; }, add: function (f) { open(); return addFiles([f]); }, openHub: open, openCamera: openCam, drafts: { list: listDrafts, save: saveCloudDraft, open: openCloudDraft } };
     W.bmnOpenCamera = openGuarded; W.bmnShowCreateComposer = function () { openUploader(); return true; };   /* "Upload an edit" / photo / video actions -> the uploader; only Create/Record go camera-first */
-    W.bmnAttachToCreate = function (f) { if (f) { open(); addFiles([f]); } };
+    W.bmnAttachToCreate = function (f) { if (f) { open(); addFiles([f]).then(function () { if (isOpen() && step === 'select' && S.clips.length) go('edit'); }); } };
     if (W.bmnCV20) { W.bmnCV20.open = openUploader; W.bmnCV20.pick = openUploader; }
     /* after an iOS page reload while the picker or camera was open, go straight back to the post */
     setTimeout(async function () { var r = await readDraft(); if (r && r.open && Date.now() - r.t < 30 * 60e3 && r.n && !isOpen()) { open(); resumeDraft(); } }, 1900);

@@ -1,7 +1,7 @@
 /* BMN Create Studio. Pairs with bmn-studio.js. Everything is scoped to #bmnStudio.
  * Own identity: deep-navy stage, BMN blue→violet accent, light glass panels (one 14px blur, no engine overlays, nothing animated per frame).
  * Safe areas: env(safe-area-inset-*). Keyboard: --st-vh is set from visualViewport so the publish form never hides behind it. */
-#bmnStudio { --st-bg: #070a16; --st-ink: #f4f7ff; --st-sub: rgba(235,240,255,.64); --st-line: rgba(255,255,255,.14); --st-fill: rgba(255,255,255,.07); --st-fill2: rgba(255,255,255,.12);
+#bmnStudio { container-type: inline-size; container-name: bmnstudio; --st-bg: #070a16; --st-ink: #f4f7ff; --st-sub: rgba(235,240,255,.64); --st-line: rgba(255,255,255,.14); --st-fill: rgba(255,255,255,.07); --st-fill2: rgba(255,255,255,.12);
   --st-acc: #58aaff; --st-acc2: #8e6bff; --st-grad: linear-gradient(135deg, #58aaff, #8e6bff); --st-danger: #ff7a8a; --st-vh: 100dvh;
   position: fixed; inset: 0; z-index: 2147483000; display: none; color: var(--st-ink); background: var(--st-bg); height: var(--st-vh); overflow: hidden;
   font: 500 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
@@ -117,7 +117,8 @@
 #bmnStudio .st-toast { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: 90%; padding: 12px 16px; border-radius: 18px; z-index: 9; font-size: 14px; text-align: center; }
 
 /* ---------- wide screens: stage left, tools right ---------- */
-@media (min-width: 900px) {
+/* the side column follows the width of the studio itself (it can sit in a narrower frame than the window) */
+@container bmnstudio (min-width: 900px) {
   #bmnStudio .st-ed { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) 400px; }
   #bmnStudio .st-ctl { border-left: 1px solid var(--st-line); overflow-y: auto; padding-top: 8px; }
   #bmnStudio .st-panel { max-height: none; flex: 1; overflow: visible; }
@@ -187,3 +188,70 @@ html.bmn-android #bmnStudio .st-glass, html.bmn-android #bmnStudio .st-ib, html.
 /* Tools tab (CapCut-style free tools) */
 #bmnStudio .st-sec { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--st-sub); margin-top: 4px; }
 #bmnStudio .st-chip.st-emo { font-size: 22px; line-height: 1; min-width: 46px; padding: 8px 10px; }
+
+/* =====================================================================================================================
+   EDITOR LAYOUT (CapCut-style): black (dark) or white (light) page, preview on top, play / time / undo row, a timeline that slides
+   under a fixed centre playhead, and a scrolling tool bar at the bottom. Tapping a tool opens its sheet (with a tick to close it)
+   in place of the tool bar. Everything above the sheet (preview, timeline) stays visible.
+   ===================================================================================================================== */
+#bmnStudio .st-edit { --st-ink: #fff; --st-sub: rgba(255,255,255,.62); --st-line: rgba(255,255,255,.12); --st-fill: rgba(255,255,255,.09); --st-fill2: rgba(255,255,255,.15); --e-bg: #000; --e-sheet: #121214; background: var(--e-bg); color: var(--st-ink); }
+html[data-bmn-theme="light"] #bmnStudio .st-edit { --st-ink: #111216; --st-sub: rgba(17,18,22,.6); --st-line: rgba(0,0,0,.12); --st-fill: rgba(0,0,0,.055); --st-fill2: rgba(0,0,0,.1); --e-bg: #fff; --e-sheet: #f3f4f7; }
+#bmnStudio .st-edit .st-top { min-height: 54px; padding: 6px 10px; }
+#bmnStudio .st-edit .st-top h2 { font-size: 14px; font-weight: 650; color: var(--st-sub); }
+#bmnStudio .st-edit .st-ib { -webkit-backdrop-filter: none; backdrop-filter: none; }
+#bmnStudio .st-edit .st-pri { min-height: 38px; padding: 0 20px; }
+#bmnStudio .st-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+#bmnStudio .st-main .st-stagewrap { flex: 1; padding: 2px 12px 6px; }
+#bmnStudio .st-edit .st-stage { border-radius: 10px; box-shadow: none; }
+#bmnStudio .st-edit .st-time { position: static; padding: 0; background: none; border-radius: 0; font-size: 12.5px; font-weight: 600; color: var(--st-sub); justify-self: start; }
+#bmnStudio .st-xport { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 2px 14px 4px; flex: none; }
+#bmnStudio .st-xplay { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--st-ink); color: var(--e-bg); transition: transform .18s cubic-bezier(.22,1,.36,1); }
+#bmnStudio .st-xplay svg { width: 22px; height: 22px; fill: currentColor; stroke: none; }
+#bmnStudio .st-xplay:active { transform: scale(.94); }
+#bmnStudio .st-xr { justify-self: end; display: flex; gap: 2px; }
+#bmnStudio .st-xr .st-ib { width: 40px; height: 40px; background: transparent; border: 0; }
+#bmnStudio .st-xr .st-ib:disabled { opacity: .3; }
+#bmnStudio .st-edit .st-ctl { background: var(--e-bg); border-top: 1px solid var(--st-line); }
+#bmnStudio .st-tl { position: relative; padding: 6px 0 8px; flex: none; }
+#bmnStudio .st-scrub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; }
+#bmnStudio .st-strip { display: block; overflow-x: auto; overflow-y: hidden; white-space: nowrap; padding: 0 50%; gap: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x; }
+#bmnStudio .st-strip::-webkit-scrollbar { display: none; }
+#bmnStudio .st-trk { display: inline-block; vertical-align: top; position: relative; white-space: normal; }
+#bmnStudio .st-rl { display: flex; gap: 4px; height: 16px; }
+#bmnStudio .st-rl .seg { position: relative; flex: none; height: 16px; }
+#bmnStudio .st-rl i { position: absolute; bottom: 1px; width: 1px; height: 4px; background: var(--st-sub); opacity: .7; }
+#bmnStudio .st-rl u { position: absolute; left: 1px; top: 0; font-size: 9.5px; text-decoration: none; color: var(--st-sub); font-variant-numeric: tabular-nums; }
+#bmnStudio .st-cl { display: flex; gap: 4px; height: 58px; align-items: stretch; }
+#bmnStudio .st-edit .st-clip { position: relative; flex: none; width: auto; height: 58px; border-radius: 8px; overflow: hidden; border: 2px solid transparent; background: #25262b; padding: 0; }
+#bmnStudio .st-edit .st-clip .th { position: absolute; inset: 0; background-size: auto 100%; background-repeat: repeat-x; background-position: left center; }
+#bmnStudio .st-edit .st-clip.on { border-color: var(--st-ink); }
+#bmnStudio .st-edit .st-clip .dur { position: absolute; left: 4px; bottom: 3px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); }
+#bmnStudio .st-edit .st-add { flex: none; width: 52px; height: 58px; border-radius: 8px; display: grid; place-items: center; border: 0; background: var(--st-fill2); color: var(--st-ink); }
+#bmnStudio .st-row2 { position: relative; height: 20px; margin-top: 4px; }
+#bmnStudio .st-row2 .pl { position: absolute; top: 0; height: 20px; border-radius: 6px; padding: 0 7px; font-size: 11px; font-weight: 650; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bmnStudio .st-row2 .pl.t { background: rgba(255,214,10,.9); color: #231a00; }
+#bmnStudio .st-row2 .pl.a { background: rgba(80,200,150,.9); color: #032014; }
+#bmnStudio .st-head { position: absolute; left: 50%; top: 2px; bottom: 4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--st-ink); box-shadow: 0 0 0 1px rgba(128,128,128,.35); pointer-events: none; z-index: 2; }
+#bmnStudio .st-head::before { content: ""; position: absolute; left: 50%; top: -3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--st-ink); }
+/* tool bar */
+#bmnStudio .st-edit .st-tabs { gap: 0; padding: 4px 4px calc(6px + env(safe-area-inset-bottom)); justify-content: flex-start; -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent); mask-image: linear-gradient(90deg, #000 90%, transparent); }
+#bmnStudio .st-edit .st-tab { flex: 1 0 64px; min-height: 54px; border-radius: 12px; background: none; font-size: 10.5px; font-weight: 600; color: var(--st-ink); gap: 4px; transition: transform .18s cubic-bezier(.22,1,.36,1), opacity .2s; }
+#bmnStudio .st-edit .st-tab svg { width: 24px; height: 24px; }
+#bmnStudio .st-edit .st-tab[aria-selected="true"] { background: none; color: var(--st-acc); }
+#bmnStudio .st-edit .st-tab:active { transform: scale(.94); opacity: .8; }
+/* tool sheet */
+#bmnStudio .st-sheet { display: none; flex-direction: column; background: var(--e-sheet); border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); min-height: 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
+#bmnStudio .st-edit.st-shopen .st-sheet { display: flex; animation: stSheetUp .28s cubic-bezier(.22,1,.36,1); }
+#bmnStudio .st-edit.st-shopen .st-tabs { display: none; }
+#bmnStudio .st-sh-top { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 18px; }
+#bmnStudio .st-sh-top b { font-size: 14px; font-weight: 700; }
+#bmnStudio .st-done { width: 40px; height: 40px; background: transparent; border: 0; color: var(--st-acc); }
+#bmnStudio .st-edit .st-panel { max-height: 36vh; padding: 4px 16px 12px; }
+@keyframes stSheetUp { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #bmnStudio .st-edit.st-shopen .st-sheet { animation: none; } #bmnStudio .st-edit .st-tab, #bmnStudio .st-xplay { transition: none; } }
+/* wide screens: preview left, timeline + tools in a side column */
+@container bmnstudio (min-width: 900px) {
+  #bmnStudio .st-ed { grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: none; }
+  #bmnStudio .st-edit .st-ctl { border-top: 0; border-left: 1px solid var(--st-line); overflow-y: auto; }
+  #bmnStudio .st-edit .st-panel { max-height: none; }
+}
