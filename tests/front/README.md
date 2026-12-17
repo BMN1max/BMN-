@@ -57,7 +57,7 @@ DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_prof
 Added in the camera / editor / press-and-hold / sound / heat phase (all Chromium emulation, none on a real phone):
 
 ```
-DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_camera_modes.js    # Glass mode carousel in the + camera: order, default, pill morph, tap + touch swipe, slo-mo/time-lapse presets reach the Studio, portrait soft focus on real pixels (32 checks; SHOT_DIR=... saves screenshots)
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_camera_modes.js    # Glass mode carousel in the + camera: order, default, pill morph, tap + touch swipe, slo-mo preset reaches the Studio, no time-lapse, portrait soft focus on real pixels (32 checks; SHOT_DIR=... saves screenshots)
 DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_studio_tools.js    # Editor Tools tab: mirror/flip, fades, sharpen/vignette/grain, colour-key remove background, stickers, freeze frame, speeds, baked photo (46 checks)
 tests/front/run.sh t_press_hold.js                                                                # Bubble / row sink-pop-spring on long press, cancel on scroll, reduced motion (iPhone + Android profiles, 30 checks)
 DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_audio_leak.js        # No audible video/audio on 13 pages once the For You feed is left (15 checks, includes a sensitivity check)
@@ -65,3 +65,9 @@ DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_perf
 ```
 
 `t_studio_tools.js` writes its own small PNG fixtures to the system temp folder. GPU load and temperature cannot be measured in this setup.
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_camera_zoom.js    # Apple-style zoom: chips, circular dial, per-device limits (hardware lens vs digital stills), saved photo matches the live view
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_media_guard.js    # one video at a time, Now Playing scrubbed, AirPlay/PiP blocked, off-screen/hidden pause
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_press_hold.js    # tap/press feedback: messages never shrink, controls settle once, finger drift releases
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_i18n.js    # 17 languages: picker, switch, restore English exactly, RTL for Arabic, remembered after reload
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_tour.js    # guided tours: first-run tour, Back/Skip/Done, skipped missing targets, translated, one-time tips, replay row
+DEVICE=iphone|android|desktop MEDIA_DIR=/path/to/media tests/front/run.sh t_refract.js    # glass refraction: Chromium pixel test (rim bends stripes, middle untouched); iPhone/WebKit profile must stay off

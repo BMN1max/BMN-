@@ -1,4 +1,4 @@
-/* Camera capture-mode carousel (iPhone-style glass picker): Time-lapse, Slo-mo, 15s, Video, Photo, Portrait.
+/* Camera capture-mode carousel (iPhone-style glass picker): Slo-mo, 15s, Video, Photo, Portrait (time-lapse was removed on request).
  * Chromium emulation only; the camera is a canvas stand-in, not a phone camera. Camera-first Create + cloud drafts — Chromium emulation only (fake camera stream, real MediaRecorder, real WebGL).
  * The camera is a canvas.captureStream() stand-in injected as navigator.mediaDevices.getUserMedia; it is NOT a real phone camera.
  * Upload/R2 and the post insert are stubbed at the page edge; the bmn_drafts table is the fixture's stand-in for the live table
@@ -105,7 +105,7 @@ const startStudioCam = async p => { await dockCreate(p); await sleep(700); };
   // ---- A. carousel layout
   await startStudioCam(p);
   let m = await modesInfo(p);
-  check(T + 'A: six modes in iPhone order', JSON.stringify(m.labels) === JSON.stringify(['TIME-LAPSE', 'SLO-MO', '15S', 'VIDEO', 'PHOTO', 'PORTRAIT']), JSON.stringify(m.labels));
+  check(T + 'A: five modes in iPhone order, no TIME-LAPSE', JSON.stringify(m.labels) === JSON.stringify(['SLO-MO', '15S', 'VIDEO', 'PHOTO', 'PORTRAIT']), JSON.stringify(m.labels));
   check(T + 'A: VIDEO (60 s) is the default, so nothing is forced', m.on === '60', m.on);
   check(T + 'A: selected label is yellow, others white', m.color === 'rgb(255, 214, 10)' && m.otherColor === 'rgb(255, 255, 255)', m.color + ' / ' + m.otherColor);
   check(T + 'A: glass pill sits behind the selected label (same width, same centre)', Math.abs(m.pillW - m.btnW) < 3 && Math.abs(m.pillC - m.btnC) < 4, JSON.stringify([m.pillW, m.btnW, m.pillC, m.btnC]));
@@ -145,15 +145,10 @@ const startStudioCam = async p => { await dockCreate(p); await sleep(700); };
   check(T + 'D: new speeds .25x / 4x / 8x are offered', await p.evaluate(() => ['0.25', '4', '8'].every(v => !!document.querySelector('#bmnStudio [data-speed="' + v + '"]'))));
   await discard(p);
 
-  // ---- E. time-lapse
-  await startStudioCam(p); await click(p, '#bmnCam [data-m="lapse"]'); await sleep(600);
-  m = await modesInfo(p);
-  check(T + 'E: TIME-LAPSE selected, states the real maths', m.on === 'lapse' && /8/.test(m.hint) && /60 s/.test(m.hint), m.hint);
-  await click(p, '#bmnCam [data-r]'); await sleep(1800); await click(p, '#bmnCam [data-r]'); await sleep(1500);
-  await click(p, '#bmnCam [data-next]'); await sleep(4000);
-  sp = await p.evaluate(() => { const S = window.bmnStudio.state(); return { n: S.clips.length, speed: S.clips[0] && S.clips[0].speed, orig: S.audio.orig, open: !!document.querySelector('#bmnStudio.open') }; });
-  check(T + 'E: Studio opens with the clip at 8x and the sped-up original sound muted', sp.open && sp.n === 1 && sp.speed === 8 && sp.orig === false, JSON.stringify(sp));
-  await discard(p);
+  // ---- E. time-lapse is gone everywhere
+  await startStudioCam(p);
+  check(T + 'E: no TIME-LAPSE button, and no lapse mode can be selected', await p.evaluate(() => !document.querySelector('#bmnCam [data-m="lapse"]') && !/lapse|time-lapse/i.test(document.getElementById('bmnCam').textContent)));
+  await click(p, '#bmnCam [data-x]'); await sleep(600);
 
   // ---- F. ordinary Video and 15s carry no preset
   await startStudioCam(p); await click(p, '#bmnCam [data-m="15"]'); await sleep(400);
@@ -190,7 +185,7 @@ const startStudioCam = async p => { await dockCreate(p); await sleep(700); };
   // ---- I. camera opened from places that have no Studio only offers modes it can honour
   await p.evaluate(() => { window.bmnLiveCamera(() => { }, {}); }); await sleep(900);
   m = await modesInfo(p);
-  check(T + 'I: without the Studio, no Time-lapse / Slo-mo (they could not be applied)', JSON.stringify(m.keys) === JSON.stringify(['15', '60', 'photo', 'portrait']), JSON.stringify(m.keys));
+  check(T + 'I: without the Studio, no Slo-mo (it could not be applied)', JSON.stringify(m.keys) === JSON.stringify(['15', '60', 'photo', 'portrait']), JSON.stringify(m.keys));
   await click(p, '#bmnCam [data-x]'); await sleep(600);
 
   // ---- J. light tiers: no live blur, still readable

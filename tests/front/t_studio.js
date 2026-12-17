@@ -70,7 +70,7 @@ const setRange = (p, key, v) => p.evaluate(([k, val]) => { const r = document.qu
   check(T + 'replace keeps the slot', (await st(p)).n === 3 && await p.evaluate(() => { const S = window.bmnStudio.state(); return S.assets[S.clips[1].a].file.name === 'clip3.webm'; }));
   // unsupported / empty choices are refused with a message, no crash
   await p.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'notes.txt', { type: 'text/plain' })); const i = document.querySelector('#bmnStudio input[data-in="lib"]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(400);
-  check(T + 'a non-media file is refused with a message', (await st(p)).n === 3 && /not a photo or video/.test(await p.evaluate(() => document.querySelector('#bmnStudio [data-selnote]').textContent)));
+  check(T + 'a non-media file is refused with a message', (await st(p)).n === 3 && /not a photo or video/.test(await p.evaluate(() => [...document.querySelectorAll('#bmnStudio .st-toast,#bmnStudio [data-selnote]')].map(e => e.textContent).join(' '))));
 
   // ---- edit
   await click(p, '[data-act="toedit"]'); await sleep(1200);

@@ -76,7 +76,7 @@ async function discard(p) {
   check(T + 'B: front camera preview is mirrored', await p.evaluate(() => /-1/.test(document.querySelector('#bmnCam video.bmn-cam-v').style.transform)));
   check(T + 'B: old stream was stopped when flipping', await p.evaluate(() => window.__stops >= 1));
   await click(p, '#bmnCam [data-f]'); await sleep(600);
-  await click(p, '#bmnCam .bmn-cam-zoom [data-z="2"]'); await sleep(200);
+  await click(p, '#bmnCam .bmn-cam-zoom [data-z="2"]'); await sleep(1400);
   await click(p, '#bmnCam [data-fl]'); await sleep(200);
   const cons = await p.evaluate(() => window.__cons.join('|'));
   check(T + 'B: zoom control applies a real zoom constraint', /"zoom":2/.test(cons), cons);

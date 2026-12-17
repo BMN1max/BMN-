@@ -75,7 +75,7 @@ const { seed, U } = require('./seed.js');
     await p.evaluate(() => document.querySelector('#lgttDock [data-dock="profile"]').click()); await sleep(4500); /* modules add the owner buttons on a 3 s tick */
     const ow = await p.evaluate(() => { const h = document.querySelector('#lgttProfHead'); return { roles: (h.querySelector('.bp-roles') || {}).textContent, stats: h.querySelectorAll('.bp-stats, .lgtt-stats').length, buttons: [...h.querySelectorAll('.lgtt-prof-actions button')].filter(b => b.offsetParent).map(b => b.textContent.trim()), mark: !!h.querySelector('.bp-mark-ico'), founder: document.getElementById('lgtt').classList.contains('lgtt-founder-profile'), bg: getComputedStyle(document.getElementById('lgttProfScroll')).backgroundColor }; });
     check(T + 'owner keeps Creator · Editor · Storyteller as a quiet line (not a tile)', /Creator.*Editor.*Storyteller/i.test(ow.roles || ''), JSON.stringify(ow));
-    check(T + 'owner Followers / Following / Likes stay hidden', ow.stats === 0, JSON.stringify(ow));
+    check(T + 'owner page shows Followers / Following / Likes like every other page', ow.stats >= 1, JSON.stringify(ow));
     check(T + 'owner keeps Edit, Share, Owner moderation, Spotlight, Intelligence', ['Edit profile', 'Share profile', 'Owner moderation', 'Spotlight', 'Intelligence'].every(b => ow.buttons.includes(b)), JSON.stringify(ow.buttons));
     check(T + 'owner page keeps the gold/red founder identity and a dark page in both themes', ow.founder && /^rgb\((2[0-9]|3[0-9]|[0-9]),/.test(ow.bg), JSON.stringify(ow));
     await p.evaluate(() => document.querySelector('[data-act="open-settings"]').click()); await sleep(900);
