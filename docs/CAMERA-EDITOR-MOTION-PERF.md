@@ -32,13 +32,13 @@ bundle, which was off limits.
 ## 3. Camera mode picker (`index.html`, `bmn-studio.js`)
 
 The camera opened by the Create (+) button now has the iPhone-style carousel from your screen recording:
-TIME-LAPSE, SLO-MO, 15S, VIDEO, PHOTO, PORTRAIT. Swipe or tap. A glass pill morphs to the width of the selected label, the selected
+SLO-MO, 15S, 60S, PHOTO, PORTRAIT (Time-lapse was removed on request). Swipe or tap. A glass pill morphs to the width of the selected label, the selected
 label is yellow, the ends fade out, a light haptic fires on each change.
 
 - It is optional: VIDEO (60 s) is the default, so people who just press record get exactly what they had before.
-- TIME-LAPSE and SLO-MO are real-time recordings with a speed preset. The Studio applies it as an ordinary clip speed (8x and 0.5x) that you can
-  change afterwards. Time-lapse mutes the original sound, because 8x audio is noise. They only appear when the camera is opened from the
-  Studio, because only the Studio can apply the speed.
+- SLO-MO is a real-time recording with a speed preset. The Studio applies it as an ordinary clip speed (0.5x) that you can
+  change afterwards. It only appears when the camera is opened from the Studio, because only the Studio can apply the speed.
+  Drafts saved before the removal that still carry a time-lapse preset keep working in the Studio.
 - SLO-MO asks the camera for 60 fps. The message under the picker says what the phone really gave (for example "This camera runs at 30 fps,
   so slow motion will look less smooth").
 - PORTRAIT is a soft-focus effect: sharp oval in the middle, blurred surroundings, live preview and in the saved photo. The web gives no depth
@@ -92,7 +92,7 @@ Spotlight pictures update (S1). Nothing was applied.
 
 iPhone Safari / home-screen app and one Android phone:
 - Carousel feel: swipe momentum, snap, haptic, yellow label, pill morph; portrait live blur performance.
-- Slo-mo frame rate actually delivered, time-lapse length, and that the Studio plays and exports 8x and 0.25x clips on Safari.
+- Slo-mo frame rate actually delivered, and that the Studio plays and exports 0.25x clips on Safari.
 - The new editor shader on iOS GPUs (sharpen, grain, background key), a key on real green-screen footage, freeze frame on a long video.
 - Press-and-hold feel with a real finger, and that iOS does not show its own text-selection callout over it.
 - Sound: switch pages with a clip playing and listen; also with the screen locked.
