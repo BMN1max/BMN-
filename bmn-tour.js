@@ -4,7 +4,9 @@
  * - Everything is skippable, remembered on this device (localStorage "bmn-tour-v1"), translated through BMNI18n, reduced-motion aware, and replayable from
  *   Settings > Help > "Show the app guide again".
  * The tour never changes app data. A step whose target is not on screen is skipped, never faked.
- * API: window.BMNTour = { start(), tip(id), replay(), reset(), seen(), active(), steps, tips } */
+ * v2: iOS-alert / Telegram-style liquid-glass card (centred alert, hairline action row), optional picture with a highlighted area
+ *     (step.img = { src, alt, hl: { x, y, w, h } in % of the picture }), and a first-time guide for every main screen and every Settings page.
+ * API: window.BMNTour = { start(), tip(id), show(steps), replay(), reset(), seen(), active(), steps, tips } */
 (function () {
   'use strict';
   var W = window, D = document;
@@ -29,6 +31,7 @@
   var WELCOME = [
     { id: 'hi', kind: 'hero', title: 'Welcome to BMN', text: 'A quick tour of the main things. It takes under a minute and you can skip it any time.' },
     { id: 'swipe', kind: 'swipe', title: 'Swipe up for the next video', text: 'Videos play one at a time. Swipe down to go back to the one before.' },
+    { id: 'tabs', title: 'Following and For You', text: 'For You is picked for you. Switch to Following to see only the people you follow.', target: '#lgtt .lgtt-tabs' },
     { id: 'rail', title: 'Like, comment, save', text: 'Use the buttons on the right. Tap the heart to like, the bubble to read and write comments, and the bookmark to save for later.', target: rail },
     { id: 'repost', title: 'Repost to your profile', text: 'Tap Repost to show someone else’s video on your own profile. Tap it again to remove it.', target: function () { return act('repost'); } },
     { id: 'share', title: 'Share and download', text: 'The share button sends a video to friends or other apps. Inside it you can also download the video, copy its link or tap Not interested.', target: function () { return act('share'); } },
@@ -47,7 +50,19 @@
     { id: 'camera', title: 'Zoom and modes', text: 'Tap the 1× chip to open the zoom dial. Swipe the mode row for Slo-mo, 15s, 60s, Photo and Portrait.', when: '#bmnCam .bmn-cam-zoom button', target: '#bmnCam .bmn-cam-zoom' },
     { id: 'thread', title: 'Press and hold', text: 'Press and hold a message to reply, react, copy or delete it.', when: lastMsg, target: lastMsg },
     { id: 'share', title: 'Download and repost', text: 'Download saves the video on your phone. Repost shows it on your profile.', when: '#lgttShare[aria-hidden="false"] [data-sa="download"]', target: '#lgttShare [data-sa="download"]' },
-    { id: 'myprofile', title: 'Your profile', text: 'Edit your photo, cover and bio here. Followers, following and likes are shown to everyone.', when: '#lgtt .lgtt-view[data-v="profile"]:not([hidden]) #lgttProfHead', target: '#lgttProfHead' }
+    { id: 'myprofile', title: 'Your profile', text: 'Edit your photo, cover and bio here. Followers, following and likes are shown to everyone.', when: '#lgtt .lgtt-view[data-v="profile"]:not([hidden]) #lgttProfHead', target: '#lgttProfHead' },
+    { id: 'comments', title: 'Comments', text: 'Write a comment at the bottom, tap Reply under someone else’s to answer them, and use the sort buttons or the search box to find a comment.', when: '#lgttComments[aria-hidden="false"] #lgttCmtForm', target: '#lgttComments #lgttCmtForm' },
+    { id: 'friends', title: 'Friends and search', text: 'Search people, hashtags and videos here. Friends are people you follow who follow you back; their stories show above.', when: '#lgtt .lgtt-view[data-v="discover"]:not([hidden]) .lgtt-search', target: '#lgtt .lgtt-view[data-v="discover"] .lgtt-search' },
+    { id: 'inbox', title: 'Messages', text: 'Your chats are listed here, newest first. Tap one to open it. Use the search box to find a person, and the filters to see only unread chats.', when: '#bmnMsg .bm-rows .bm-row', target: '#bmnMsg .bm-rows .bm-row' },
+    { id: 'spotlight', title: 'Spotlight', text: 'Spotlight shows events and moments picked by BMN. Tap one to see what is happening.', when: '#bmnSpotOpen', target: '#bmnSpotOpen' },
+    { id: 'set-account', title: 'Account', text: 'Your name, username, email and sign-in details. Tap Edit to change them.', when: '#lgttSettings[aria-hidden="false"][data-set-area="account"] .lgtt-set-row', target: '#lgttSettings .lgtt-set-row' },
+    { id: 'set-privacy', title: 'Privacy and security', text: 'Choose who can see your profile and messages, and protect your account. Changes apply right away.', when: '#lgttSettings[aria-hidden="false"][data-set-area="privacy"] .lgtt-set-row', target: '#lgttSettings .lgtt-set-row' },
+    { id: 'set-filters', title: 'Blocked and filters', text: 'People you blocked and words you muted are listed here. Tap one to undo it.', when: '#lgttSettings[aria-hidden="false"][data-set-area="filters"] .lgtt-set-row', target: '#lgttSettings .lgtt-set-row' },
+    { id: 'set-notif', title: 'Notifications', text: 'Choose what BMN may tell you about: likes, comments, new followers and messages.', when: '#lgttSettings[aria-hidden="false"][data-set-area="notif"] .lgtt-set-row', target: '#lgttSettings .lgtt-set-row' },
+    { id: 'set-appearance', title: 'Appearance and accessibility', text: 'Language, light or dark theme, text size and motion. “Play sound in Silent Mode” is here too.', when: '#lgttSettings[aria-hidden="false"][data-set-area="appearance"] .lgtt-set-row', target: '#lgttSettings .lgtt-set-row' },
+    { id: 'set-content', title: 'Playback', text: 'Autoplay, sound and how videos load. Turn things off here to save battery and data.', when: '#lgttSettings[aria-hidden="false"][data-set-area="content"] .lgtt-set-row', target: '#lgttSettings .lgtt-set-row' },
+    { id: 'set-data', title: 'Storage and data', text: 'See what BMN keeps on this phone and free up space whenever you like. Your posts stay safe on your account.', when: '#lgttSettings[aria-hidden="false"][data-set-area="data"] .lgtt-set-row', target: '#lgttSettings .lgtt-set-row' },
+    { id: 'set-app', title: 'Help, install and about', text: 'Install BMN on your Home Screen, read the rules, and replay the app guide from here at any time.', when: '#lgttSettings[aria-hidden="false"][data-set-area="app"] .lgtt-set-row', target: '#lgttSettings .lgtt-set-row' }
   ];
 
   /* ---------- UI ---------- */
@@ -78,7 +93,36 @@
     + '#bmnTour .bt-swipe i{position:absolute;left:50%;bottom:8px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#fff;opacity:.9;animation:btSwipe 1.6s cubic-bezier(.4,0,.2,1) infinite}'
     + '@keyframes btSwipe{0%{transform:translateY(0);opacity:0}15%{opacity:.95}70%{transform:translateY(-38px);opacity:.95}100%{transform:translateY(-38px);opacity:0}}'
     + '@media (prefers-reduced-motion:reduce){#bmnTour .bt-spot,#bmnTour .bt-card,#bmnTour .bt-dots i{transition:none}#bmnTour .bt-swipe i{animation:none;transform:translateY(-18px)}}'
-    + '#bmnTour.calm .bt-spot,#bmnTour.calm .bt-card{transition:none}#bmnTour.calm .bt-swipe i{animation:none;transform:translateY(-18px)}';
+    + '#bmnTour.calm .bt-spot,#bmnTour.calm .bt-card{transition:none}#bmnTour.calm .bt-swipe i{animation:none;transform:translateY(-18px)}'
+    /* ---- v2: iOS-alert / Telegram look: centred text, hairline action row, thick liquid glass with a bright refracting rim ---- */
+    + '#bmnTour .bt-spot{box-shadow:0 0 0 200vmax rgba(4,6,14,.46)}'
+    + '#bmnTour .bt-card{width:min(300px,calc(100vw - 40px));padding:0;border-radius:30px;text-align:center;border:0;transform:scale(.9);opacity:0;transition:opacity .22s,transform .5s cubic-bezier(.34,1.56,.64,1);'
+    + 'background:radial-gradient(130% 80% at 50% -8%,rgba(255,255,255,.26),rgba(255,255,255,0) 58%),linear-gradient(180deg,rgba(60,64,82,.52),rgba(26,28,40,.6));'
+    + '-webkit-backdrop-filter:blur(38px) saturate(200%) brightness(1.1);backdrop-filter:blur(38px) saturate(200%) brightness(1.1);'
+    + 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -1.5px 0 rgba(255,255,255,.12),inset 0 0 28px rgba(255,255,255,.08),0 28px 70px rgba(0,0,0,.45)}'
+    + '#bmnTour .bt-card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:radial-gradient(60% 40% at 18% 0%,rgba(255,255,255,.3),rgba(255,255,255,0) 70%),radial-gradient(50% 35% at 92% 100%,rgba(150,190,255,.22),rgba(150,190,255,0) 70%);box-shadow:inset 0 0 0 7px rgba(255,255,255,.035),inset 0 0 22px 3px rgba(170,205,255,.2);mix-blend-mode:screen}'
+    + '#bmnTour .bt-card>*{position:relative;z-index:1}#bmnTour .bt-arrow{z-index:1}'
+    + '#bmnTour .bt-card.in{opacity:1;transform:none}'
+    + '#bmnTour .bt-txt{padding:20px 20px 14px}#bmnTour .bt-k{display:block;margin-bottom:6px}'
+    + '#bmnTour h3{font-size:17px;font-weight:650;letter-spacing:-.01em;margin:0 0 6px}'
+    + '#bmnTour p{font-size:13.5px;line-height:1.4;margin:0;opacity:.82}'
+    + '#bmnTour .bt-dots{justify-content:center;margin-top:12px;flex:none}'
+    + '#bmnTour .bt-row{gap:0;border-top:1px solid rgba(255,255,255,.2)}'
+    + '#bmnTour .bt-row button,#bmnTour .bt-row button.bt-skip{flex:1;min-height:48px;border-radius:0;background:transparent;padding:0 10px;font-size:17px;font-weight:400;opacity:1;color:inherit}'
+    + '#bmnTour .bt-row button+button{border-left:1px solid rgba(255,255,255,.2)}'
+    + '#bmnTour .bt-row button.bt-next{background:transparent;color:#58aaff;font-weight:650}'
+    + '#bmnTour .bt-row button.bt-skip{opacity:.75}'
+    + '#bmnTour .bt-row button:active{background:rgba(255,255,255,.16);filter:none}'
+    + '#bmnTour .bt-row button:focus-visible{outline:0;background:rgba(255,255,255,.12)}'
+    + '#bmnTour .bt-row button:first-child{border-bottom-left-radius:30px}#bmnTour .bt-row button:last-child{border-bottom-right-radius:30px}'
+    + '#bmnTour .bt-img{position:relative;margin:2px 0 10px;border-radius:16px;overflow:hidden;background:rgba(128,128,128,.14)}#bmnTour .bt-img img{display:block;width:100%;height:auto}'
+    + '#bmnTour .bt-hl{position:absolute;border-radius:12px;box-shadow:0 0 0 2px #fff,0 0 0 200vmax rgba(0,0,0,.4);animation:btPulse 1.6s ease-in-out infinite}'
+    + '@keyframes btPulse{50%{box-shadow:0 0 0 4px rgba(255,255,255,.7),0 0 0 200vmax rgba(0,0,0,.4)}}'
+    + 'html[data-bmn-theme="light"] #bmnTour .bt-card{background:radial-gradient(130% 80% at 50% -8%,rgba(255,255,255,.9),rgba(255,255,255,0) 60%),rgba(250,251,255,.62);color:#14161c;box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),inset 0 1.5px 0 #fff,0 28px 70px rgba(30,40,80,.28)}'
+    + 'html[data-bmn-theme="light"] #bmnTour .bt-row,html[data-bmn-theme="light"] #bmnTour .bt-row button+button{border-color:rgba(0,0,0,.12)}'
+    + 'html[data-bmn-theme="light"] #bmnTour .bt-row button:active{background:rgba(0,0,0,.07)}'
+    + 'html.bmn-fx-2 #bmnTour .bt-card{background:rgba(34,36,48,.97)}html.bmn-fx-2[data-bmn-theme="light"] #bmnTour .bt-card{background:#fbfcff}'
+    + '@media (prefers-reduced-motion:reduce){#bmnTour .bt-hl{animation:none}#bmnTour .bt-card{transform:none}}';
   (D.head || D.documentElement).appendChild(css);
 
   function build() {
@@ -101,11 +145,15 @@
     var body = card.querySelector('.bt-body');
     var dots = ''; for (var i = 0; i < total; i++) dots += '<i' + (i === n ? ' class="on"' : '') + '></i>';
     var last = n === total - 1, first = n === 0;
-    body.innerHTML = (total > 1 ? '' : '<span class="bt-k">' + esc(tr('Tip')) + '</span><br>')
+    var img = s.img && s.img.src ? '<div class="bt-img"><img src="' + esc(s.img.src) + '" alt="' + esc(s.img.alt ? tr(s.img.alt) : '') + '" decoding="async" loading="lazy">'
+      + (s.img.hl ? '<i class="bt-hl" style="left:' + (+s.img.hl.x || 0) + '%;top:' + (+s.img.hl.y || 0) + '%;width:' + (+s.img.hl.w || 20) + '%;height:' + (+s.img.hl.h || 20) + '%"></i>' : '') + '</div>' : '';
+    body.innerHTML = '<div class="bt-txt">' + (total > 1 ? '' : '<span class="bt-k">' + esc(tr('Tip')) + '</span>')
       + '<h3>' + esc(s.raw ? s.title : tr(s.title)) + '</h3>'
       + (s.kind === 'swipe' ? '<div class="bt-swipe" aria-hidden="true"><i></i></div>' : '')
+      + img
       + '<p>' + esc(tr(s.text)) + '</p>'
-      + '<div class="bt-row">' + (total > 1 ? '<div class="bt-dots" aria-hidden="true">' + dots + '</div>' : '<div class="bt-dots"></div>')
+      + (total > 1 ? '<div class="bt-dots" aria-hidden="true">' + dots + '</div>' : '') + '</div>'
+      + '<div class="bt-row">'
       + (total > 1 && !last ? '<button type="button" class="bt-skip" data-t="skip">' + esc(tr('Skip')) + '</button>' : '')
       + (!first && total > 1 ? '<button type="button" data-t="back">' + esc(tr('Back')) + '</button>' : '')
       + '<button type="button" class="bt-next" data-t="' + (last ? 'skip' : 'next') + '">' + esc(tr(last ? (total > 1 ? 'Done' : 'Got it') : 'Next')) + '</button></div>';
@@ -223,7 +271,7 @@
   }
   function reset() { st = { tips: {} }; save(); startPoll(); }
   W.BMNTour = {
-    start: start, tip: showTip, replay: replay, reset: reset, active: function () { return !!cur; },
+    start: start, tip: showTip, replay: replay, reset: reset, show: function (list, done) { return begin(list || [], done); }, active: function () { return !!cur; },
     seen: function () { return JSON.parse(JSON.stringify(st)); }, steps: WELCOME.map(function (s) { return s.id; }), tips: TIPS.map(function (t) { return t.id; })
   };
   function boot() { startPoll(); }

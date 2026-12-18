@@ -62,6 +62,19 @@
     var isStandalone = function () { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (_) { return false; } };
     var lab = function () { try { var l = JSON.parse(localStorage.getItem('bmn-lab') || '{}') || {}; return !!(l.ext47 || l.ext34 || l.lvh); } catch (_) { return false; } };
     var VP = { full: 0, gap: 0, stretched: false };
+    var reloaded = function () { try { var n = performance.getEntriesByType('navigation')[0]; return !!(n && n.type === 'reload'); } catch (_) { return false; } };
+    /* Ask WebKit to measure the screen again (once per page load) by re-applying the viewport meta. */
+    var refitted = false;
+    var refit = function () {
+      if (refitted) return; refitted = true;
+      setTimeout(function () {
+        var m = document.querySelector('meta[name="viewport"]'); if (!m || !(window.__bmnFrontGap > 0)) return;
+        var a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
+        var full = m.getAttribute('content') || '';
+        m.setAttribute('content', full.replace(/,?\s*viewport-fit=cover/, ''));
+        requestAnimationFrame(function () { m.setAttribute('content', full); setTimeout(function () { nudge(); measureGap(); }, 120); });
+      }, 900);
+    };
     var measureGap = function () {
       try {
         var gap = 0, full = 0, ios = root.classList.contains('bmn-ios') && isStandalone() && root.classList.contains('bmn-community-app');
@@ -81,6 +94,13 @@
         /* b) still short: extend the shell to the physical bottom, keep the dock where it is */
         /* only when iOS reports the home-indicator inset, so bars that pad themselves with it stay clear of the indicator */
         var sb = probe ? parseFloat(getComputedStyle(probe).paddingBottom) || 0 : 0;
+        /* After a reload iOS can report the short viewport AND a zero inset for a while, which left the strip at the bottom.
+           Remember the last real inset and use it only in that case (reload + short viewport). */
+        try {
+          if (sb > 0) sessionStorage.setItem('bmn-sab', String(sb));
+          else if (gap > 0 && reloaded()) sb = parseFloat(sessionStorage.getItem('bmn-sab')) || 0;
+        } catch (_) {}
+        if (gap > 0) refit();
         var stretch = gap > 0 && sb > 0 && !lab() && root.getBoundingClientRect().height >= h + gap - 1;
         var lift = stretch ? gap : 0;
         if (window.__bmnFrontGap !== gap || VP.stretched !== stretch) {

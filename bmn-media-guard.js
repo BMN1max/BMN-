@@ -4,9 +4,13 @@
  *  3. Videos are marked "not a remote / not a media-player item": no AirPlay / Cast / picture-in-picture prompts, no transport buttons,
  *     and the Media Session (lock screen, Control Center, Dynamic Island, Android media notification) is cleared on every play:
  *     no title, no artwork, no play / pause / seek / track buttons, playbackState "none".
- *  HONEST LIMIT: a browser decides on its own whether a page with audible video gets an entry in the system "Now Playing" area; a web page
- *  cannot switch that off completely. This removes everything a page can control (metadata, buttons, remote playback) and stops playback the
- *  moment the page is hidden, so the entry does not linger. Only a real iPhone / Android phone can show the final lock-screen result.
+ *  4. iPhone (Safari 16.4+): the page's audio session is declared "ambient", the class iOS uses for in-app sounds rather than for a music
+ *     or video player. That is what keeps videos out of the Lock Screen, Control Center and Dynamic Island. TRADE-OFF: ambient audio
+ *     follows the Ring/Silent switch and mixes with music from other apps. "Play sound in Silent Mode" (Settings) switches back to
+ *     iOS's automatic session, which plays through the switch but lets iOS show the player again. While the camera or microphone is in
+ *     use the session is "play-and-record", then it returns to the chosen one.
+ *  Other browsers have no audio session API: there, metadata and buttons are removed and playback stops when the page is hidden.
+ *  Only a real iPhone / Android phone can show the final lock-screen result.
  *  The camera preview and the Creator Studio use their own pipelines (several decoders at once) and are left alone. */
 (function () {
   'use strict';
@@ -17,6 +21,40 @@
   var ACTIONS = ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack', 'skipad'];
 
   function own(v) { try { return !v || !!v.srcObject || !v.isConnected || !!(v.closest && v.closest(OWN)); } catch (_) { return true; } }
+
+  /* ---- iPhone audio session ------------------------------------------------------------------------------------------------ */
+  var SOUND_KEY = 'bmn-sound-silent';
+  var live = [];   // camera / microphone tracks still running
+  function silentSound() { try { return localStorage.getItem(SOUND_KEY) === '1'; } catch (_) { return false; } }
+  function session() {
+    var a = null; try { a = navigator.audioSession; } catch (_) { }
+    if (!a) return '';
+    live = live.filter(function (t) { return t.readyState !== 'ended'; });
+    var want = live.length ? 'play-and-record' : (silentSound() ? 'auto' : 'ambient');
+    try { if (a.type !== want) a.type = want; } catch (_) { }
+    return want;
+  }
+  function setSilentSound(on) { try { localStorage.setItem(SOUND_KEY, on ? '1' : '0'); } catch (_) { } return session(); }
+  (function () {
+    var md = null; try { md = navigator.mediaDevices; } catch (_) { }
+    if (!md || !md.getUserMedia || md.__bmnSession) return;
+    var real = md.getUserMedia.bind(md);
+    md.getUserMedia = function (c) {
+      var a = null; try { a = navigator.audioSession; } catch (_) { }
+      if (a) { try { a.type = 'play-and-record'; } catch (_) { } }     // an ambient session cannot open the microphone
+      return real(c).then(function (stream) {
+        stream.getTracks().forEach(function (t) {
+          live.push(t);
+          var stop = t.stop.bind(t);
+          t.stop = function () { stop(); session(); };                  // stop() fires no event, so watch it here
+          t.addEventListener('ended', function () { session(); });
+        });
+        return stream;
+      }, function (err) { session(); throw err; });
+    };
+    md.__bmnSession = true;
+  })();
+  session();
 
   /* mark a video as a plain in-page clip */
   function lock(v) {
@@ -54,11 +92,22 @@
   }, true);
   D.addEventListener('playing', function (e) { var v = e.target; if (v && v.tagName === 'VIDEO' && !own(v)) scrub(); }, true);   // browsers rebuild the card on the first frame: clear it again
 
-  /* mark every video as soon as it exists, so nothing is offered before it plays */
-  function mark(root) { try { (root || D).querySelectorAll('video').forEach(function (v) { if (!own(v)) lock(v); }); } catch (_) { } }
-  var raf = 0;
-  if (W.MutationObserver) new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; mark(); }); }).observe(D.documentElement, { childList: true, subtree: true });
+  /* mark every video as soon as it starts loading, so nothing is offered before it plays.
+     (Media events do not bubble but do pass the capture phase, so this needs no watching of page changes.) */
+  function mark() { try { D.querySelectorAll('video').forEach(function (v) { if (!own(v)) lock(v); }); } catch (_) { } }
+  D.addEventListener('loadstart', function (e) { var v = e.target; if (v && v.tagName === 'VIDEO' && !own(v)) lock(v); }, true);
   mark();
+  /* feed slides are built without a src, so no loadstart yet: watch ONLY the feed track (a few nodes, debounced), never the whole document */
+  (function watchTrack() {
+    var n = 0, mt = 0;
+    function arm() {
+      var tr = D.getElementById('lgttTrack');
+      if (!tr) { if (++n < 40) setTimeout(arm, 500); return; }
+      try { new MutationObserver(function () { if (mt) return; mt = setTimeout(function () { mt = 0; mark(); }, 200); }).observe(tr, { childList: true, subtree: true }); } catch (_) { }
+      mark();
+    }
+    arm();
+  })();
 
   /* leaving the page / locking the phone / switching app: stop at once */
   function away() { var n = pauseAll(null); if (n) stats.hidden += n; scrub(); }
@@ -69,5 +118,5 @@
   var t = setInterval(function () { if (D.hidden) return; if (playing().length) scrub(); }, 4000);
   W.addEventListener('pagehide', function () { clearInterval(t); });
 
-  W.BMNMedia = { stats: stats, playing: playing, pauseAll: pauseAll, scrub: scrub, lock: lock };
+  W.BMNMedia = { stats: stats, playing: playing, pauseAll: pauseAll, scrub: scrub, lock: lock, session: session, silentSound: silentSound, setSilentSound: setSilentSound };
 })();

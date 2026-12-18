@@ -506,3 +506,11 @@ html body #bmnMsg .bm-quick button:active { background: var(--bm-glass) !importa
 #bmnMsg .bm-chat:focus-within .bm-quick, #bmnMsg.kb .bm-quick { display: none; }
 /* the header fades the thread out underneath it instead of letting text run through the name */
 #bmnMsg .bm-chead::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--bm-safe-t) + 88px); z-index: -1; pointer-events: none; background: linear-gradient(var(--bm-bg) 62%, transparent); }
+
+/* ======================================================================
+ * Touching a conversation to scroll the list must not shrink the row.
+ * A global `button:active { transform: scale(.965) }` was catching the row (it is a <button>), so the row shrank and the page
+ * colour showed as a light edge around it. Rows only change colour while pressed; they never change size.
+ * ====================================================================== */
+html body #bmnMsg .bm-row, html body #bmnMsg .bm-row:active, html body #bmnMsg .bm-row:focus-visible,
+html body #bmnMsg .bm-rows > *, html body #bmnMsg .bm-rows > *:active { transform: none !important; scale: none !important; translate: none !important; }

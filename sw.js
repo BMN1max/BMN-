@@ -8,6 +8,7 @@
        and kept current in the background, so going offline right after a deploy still shows the NEW version, never a half-old one.
      - The page is stamped with the build it was served from (window.__BMN_BUILD) and the worker tells it when a newer build is
        ready (message 'bmn-build'), so the page can offer / apply the update instead of silently staying on the old code.
+     - v1.2.1: a failed or slow request is never reported as a new version (that caused unwanted "updates" and reloads).
      - The shell is re-checked on every online page load, when the app returns to the foreground, when the connection comes
        back and every few minutes while open (page sends 'bmn-check'). Conditional requests only: unchanged files cost no data. */
 const CACHE_NAME = 'bmn-application-v1.2.0';
@@ -55,7 +56,10 @@ function timeout(ms) {
 
 /* ---------------------------------------------------------------- shell sync ---------------------------------------------------- */
 let syncing = null, lastSync = 0;
-const tagOf = (r) => (r && (r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length'))) || '0';
+// One normal form for a build tag. The page stamp and the sync must compare equal for the SAME file, so weak-validator prefixes
+// (a CDN adds W/ when it compresses on the fly) and unsafe characters are removed in one place only.
+const tagOf = (r) => String((r && (r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length'))) || '0')
+  .replace(/^W\//, '').replace(/[^\w.\-"/: ]/g, '').slice(0, 80);
 const localAssets = (html) => {
   const out = new Set(EXTRA);
   const re = /["'`(]\/?((?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9._-]+\.(?:js|css|webmanifest|svg|png))["'`)?]/g;
@@ -79,14 +83,18 @@ async function syncShell(reason, force, path) {
     // 2. every local file it uses, revalidated, 4 at a time
     const list = [...new Set(SHELL.concat(localAssets(html)))].filter((u) => u !== '/' && u !== '/index.html');
     const tags = [];
-    let i = 0;
+    let i = 0, incomplete = false;
+    // A request that fails (weak signal, server busy) is NOT a new version: count the saved copy's tag instead, otherwise the
+    // signature changes and the app announces an update that does not exist. A file that simply is not there (404) stays left out.
+    const keepSaved = async (u) => { const hit = await cache.match(u); if (hit) tags.push(u + '=' + tagOf(hit)); else incomplete = true; };
     const worker = async () => {
       while (i < list.length) {
         const u = list[i++];
         try {
           const r = await fetch(new Request(u, { cache: 'no-cache' }));
           if (r.ok && r.type === 'basic') { await cache.put(u, r.clone()); tags.push(u + '=' + tagOf(r)); }
-        } catch (_) { /* a missing or offline file must never break the sync */ }
+          else if (r.status >= 500 || r.status === 429 || r.status === 408) await keepSaved(u);
+        } catch (_) { await keepSaved(u).catch(() => { incomplete = true; }); /* a missing or offline file must never break the sync */ }
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
@@ -96,8 +104,12 @@ async function syncShell(reason, force, path) {
       try { if (!(await cache.match(u))) { const r = await fetch(new Request(u, { mode: 'no-cors' })); if (r.ok || r.type === 'opaque') await cache.put(u, r); } } catch (_) { }
     }));
     tags.sort();
-    const sig = String(tags.length) + ':' + hash(tags.join('|'));
-    lastSync = Date.now();
+    let sig = String(tags.length) + ':' + hash(tags.join('|'));
+    if (incomplete) {                       // we could not see every file: keep the last complete answer, try again next time
+      const prev = await cache.match(META_KEY).then((m) => (m ? m.json() : null)).catch(() => null);
+      sig = (prev && prev.sig) || null;
+    }
+    lastSync = incomplete ? 0 : Date.now();
     await cache.put(META_KEY, new Response(JSON.stringify({ index: indexTag, sig, at: lastSync, reason }), { headers: { 'content-type': 'application/json' } }));
     await broadcast({ type: 'bmn-build', index: indexTag, sig });
   })().finally(() => { syncing = null; });
@@ -125,7 +137,7 @@ async function fromCache(request) {
 function stamp(response) {
   const ct = response.headers.get('content-type') || '';
   if (!response.body || !/text\/html/i.test(ct)) return response;
-  const tag = tagOf(response).replace(/[^\w.\-"/: ]/g, '').slice(0, 80);
+  const tag = tagOf(response);
   const enc = new TextEncoder();
   const inject = enc.encode('<script>window.__BMN_BUILD=' + JSON.stringify(tag) + ';</script>');
   const reader = response.body.getReader();

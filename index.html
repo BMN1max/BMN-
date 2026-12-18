@@ -2124,8 +2124,10 @@ body.community-mode #bmnProfileV2.bmn-founder-profile .bmn-profile-menu{border-c
 
 <style id="bmn-discover-search-repair">#bmnDiscoverResults{display:grid;gap:8px;margin:4px 0 18px}.bmn-discover-result{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:13px 14px;border:1px solid var(--clear-glass-border);border-radius:16px;background:var(--clear-glass-bg);color:var(--fg);font:inherit;cursor:pointer}.bmn-discover-result>span:first-child{display:flex;align-items:center;gap:8px}.bmn-discover-result strong{font-size:12px}.bmn-discover-result small{font-size:10px;color:var(--muted)}.bmn-discover-result-caption{font-size:12px;line-height:1.45;color:var(--muted)}.bmn-discover-result-count{margin:4px 2px;font-size:11px;color:var(--muted)}.bmn-discover-creator{min-height:42px}</style>
 <style id="bmn-action-sheet-visibility-repair">html.bmn-community-app body>#bmnActionSheetHost{display:block!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;position:fixed!important;inset:0!important;z-index:2147482500!important}html.bmn-community-app body>#bmnActionSheetHost #bmn-action-backdrop.open{display:block!important;visibility:visible!important;pointer-events:auto!important}html.bmn-community-app body>#bmnActionSheetHost #bmn-action-sheet.open{display:block!important;visibility:visible!important;pointer-events:auto!important}html.bmn-community-app body>#bmnActionSheetHost #bmn-action-sheet:not(.open){pointer-events:none!important}</style>
+<style id="bmn-feed-wait-css">.lgtt-slide.is-loading{background:#000}.bmn-feed-wait{position:absolute;inset:0;z-index:3;display:grid;place-items:center}.bmn-feed-wait i{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#fff;animation:bmnFeedWait .8s linear infinite}@keyframes bmnFeedWait{to{transform:rotate(360deg)}}</style>
 <script src="/bmn-perf.js"></script>
 <script src="/bmn-media-guard.js"></script>
+<script src="/bmn-video-shrink.js" defer></script>
 <script src="/bmn-i18n.js"></script>
 <script src="/bmn-tour.js"></script>
 <link rel="stylesheet" href="/bmn-refract.css">
@@ -2546,7 +2548,7 @@ async function bmnLoadLikeCounts(ids){const counts={},mine=new Set();const me=bm
 async function loadCommunityPosts(){if(!bmnSupabase){setBackendStatus('Connecting to community service…',true);return}if(communityFeed)communityFeed.innerHTML='<div class="backend-empty">Loading BMN Community…</div>';try{const {data:posts,error}=await bmnWithTimeout(bmnSupabase.from('posts').select('*').order('created_at',{ascending:false}).limit(100));if(error)throw error;cachedPosts=(posts||[]).map(p=>{const mediaUrl=p.media_url||p.video_url||p.mediaUrl||null;const kind=bmnMediaKind({media_url:mediaUrl,media_type:p.media_type||p.type||''});return {...p,media_url:mediaUrl,media_type:kind,content:p.content??p.caption??p.title??''}});window.cachedPosts=cachedPosts;bmnFollowing.clear();if(bmnSession?.user?.id){try{const followResult=await bmnSupabase.from('follows').select('following_id').eq('follower_id',bmnSession.user.id);if(!followResult.error)(followResult.data||[]).forEach(row=>bmnFollowing.add(row.following_id))}catch(_){}}bmnFollowers.clear();if(bmnSession?.user?.id){try{const followerResult=await bmnSupabase.from('follows').select('follower_id').eq('following_id',bmnSession.user.id);if(!followerResult.error)(followerResult.data||[]).forEach(row=>bmnFollowers.add(row.follower_id))}catch(_){}}const userIds=[...new Set(cachedPosts.map(p=>p.user_id).filter(Boolean))];if(bmnSession?.user?.id&&!userIds.includes(bmnSession.user.id))userIds.push(bmnSession.user.id);bmnProfiles={};if(userIds.length){const pr=await bmnWithTimeout(bmnSupabase.from('profiles').select('*').in('id',userIds));if(!pr.error)(pr.data||[]).forEach(p=>bmnProfiles[p.id]=p)}window.bmnProfiles=bmnProfiles;
 // Resolve private-bucket URLs for posts and avatars without making the bucket public.
 await Promise.all(cachedPosts.map(async p=>{p.media_type=bmnMediaKind({media_url:p.media_url,media_type:p.media_type});try{p.media_display_url=await resolveStorageUrl(p.media_url)}catch(error){p.media_display_url='';p.media_resolution_error=error?.message||'Media URL could not be resolved'};try{const thumb=p.thumbnail_url||p.thumbnail||p.poster_url||'';p.thumbnail_display_url=thumb?await resolveStorageUrl(thumb):''}catch(_){p.thumbnail_display_url=''}}));await (window.bmnSignAvatars?window.bmnSignAvatars(Object.values(bmnProfiles)):Promise.all(Object.values(bmnProfiles).map(async p=>{try{p.avatar_display_url=await resolveStorageUrl(p.avatar_url)}catch(_){p.avatar_display_url=''}})));try{window.bmnRefreshDiscover&&window.bmnRefreshDiscover()}catch(_){}
-const __bmnIds=cachedPosts.map(p=>p.id).filter(Boolean).slice(0,300);const __lk=await bmnLoadLikeCounts(__bmnIds);cachedLikes=__lk.counts;cachedMyLikes=__lk.mine;window.__bmnLikesOk=__lk.ok;window.cachedLikes=cachedLikes;window.cachedMyLikes=cachedMyLikes;let commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,content,created_at').in('post_id',__bmnIds).order('created_at',{ascending:true}).limit(5000));if(commentsRes.error){commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,body,created_at').in('post_id',__bmnIds).order('created_at',{ascending:true}).limit(5000));if(!commentsRes.error)commentsRes.data=(commentsRes.data||[]).map(c=>({...c,content:c.body||''}));}cachedComments={};if(!commentsRes.error)(commentsRes.data||[]).forEach(c=>(cachedComments[c.post_id]||(cachedComments[c.post_id]=[])).push(c));window.cachedComments=cachedComments;window.__bmnCommentsOk=!commentsRes.error;if(communityFeed){renderCommunityPosts(cachedPosts,cachedLikes,cachedMyLikes);trackCommunityPostViews();bmnScrollToSharedPost()}if(bmnSession?.user?.id){fillProfileEditor(bmnProfiles[bmnSession.user.id]||{});updateAvatarEditor(bmnProfiles[bmnSession.user.id]||{});const select=$('#bmnMessageRecipient');if(select){const current=select.value;select.innerHTML='<option value="">Choose a creator</option>'+Object.values(bmnProfiles).filter(p=>p.id!==bmnSession.user.id).map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.display_name||p.username||'Creator')+' (@'+escapeHTML(p.username||'creator')+')</option>').join('');select.value=current}await loadSocialHub()}else{updateAvatarEditor({});loadSocialHub()}setBackendStatus(cachedPosts.length?'Community loaded · '+cachedPosts.length+' posts':'Community is ready. Be the first to post.');if(typeof window.bmnSyncLGTTRealData==='function')window.bmnSyncLGTTRealData();}catch(error){if(communityFeed)communityFeed.innerHTML='<div class="backend-empty">Could not load posts: '+escapeHTML(error.message||'Please reload and try again.')+'</div>';setBackendStatus('Could not load Community: '+(error.message||'check Supabase tables and permissions'),true)}}window.loadCommunityPosts=loadCommunityPosts;
+const __bmnIds=cachedPosts.map(p=>p.id).filter(Boolean).slice(0,300);const __lk=await bmnLoadLikeCounts(__bmnIds);cachedLikes=__lk.counts;cachedMyLikes=__lk.mine;window.__bmnLikesOk=__lk.ok;window.cachedLikes=cachedLikes;window.cachedMyLikes=cachedMyLikes;let commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,content,created_at').in('post_id',__bmnIds).order('created_at',{ascending:true}).limit(5000));if(commentsRes.error){commentsRes=await bmnWithTimeout(bmnSupabase.from('comments').select('post_id,id,user_id,body,created_at').in('post_id',__bmnIds).order('created_at',{ascending:true}).limit(5000));if(!commentsRes.error)commentsRes.data=(commentsRes.data||[]).map(c=>({...c,content:c.body||''}));}cachedComments={};if(!commentsRes.error)(commentsRes.data||[]).forEach(c=>(cachedComments[c.post_id]||(cachedComments[c.post_id]=[])).push(c));window.cachedComments=cachedComments;window.__bmnCommentsOk=!commentsRes.error;if(communityFeed){renderCommunityPosts(cachedPosts,cachedLikes,cachedMyLikes);trackCommunityPostViews();bmnScrollToSharedPost()}if(bmnSession?.user?.id){fillProfileEditor(bmnProfiles[bmnSession.user.id]||{});updateAvatarEditor(bmnProfiles[bmnSession.user.id]||{});const select=$('#bmnMessageRecipient');if(select){const current=select.value;select.innerHTML='<option value="">Choose a creator</option>'+Object.values(bmnProfiles).filter(p=>p.id!==bmnSession.user.id).map(p=>'<option value="'+escapeHTML(p.id)+'">'+escapeHTML(p.display_name||p.username||'Creator')+' (@'+escapeHTML(p.username||'creator')+')</option>').join('');select.value=current}await loadSocialHub()}else{updateAvatarEditor({});loadSocialHub()}setBackendStatus(cachedPosts.length?'Community loaded · '+cachedPosts.length+' posts':'Community is ready. Be the first to post.');window.__bmnFeedSettled=true;if(typeof window.bmnSyncLGTTRealData==='function')window.bmnSyncLGTTRealData();}catch(error){window.__bmnFeedSettled=true;try{window.bmnSyncLGTTRealData&&window.bmnSyncLGTTRealData()}catch(_){}if(communityFeed)communityFeed.innerHTML='<div class="backend-empty">Could not load posts: '+escapeHTML(error.message||'Please reload and try again.')+'</div>';setBackendStatus('Could not load Community: '+(error.message||'check Supabase tables and permissions'),true)}}window.loadCommunityPosts=loadCommunityPosts;
 async function bmnCreateVideoThumbnail(file){
  if(!file||!String(file.type||'').startsWith('video/'))return null;
  return new Promise(resolve=>{
@@ -4862,19 +4864,11 @@ if(vv){const upd=()=>{const kb=Math.max(0,Math.round(window.innerHeight-vv.heigh
 /* ============ 5. Initial sync + PWA freshness ============ */
 syncChrome(body.dataset.appScreen==='home'||!body.dataset.appScreen?(window.bmnFeedMode==='following'?'following':'fyp'):body.dataset.appScreen);
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
- /* Update layer (pairs with sw.js v1.2.0): keeps the saved copy of the WHOLE app current, learns when a newer build is ready, and applies it
-    at a safe moment (never while you are recording, editing, typing a message or uploading). */
+ /* Update layer (pairs with sw.js v1.2.1): keeps the saved copy of the WHOLE app current and tells you when a newer build is ready. */
  const sw=()=>navigator.serviceWorker;
  const refresh=()=>sw().getRegistration().then(r=>r&&r.update&&r.update()).catch(()=>{});
  const check=(force)=>{try{if(navigator.onLine===false)return;const c=sw().controller;if(c)c.postMessage({type:'bmn-check',force:!!force,path:location.pathname==='/index.html'?'/index.html':'/'})}catch(_){}};
- let pending=false,baseSig=null,stamp=window.__BMN_BUILD||'',hiddenAt=0,pill=null;
- const busy=()=>{
-  const d=document,a=d.activeElement;
-  if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)||a&&a.isContentEditable)return true;
-  const q=['#bmnCam','#bmnStudio.open','#bmnCV20.open','.bm-composer-focus','body.bmn-recording'];
-  for(const s of q){try{if(d.querySelector(s))return true}catch(_){}}
-  return !!window.__bmnUploading;
- };
+ let pending=false,baseSig=null,stamp=window.__BMN_BUILD||'',pill=null;
  const apply=()=>{try{sessionStorage.setItem('bmn-updated','1')}catch(_){}location.reload()};
  const showPill=()=>{
   if(pill||!document.body)return;
@@ -4888,15 +4882,16 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
  sw().addEventListener('message',e=>{
   const d=e.data||{};
   if(d.type!=='bmn-build')return;
-  if(baseSig===null)baseSig=d.sig;
+  if(!baseSig&&d.sig)baseSig=d.sig;
   const changedIndex=!!(stamp&&d.index&&d.index!==stamp);
-  const changedFiles=baseSig!==null&&d.sig!==baseSig;
+  const changedFiles=!!(baseSig&&d.sig&&d.sig!==baseSig);
   if(changedIndex||changedFiles)newer();
  });
+ /* The page is NEVER reloaded on its own (that looked like the app restarting at random). A new build is applied when the
+    person taps the pill, or the next time the app is opened. */
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){hiddenAt=Date.now();return}
+  if(document.hidden)return;
   refresh();check(false);
-  if(pending&&hiddenAt&&Date.now()-hiddenAt>8000&&!busy())apply();   /* coming back to the app: swap to the new build now, it is the least visible moment */
  });
  window.addEventListener('online',()=>{refresh();check(true)});
  window.addEventListener('load',()=>setTimeout(()=>check(false),4000));
@@ -7304,7 +7299,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     /** Animate to slide `target` with the fling's velocity (slides/sec) — momentum + deceleration + slight overshoot. */
     function snap(target, v0) {
       stopSpring();
-      if (target !== idx) { activate(target); haptic('snap'); wobble(R.Dock, { amp: clamp(Math.abs(v0 || 0) / 3, 0.5, 1.2), rot: 0.5, lift: 2 }); wobble($('.lgtt-side', slides[target]), { amp: 0.8, rot: 0.6 }); }
+      if (target !== idx) { activate(target); /* no haptic and no dock wobble on a normal scroll */ }
       sp = spring({ from: pos, to: target, v: v0 || 0, k: 210, c: 22, onUpdate: x => { pos = x; layout(); }, onDone: () => { sp = null; } });
     }
     function go(dir) {
@@ -7314,9 +7309,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       snap(t, dir * 2.4);
     }
     function bounce(dir) {
-      haptic('bump'); stopSpring();
+      stopSpring();
       sp = spring({ from: pos, to: idx, v: dir * 2.2, k: 180, c: 17, onUpdate: x => { pos = x; layout(); }, onDone: () => { sp = null; } });
-      wobble(R.Top, { amp: 0.8, rot: 0.3 }); wobble(R.Dock, { amp: 0.8, rot: 0.4 });
     }
     function jump(i) {                                          // no animation (tab switch, discover tile)
       stopSpring(); pos = i; layout(); activate(i, true);
@@ -7397,7 +7391,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       /* BMN front: the timecode element only exists on placeholder scenes, so it is optional (it used to stop every real video's bar). */
       if (!s || !s._fill || !s._thumb || !s._time || !s._prog) return;
       const known = Number.isFinite(dur) && dur > 0, p = known ? clamp(t / dur, 0, 1) : 0;
-      s._fill.style.transform = 'scaleX(' + p.toFixed(4) + ')'; s._thumb.style.left = (p * 100).toFixed(2) + '%';
+      s._fill.style.transform = 'scaleX(' + p.toFixed(4) + ')'; { const L = (p * 100).toFixed(1) + '%'; if (s._lp !== L) { s._lp = L; s._thumb.style.left = L; } }   /* left changes layout: write it only when the visible value moves */
       const sec = Math.floor(t), key = sec + (known ? '/' + Math.round(dur) : '');
       if (s._sec !== key) { s._sec = key; if (s._tc) s._tc.textContent = '00:' + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); s._time.textContent = fmtDur(t) + (known ? ' / ' + fmtDur(dur) : ''); s._prog.setAttribute('aria-valuenow', Math.round(p * 100)); }
     }
@@ -7475,7 +7469,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       let target = d.idx0;
       if (Math.abs(vIdx) > 0.7 || Math.abs(frac) > 0.2) target = d.idx0 + Math.sign(Math.abs(vIdx) > 0.7 ? vIdx : frac);
       target = clamp(target, 0, n - 1);
-      if (target === d.idx0 && (pos < 0 || pos > n - 1)) { haptic('bump'); wobble(R.Top, { amp: 0.7 }); }
+      if (target === d.idx0 && (pos < 0 || pos > n - 1)) { wobble(R.Top, { amp: 0.7 }); }
       snap(target, vIdx);
     }
     function cancel(e) { const d = drag; if (!d || e.pointerId !== d.id) return; drag = null; clearTimeout(d.lp); R.Feed.classList.remove('is-drag'); snap(idx, 0); }
@@ -7538,11 +7532,20 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     }
 
     /* ---- build / modes / infinite scroll ---- */
+    let settleT = 0;
     function build(m, startId) {
       mode = m || mode; batch = 0; stopSpring();
       R.Track.innerHTML = ''; slides = []; posts = list(mode, 0);
       $$('#lgttTabs button', R.root).forEach(b => { const on = b.dataset.tab === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
       moveInd(R.Tabs);
+      clearTimeout(settleT);
+      if (!posts.length && !window.__bmnFeedSettled && !(CFG.posts && CFG.posts.length)) {
+        /* Still fetching: show a quiet loader, never "No videos yet" before the answer is in. */
+        const w = el('article', 'lgtt-slide is-empty is-loading', '<div class="lgtt-media"></div><div class="bmn-feed-wait" role="status" aria-label="Loading videos"><i></i></div>');
+        w._post = null; slides = [w]; R.Track.appendChild(w); n = 1; idx = 0; pos = 0; layout(); activate(0, true);
+        settleT = setTimeout(() => { window.__bmnFeedSettled = true; if (!posts.length) build(mode); }, 12000);
+        return;
+      }
       if (!posts.length) {
         const followingEmpty = mode === 'following';
         const emptyTitle = followingEmpty ? 'Nothing here yet' : 'No videos yet';
@@ -8292,7 +8295,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
         { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
-      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), NA(T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Videos have no caption tracks yet, so this switch changes nothing.'))] }];
+      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), NA(T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Videos have no caption tracks yet, so this switch changes nothing.'))] }];
       if (tab === 'data') return [
         { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
         { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
@@ -8416,7 +8419,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       if (v === 'discover') Discover.render();
       if (v === 'profile') Profile.render(arg || ME.id);
       if (v === 'feed') { Feed.relayout(); }
-      Feed.applyPlayback(); wobble(R.Dock, { amp: 0.9, rot: 0.5, lift: 2 });
+      Feed.applyPlayback();
     },
     openProfile(uid) { Views.set('profile', uid); },
     refreshProfile() { Profile.refreshGrid(); },
@@ -8488,6 +8491,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
 
     /** Applies persisted settings to the DOM (called on open + whenever a setting flips). */
     function applySettings() {
+      if (window.BMNMedia && window.BMNMedia.setSilentSound) window.BMNMedia.setSilentSound(!!S.settings.silentSound);
       if (!R.root) return;
       document.documentElement.classList.toggle('bmn-high-contrast', !!S.settings.highContrast); R.root.classList.toggle('is-calm', calm()); R.root.classList.toggle('is-lite', !!S.settings.dataSaver);
       try { const want = !!S.settings.dataSaver; if (window.BMN_PERF && BMN_PERF.setMode && window.__bmnSaverApplied !== want) { const first = window.__bmnSaverApplied === undefined; window.__bmnSaverApplied = want; if (want) BMN_PERF.setMode('saver'); else if (!first && BMN_PERF.mode() === 'saver') BMN_PERF.setMode('auto'); } } catch (_) {}   /* the toggle now drives the performance governor (it used to change blur only) */
@@ -8500,7 +8504,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       const t = e.target;
       const dock = t.closest('[data-dock]');
       if (dock) {
-        const d = dock.dataset.dock; haptic('tap');
+        const d = dock.dataset.dock;   /* dock: no haptic on taps */
         if (d === 'create') Create.open(); else if (d === 'inbox') Dm.open(); else if (d === 'profile') Views.set('profile', ME.id); else Views.set(d);
         return;
       }
@@ -8568,7 +8572,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       // haptic tap on every button press (components that need a special pattern opt out with data-haptic="none")
       R.root.addEventListener('pointerdown', e => {
         const b = e.target.closest('button,[role="button"],a,.lgtt-tile');
-        if (b && b.dataset.haptic !== 'none' && !b.closest('.lgtt-story-zone')) haptic('tap');
+        if (b && b.dataset.haptic !== 'none' && !b.closest('.lgtt-story-zone,#lgttDock,.app-dock')) haptic('tap');
         const g = e.target.closest('.lgtt-btn'); if (g) { const r = g.getBoundingClientRect(); g.style.setProperty('--mx', (e.clientX - r.left) + 'px'); g.style.setProperty('--my', (e.clientY - r.top) + 'px'); g.classList.add('is-press'); }
       }, true);
       const rel = () => $$('.is-press', R.root).forEach(x => x.classList.remove('is-press'));
@@ -8820,7 +8824,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
      const currentId=String(window.bmnSession?.user?.id||'');
      return {id,u:(currentId&&String(p.user_id||'')===currentId)?'bmn':String(p.user_id||''),cap,music:'',dur:null,likes,comments,saves:null,shares:null,src:video?raw:'',poster:/^(https?:\/\/|blob:|data:)/i.test(String(p.thumbnail_display_url||''))?String(p.thumbnail_display_url):'',scene:{k:'aurora',a:'#111827',b:'#24324a',c:'#5a8dd8',g:'',kin:[]},created_at:p.created_at,realMediaType:mediaType,authorName:author.display_name||author.username||'BMN Community member'};
    }).filter(p=>p.src);
-   if(!mapped.length&&window.__bmnHadPosts){return}
+   if(!mapped.length&&(window.__bmnHadPosts||!window.__bmnFeedSettled)){return}
   if(mapped.length){window.__bmnLastMapped=mapped;window.__bmnHadPosts=true;try{window.bmnCacheFeed&&window.bmnCacheFeed(mapped)}catch(_){}}
   const sig=JSON.stringify(mapped.map(p=>[p.id,p.src,p.likes,p.comments,p.saves,p.shares,p.cap]));
    const struct=JSON.stringify(mapped.map(p=>[p.id,p.src,p.cap,p.poster]));
@@ -9315,7 +9319,7 @@ async function clearConversation(){const s=sb(),u=session();if(!s||!u||!peerId)r
 function subscribe(){const s=sb(),u=session();if(!s||!u||!s.channel)return;channel?.unsubscribe?.();channel=s.channel('bmn-real-messages-'+u.id).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:`sender_id=eq.${u.id}`},()=>{if(overlay?.classList.contains('open')){loadList(search.value.trim().toLowerCase());if(chat.classList.contains('open'))loadMessages(true)}}).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:`recipient_id=eq.${u.id}`},()=>{if(overlay?.classList.contains('open')){loadList(search.value.trim().toLowerCase());if(chat.classList.contains('open'))loadMessages(true)}}).subscribe();}
 const LENS={feed:0,discover:1,inbox:3,profile:4};
 function currentLgttView(){const v=document.getElementById('lgttStage')?.dataset.view||'feed';return v==='discover'||v==='profile'?v:'feed'}
-function setDock(name){const dk=$('#lgttDock'),lens=$('#lgttLens'),i=LENS[name];if(!dk||i==null)return;$$('.lgtt-dk[data-dock]',dk).forEach(b=>{const on=b.dataset.dock===name;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});if(lens){lens.style.opacity='1';lens.style.setProperty('--i',i);lens.classList.remove('bmn-jelly');void lens.offsetWidth;lens.classList.add('bmn-jelly')}dk.classList.remove('bmn-dock-wob');void dk.offsetWidth;dk.classList.add('bmn-dock-wob');try{window.LGTT?.haptic?.('tap')}catch(_){}}
+function setDock(name){const dk=$('#lgttDock'),lens=$('#lgttLens'),i=LENS[name];if(!dk||i==null)return;$$('.lgtt-dk[data-dock]',dk).forEach(b=>{const on=b.dataset.dock===name;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});if(lens){lens.style.opacity='1';lens.style.setProperty('--i',i);lens.classList.remove('bmn-jelly');void lens.offsetWidth;lens.classList.add('bmn-jelly')}dk.classList.remove('bmn-dock-wob');void dk.offsetWidth;dk.classList.add('bmn-dock-wob')}
 window.bmnSetDock=setDock;
 const BI=()=>window.BMNRealInbox||{open(){},close(){},openChat(){}};
 function patchDock(){const dock=$('#lgttDock');if(!dock||dock.dataset.bmnFinalBound)return;dock.dataset.bmnFinalBound='1';dock.addEventListener('click',e=>{const b=e.target.closest('[data-dock]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const type=b.dataset.dock;
@@ -9521,6 +9525,13 @@ html #bmnCam .bmn-cam-track button{flex:none;scroll-snap-align:center;scroll-sna
 html.bmn-fx-2 #bmnCam .bmn-cam-por{-webkit-backdrop-filter:none;backdrop-filter:none;background:radial-gradient(ellipse 60% 48% at 50% 46%,transparent 55%,rgba(0,0,0,.55) 100%);-webkit-mask-image:none;mask-image:none}
 html.bmn-fx-2 #bmnCam .bmn-cam-pill{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(88,88,96,.62)}
 html.bmn-fx-2 #bmnCam .bmn-cam-hint{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(30,30,34,.78)}
+/* BMN camera speed (v3): the live preview is a full-rate video; blurring what sits on top of it re-runs a blur filter for every camera frame, which is what made opening and recording stutter.
+   Controls over the preview use a slightly stronger flat fill instead (same shape, same place), and the feed underneath is not drawn while the camera covers it. */
+#bmnCam .bmn-cam-zoom button,#bmnCam .bmn-cam-dial-wheel,#bmnCam .bmn-cam-hint,#bmnCam .bmn-cam-top button,#bmnCam .bmn-cam-rail button,#bmnCam .bmn-cam-modes,#bmnCam .bmn-cam-gal,#bmnCam .bmn-cam-msg,#bmnCam .bmn-cam-review button{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#bmnCam .bmn-cam-zoom button{background:rgba(24,24,28,.55)}
+#bmnCam .bmn-cam-dial-wheel{background:rgba(28,28,32,.58)}
+#bmnCam .bmn-cam-hint{background:rgba(30,30,34,.72)}
+.lgtt-stage.bmn-cam-open #lgttTrack,.lgtt-stage.bmn-cam-open .lgtt-scene{visibility:hidden}
 @media (prefers-reduced-motion:reduce){#bmnCam .bmn-cam-pill,#bmnCam .bmn-cam-hint{transition:none}}
 #bmnCam.rec .bmn-cam-modes,#bmnCam.rec .bmn-cam-zoom,#bmnCam.rec .bmn-cam-hint{display:none}
 #bmnCam .bmn-cam-bot{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;align-items:center;justify-content:space-between;padding:0 34px}
@@ -9863,7 +9874,7 @@ html.bmn-ios[data-bmn-theme="light"] #lgttStage:not([data-view="feed"]) .lgtt-do
 </style>
 <script id="bmn-liquid-v2-js">
 (()=>{'use strict';
-/* Drag the lens: press the dock, slide your finger, release over a tab. */
+/* Drag the lens: PRESS AND HOLD a tab, then slide your finger. A quick swipe or tap does nothing special (no growing, no haptic). */
 function init(){
   const dock=document.getElementById('lgttDock'),lens=document.getElementById('lgttLens');
   if(!dock||!lens||dock.dataset.bmnLens)return false;dock.dataset.bmnLens='1';
@@ -9874,11 +9885,12 @@ function init(){
   const curIdx=()=>{const v=parseFloat(getComputedStyle(lens).getPropertyValue('--i'));return Number.isFinite(v)?v:0};
   dock.addEventListener('pointerdown',e=>{
     if(e.button&&e.button!==0)return;const t=e.target.closest('.lgtt-dk');if(!t||t.dataset.dock==='create')return;
-    drag={x0:e.clientX,i0:curIdx(),moved:false,id:e.pointerId};
+    drag={x0:e.clientX,i0:curIdx(),moved:false,id:e.pointerId,t0:performance.now()};
   },{passive:true});
   window.addEventListener('pointermove',e=>{
     if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x0;
     if(!drag.moved&&Math.abs(dx)<8)return;
+    if(!drag.moved&&performance.now()-drag.t0<240){drag=null;return}   /* moved before the hold finished: it is a swipe, ignore it */
     if(!drag.moved){drag.moved=true;dock.classList.add('is-drag');lens.style.transition='scale .3s cubic-bezier(.34,1.56,.64,1)';try{window.LGTT&&LGTT.haptic&&LGTT.haptic('tap')}catch(_){}}
     const s=slot(),px=Math.max(0,Math.min(4*s.w,drag.i0*s.w+dx));
     lens.style.transform='translateX('+px+'px)';
@@ -10384,6 +10396,15 @@ requestAnimationFrame(frame);
 })();
 </script>
 
+<style id="bmn-community-fit-css">
+/* Community page: edge to edge, with the same floating dock shape as For You (size, position, radius). */
+@media(max-width:700px){
+  body.community-mode main.wrap{width:100%!important;max-width:none!important;margin:0!important;padding-left:12px!important;padding-right:12px!important;box-sizing:border-box}
+  body.community-mode,body.community-mode #community,body.community-mode #communityPage{min-height:100vh;min-height:100dvh}
+}
+body.community-mode .app-dock{width:min(380px,calc(100% - 28px))!important;height:66px;padding:6px!important;gap:0!important;border-radius:34px!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;box-sizing:border-box}
+body.community-mode .app-dock>*{border-radius:28px}
+</style>
 <style id="bmn-verify-css">
 .bmn-badge{display:inline-grid;place-items:center;margin-left:5px;vertical-align:-3px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 .bmn-badge svg{display:block}
@@ -11428,10 +11449,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 (()=>{'use strict';
 const root=document.documentElement,REG=new Set();
 const origPlay=HTMLMediaElement.prototype.play;
-function pauseOthers(self){try{const all=new Set(document.querySelectorAll('video,audio'));REG.forEach(v=>all.add(v));all.forEach(m=>{if(m!==self&&!(self.closest&&self.closest('#bmnStudio')&&m.closest&&m.closest('#bmnStudio'))&&!m.paused&&!m.srcObject){try{m.pause()}catch(_){}}})}catch(_){}}
+function pauseOthers(self){try{const all=new Set(document.querySelectorAll('video,audio'));REG.forEach(v=>all.add(v));all.forEach(m=>{if(m!==self&&!(self.closest&&self.closest('#bmnStudio')&&m.closest&&m.closest('#bmnStudio'))&&!m.paused&&!m.srcObject&&!m.__bmnKeep){try{m.pause()}catch(_){}}})}catch(_){}}
 HTMLMediaElement.prototype.play=function(){try{REG.add(this);pauseOthers(this)}catch(_){}return origPlay.apply(this,arguments)};
 document.addEventListener('play',e=>{if(e.target&&e.target.tagName)pauseOthers(e.target)},true);
-const keep=v=>!!(v.closest&&v.closest('#bmnCam,#lgttCreate,#bmnOverlayPreviewV17,#bmnCV20,#bmnStudio'));   /* #bmnStudio: the Create Studio keeps its preview video/audio elements in a hidden holder inside it */
+const keep=v=>!!(v.__bmnKeep||v.closest&&v.closest('#bmnCam,#lgttCreate,#bmnOverlayPreviewV17,#bmnCV20,#bmnStudio'));   /* __bmnKeep: the upload optimizer's private decoder (bmn-video-shrink.js) */   /* #bmnStudio: the Create Studio keeps its preview video/audio elements in a hidden holder inside it */
 const isVisibleSlide=sl=>{const r=sl.getBoundingClientRect(),mid=innerHeight/2;return r.top<=mid&&r.bottom>=mid&&r.width>0};
 function guard(){
   const L=window.LGTT;let blocked=true;try{blocked=!!(L&&L.audioState&&L.audioState().blocked)}catch(_){}
@@ -11527,7 +11548,6 @@ html.bmn-ios body #lgtt .lgtt-dock-lens{border-radius:999px!important;border:.5p
  background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.1))!important;
  box-shadow:inset 1.5px 1.5px 1px -.5px var(--ios-hi),inset -1px -1px 2px rgba(255,255,255,.3),0 4px 14px rgba(0,0,0,.22)!important;
  transition:left .55s var(--ios-spring),transform .4s var(--ios-spring)!important}
-html.bmn-ios body #lgtt .lgtt-dock:active .lgtt-dock-lens{transform:scale(1.08)}
 
 /* ---- Toolbar buttons: 44pt hit area, circular glass, springy press ---- */
 html.bmn-ios body #lgtt .lgtt-top .lgtt-btn,html.bmn-ios body #lgtt .lgtt-btn.lgtt-round{min-width:44px;min-height:44px;border:.5px solid var(--ios-stroke)!important;transition:transform .45s var(--ios-spring),background .2s}
@@ -11955,6 +11975,8 @@ function r2HttpError(x){const body=String(x.responseText||'');const code=(body.m
  if(/AccessDenied|InvalidAccessKeyId/.test(code))return 'R2 denied access (HTTP '+x.status+', '+code+'). Check the R2 API token on Render has Object Read & Write on bucket bmn-community-media.';
  return 'R2 refused the upload (HTTP '+x.status+(code?', '+code:'')+(msg?': '+msg:'')+').'}
 async function r2Upload(file,onProg){
+ /* shrink big phone videos first (4K -> 1080p at a sensible bit rate); any problem keeps the original file */
+ try{if(window.BMNVideoShrink&&!S.cancel)file=await window.BMNVideoShrink.shrink(file,{onProgress:p=>{try{prog(p*.4,'Optimizing video')}catch(_){}},cancelled:()=>!!S.cancel})}catch(_){}
  const base=await apiBase();if(!base)throw new Error('Video upload service URL is not configured.');
  const sb=SB();const {data}=await sb.auth.getSession();const token=data&&data.session&&data.session.access_token;if(!token)throw new Error('Your session expired. Sign in again.');
  const ct=r2Mime(file);

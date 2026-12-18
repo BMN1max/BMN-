@@ -21,12 +21,11 @@
   var q = /[?&]glasstouch=(on|off)(&|$)/.exec(location.search); if (q) ls.s(KEY, q[1]);
   var enabled = ls.g(KEY) !== 'off';
 
-  /* Targets. axes: which axes the surface may move on ('xy' | 'y' | 'x'). The dock keeps horizontal drags for its own selection
-     lens, so it only answers on the vertical axis. maxPx caps the travel. Surfaces with their own drag logic (sheets, sliders,
+  /* Targets. axes: which axes the surface may move on ('xy' | 'y' | 'x'). The bottom dock is deliberately NOT a target: it stays still
+     and only its own selection lens moves (press and hold, then drag). maxPx caps the travel. Surfaces with their own drag logic (sheets, sliders,
      switches, the progress bar, text fields) are deliberately absent. */
   var TARGETS = [
     { sel: '#lgtt .lgtt-tabs', axes: 'y', max: 12 },
-    { sel: '#lgttDock', axes: 'y', max: 10 },
     { sel: '#lgtt .lgtt-btn.lgtt-pill', axes: 'xy', max: 12 },
     { sel: '#lgtt .lgtt-music', axes: 'xy', max: 12 },
     { sel: '#lgtt .lgtt-compose-pill, #lgtt .lgtt-search', axes: 'xy', max: 10 },

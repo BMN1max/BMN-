@@ -272,7 +272,7 @@
   /* ---------- touch response: glass swells under the finger and a soft light follows it ---------- */
   /* Uses the individual `scale` property, so it composes with whatever transform the control already has (never fights it). */
   var PRESS = '.lg-glass,.lgtt-btn,.lgtt-dk,.lgtt-act-btn,.lgtt-tile,.pill,.icon-btn,.post-action,.close-btn,.swatch,.backend-btn,.bmnn-banner,.bmn-glassy,.bm-circle,.bm-pill,.st-chip,.st-tab,button,[role="button"]';
-  var NOPRESS = '.bm-msg,.bm-row,.bm-bub,input,textarea,select,video,.bmn-ri-row,[data-nopress]';
+  var NOPRESS = '#lgttDock,.app-dock,.bm-msg,.bm-row,.bm-bub,input,textarea,select,video,.bmn-ri-row,[data-nopress]';
   function press(el, e) {
     var md = mode(); if ((md !== 'full' && md !== 'lite') || !el.animate) return;
     var a = el.__moPress; if (a) { try { a.cancel(); } catch (_) { } }

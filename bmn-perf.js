@@ -1,3 +1,65 @@
+/* BMN Performance Governor, part 0 (v2): two cheap, global savers that need no per-feature change.
+   (a) Page-wide change watchers. About 30 scripts watch the WHOLE page for added elements and each re-scans on every change; during a swipe that was
+       hundreds of wake-ups a second. A page-wide watcher now receives its changes in one batch at most every ~90 ms (and not while a finger is
+       moving), with the same records and the same callback, so nothing needs to know. Narrow watchers (one small element) are untouched.
+   (b) Glass surfaces re-measure themselves every frame; they now go to sleep after 0.4 s without a change and wake on touch, scroll, resize,
+       transitions/animations or a 250 ms check (see window.__bmnGW, used by bmn-glass.js). */
+(function () {
+  'use strict';
+  var Native = window.MutationObserver;
+  if (!Native || Native.__bmnBatched) return;
+  var touching = 0, lastTouch = 0;
+  function t0() { touching++; lastTouch = Date.now(); }
+  function t1() { touching = Math.max(0, touching - 1); lastTouch = Date.now(); }
+  addEventListener('touchstart', t0, { capture: true, passive: true });
+  addEventListener('touchend', t1, { capture: true, passive: true });
+  addEventListener('touchcancel', t1, { capture: true, passive: true });
+  function broad(target, o) {
+    if (!o || !o.subtree) return false;
+    var d = document; return target === d || target === d.documentElement || target === d.body;
+  }
+  /* one shared ticker for every batched watcher (a frame callback only while something is waiting; no timers) */
+  var dirty = [], raf = 0;
+  function pump(now) {
+    raf = 0;
+    var list = dirty, keep = [], t = Date.now();
+    for (var i = 0; i < list.length; i++) {
+      var w = list[i];
+      if (!w.pending.length) { w.queued = false; continue; }
+      var age = t - w.born;
+      if (age < 90 || (touching > 0 && age < 700)) { keep.push(w); continue; }   // ~90 ms batch; held back (max 0.7 s) while a finger is moving
+      w.queued = false;
+      var r = w.pending; w.pending = [];
+      try { w.cb.call(w.self, r, w.self); } catch (e) { setTimeout(function () { throw e; }); }
+    }
+    dirty = keep;
+    if (dirty.length) raf = requestAnimationFrame(pump);
+  }
+  function BatchedMO(cb) {
+    var w = { self: this, cb: cb, pending: [], queued: false, born: 0 }, isBroad = false;
+    var mo = new Native(function (recs) {
+      if (!isBroad) { cb.call(w.self, recs, w.self); return; }
+      for (var i = 0; i < recs.length; i++) w.pending.push(recs[i]);
+      if (w.pending.length > 500) w.pending.splice(0, w.pending.length - 500);
+      if (!w.queued) { w.queued = true; w.born = Date.now(); dirty.push(w); if (!raf) raf = requestAnimationFrame(pump); }
+    });
+    this.observe = function (t, o) { if (broad(t, o)) isBroad = true; return mo.observe(t, o); };
+    this.disconnect = function () { w.pending = []; return mo.disconnect(); };
+    this.takeRecords = function () { var r = w.pending.concat(mo.takeRecords()); w.pending = []; return r; };
+  }
+  BatchedMO.prototype = Native.prototype; BatchedMO.__bmnBatched = true;
+  try { window.MutationObserver = BatchedMO; } catch (e) {}
+
+  var woke = 0;
+  function wake() {
+    if (woke) return;
+    woke = requestAnimationFrame(function () { woke = 0; var s = window.__bmnGW; if (s) s.forEach(function (f) { try { f(); } catch (e) {} }); });
+  }
+  ['scroll', 'resize', 'touchstart', 'touchmove', 'pointerdown', 'pointermove', 'transitionrun', 'transitionend', 'animationstart', 'animationend', 'orientationchange', 'focusin'].forEach(function (n) {
+    addEventListener(n, wake, { capture: true, passive: true });
+  });
+})();
+
 /* BMN Performance Governor (Batch 3).
    Purpose: keep BMN smooth on devices that cannot sustain the full Liquid Glass look, WITHOUT permanently removing the visual identity.
    - Level 0 = full BMN look (default on capable devices).

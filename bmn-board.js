@@ -266,7 +266,8 @@
     R.tabs.hidden = v.type !== 'home';
     $$('[data-mode]', R.tabs).forEach(function (b) { var on = b.dataset.mode === S.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     var tab = isRoot(v) ? v.type : (S.stack[0] && S.stack[0].type) || 'home';
-    $$('[data-nav]', R.nav).forEach(function (b) { var on = b.dataset.nav === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    var navIdx = -1; $$('[data-nav]', R.nav).forEach(function (b, i) { var on = b.dataset.nav === tab; if (on) navIdx = i; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    R.nav.style.setProperty('--i', String(Math.max(0, navIdx))); R.nav.classList.toggle('bd-nolens', navIdx < 0);   /* the glass lens slides to the active tab, like the For You dock */
     R.fab.hidden = !(v.type === 'home' || v.type === 'discover' || v.type === 'mine' || v.type === 'tag' || v.type === 'bookmarks');
     var m = meId(); R.me.innerHTML = m ? avatarHTML(m, 'sm').replace('<button', '<span').replace('</button>', '</span>') : '<span class="bd-av sm" style="--h:30">?</span>';
     R.me.setAttribute('aria-label', m ? 'Your menu' : 'Sign in');
@@ -740,7 +741,7 @@
       + '<div class="bd-tabs" id="bdTabs" role="tablist"><button type="button" role="tab" data-mode="for_you">For You</button><button type="button" role="tab" data-mode="following">Following</button><button type="button" role="tab" data-mode="latest">Latest</button><i class="bd-ind"></i></div>'
       + '<div class="bd-scroll" id="bdScroll" role="main" tabindex="-1"><div id="bdMain"></div></div>'
       + '<button type="button" class="bd-fab" id="bdFab" aria-label="Write a post">' + IC.pen + '</button>'
-      + '<nav class="bd-nav bd-glass" id="bdNav" aria-label="Board sections">'
+      + '<nav class="bd-nav bd-glass" id="bdNav" aria-label="Board sections"><i class="bd-lens" aria-hidden="true"></i>'
       + '<button type="button" data-nav="home" aria-label="Home">' + IC.home + '<span>Home</span></button><button type="button" data-nav="discover" aria-label="Discover">' + IC.compass + '<span>Discover</span></button><button type="button" data-nav="search" aria-label="Search">' + IC.search + '<span>Search</span></button>'
       + '<button type="button" data-nav="notifs" aria-label="Notifications">' + IC.bell + '<i class="bd-nb" hidden></i><span>Alerts</span></button><button type="button" data-nav="bookmarks" aria-label="Bookmarks">' + IC.bookmark + '<span>Saved</span></button></nav>'
       + '<div class="bd-comp" id="bdComp" hidden></div><div class="bd-sheet" id="bdSheet" hidden></div><div class="bd-viewer" id="bdViewer" hidden></div><div class="bd-toast" id="bdToast" role="status" aria-live="polite"></div>';
