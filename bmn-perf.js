@@ -148,3 +148,94 @@
     stats: function () { return { level: level, mode: mode, lowEnd: !!lowEnd, reducedPrefs: reduced, windows: stats.windows, lastP75: stats.lastP75, lastFps: stats.lastFps }; }
   };
 })();
+
+/* BMN Morph: "update only what changed". Replaces container.innerHTML = html for lists that refresh often (inbox rows, profile header and grid).
+   The new markup is compared with what is on screen; matching elements are patched in place, so an <img> whose address did not change is
+   never recreated (no flicker, no re-download, no re-decode), text only changes when it differs, rows keep their swipe position, and
+   identical markup does nothing at all. Elements are matched by data-key / data-id / data-peer / data-gid, otherwise by position + tag + class.
+   Usage: BMNMorph.set(container, html) -> true when something changed. Falls back to innerHTML for anything it cannot compare. */
+(function () {
+  'use strict';
+  if (window.BMNMorph) return;
+  var KEYS = ['data-key', 'data-id', 'data-peer', 'data-gid', 'data-uid'];
+  function keyOf(n) {
+    if (n.nodeType !== 1) return null;
+    for (var i = 0; i < KEYS.length; i++) { var v = n.getAttribute(KEYS[i]); if (v) return KEYS[i] + '=' + v; }
+    return null;
+  }
+  /* attributes the page itself changes at runtime and the markup does not describe */
+  function syncAttrs(a, b) {
+    var changed = false, i, n, v;
+    var isImg = a.nodeName === 'IMG' || a.nodeName === 'VIDEO' || a.nodeName === 'SOURCE';
+    for (i = 0; i < b.attributes.length; i++) {
+      n = b.attributes[i].name; v = b.attributes[i].value;
+      if (a.getAttribute(n) !== v) { a.setAttribute(n, v); changed = true; }
+    }
+    for (i = a.attributes.length - 1; i >= 0; i--) {
+      n = a.attributes[i].name;
+      if (b.hasAttribute(n)) continue;
+      if (isImg && (n === 'src' || n === 'srcset' || n === 'poster')) continue;   /* hydrated later (signed link); keep the picture */
+      if (n === 'style' || n === 'data-bmn-keep' || n === 'data-bmn-sig') continue; /* set by swipe / glass scripts */
+      a.removeAttribute(n); changed = true;
+    }
+    return changed;
+  }
+  function sameShallow(a, b) {
+    return a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+  }
+  function patchChildren(a, b) {
+    var changed = false, oldKids = Array.prototype.slice.call(a.childNodes), newKids = Array.prototype.slice.call(b.childNodes);
+    var byKey = {}, used = new Set(), match = [], cursor = 0, i, j, o, nn, k, c;
+    for (i = 0; i < oldKids.length; i++) { k = keyOf(oldKids[i]); if (k && !byKey[k]) byKey[k] = oldKids[i]; }
+    /* pass 1: decide which old node each new node becomes */
+    for (i = 0; i < newKids.length; i++) {
+      nn = newKids[i]; k = keyOf(nn); o = null;
+      if (k) { o = byKey[k]; if (o && (used.has(o) || o.nodeName !== nn.nodeName)) o = null; }
+      else {
+        for (j = cursor; j < oldKids.length; j++) {
+          c = oldKids[j];
+          if (used.has(c) || keyOf(c) || !sameShallow(c, nn)) continue;
+          if (c.nodeType !== 1 || c.className === nn.className) { o = c; cursor = j + 1; break; }
+        }
+        if (!o && cursor < oldKids.length) {
+          c = oldKids[cursor];
+          if (c && !used.has(c) && !keyOf(c) && sameShallow(c, nn)) { o = c; cursor++; }
+        }
+      }
+      if (o) used.add(o);
+      match.push(o);
+    }
+    /* pass 2: drop what is gone (before placing, so kept rows are not moved around them) */
+    for (i = 0; i < oldKids.length; i++) if (!used.has(oldKids[i])) { a.removeChild(oldKids[i]); changed = true; }
+    /* pass 3: patch matches, insert new nodes, and fix the order */
+    var ref = a.firstChild;
+    for (i = 0; i < newKids.length; i++) {
+      nn = newKids[i]; o = match[i];
+      if (o) {
+        if (o.nodeType === 3 || o.nodeType === 8) { if (o.nodeValue !== nn.nodeValue) { o.nodeValue = nn.nodeValue; changed = true; } }
+        else if (patchNode(o, nn)) changed = true;
+      } else { o = nn.cloneNode(true); changed = true; }
+      if (o === ref) ref = ref.nextSibling;
+      else { a.insertBefore(o, ref); if (match[i]) changed = true; }
+    }
+    return changed;
+  }
+  function patchNode(a, b) {
+    if (a.nodeName !== b.nodeName) return false;
+    var changed = syncAttrs(a, b);
+    if (a.nodeName === 'INPUT' || a.nodeName === 'TEXTAREA' || a.nodeName === 'SELECT' || a.nodeName === 'CANVAS' || a.nodeName === 'IFRAME') return changed;
+    if (patchChildren(a, b)) changed = true;
+    return changed;
+  }
+  function set(container, html) {
+    if (!container) return false;
+    html = String(html == null ? '' : html);
+    var t = document.createElement('template'); t.innerHTML = html;
+    var changed;
+    try {
+      changed = patchChildren(container, t.content);
+    } catch (e) { container.innerHTML = html; changed = true; }
+    return changed;
+  }
+  window.BMNMorph = { set: set, patch: function (a, b) { return patchNode(a, b); } };
+})();

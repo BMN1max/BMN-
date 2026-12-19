@@ -514,3 +514,21 @@ html body #bmnMsg .bm-quick button:active { background: var(--bm-glass) !importa
  * ====================================================================== */
 html body #bmnMsg .bm-row, html body #bmnMsg .bm-row:active, html body #bmnMsg .bm-row:focus-visible,
 html body #bmnMsg .bm-rows > *, html body #bmnMsg .bm-rows > *:active { transform: none !important; scale: none !important; translate: none !important; }
+
+/* sheet / menu open: above the floating dock, and the dock ignores touches (fixes: New message -> Cancel opened the camera through the dock) */
+html body #bmnMsg.bm-v2.has-sheet { z-index: 60; }
+html body .lgtt-stage.bmn-sheet-open #lgttDock, html body .lgtt-stage.bmn-sheet-open #lgttDock * { pointer-events: none !important; }
+
+/* iOS 26 Messages list cues (reference recordings): a blue unread dot in the left gutter and a chevron after the time. Presentation only. */
+html body #bmnMsg .bm-rows .bm-row[data-peer]:not(.bm-person)::before, html body #bmnMsg .bm-rows .bm-row[data-gid]:not(.bm-person)::before {
+  content: ""; position: absolute; left: 4px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%;
+  background: #0a84ff; box-shadow: 0 0 0 0.5px rgb(255 255 255 / .18) inset; opacity: 0; transform: scale(.4);
+  transition: opacity .22s ease, transform .38s cubic-bezier(.34, 1.56, .64, 1); pointer-events: none;
+}
+html body #bmnMsg .bm-rows .bm-row.unread:not(.bm-person)::before { opacity: 1; transform: none; }
+html body #bmnMsg .bm-rows .bm-row.unread.muted:not(.bm-person)::before { background: rgb(142 142 147); }
+html body #bmnMsg .bm-rows .bm-row:not(.bm-person) .bm-top time::after {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 1px 1px 8px; border: solid currentColor; border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg); opacity: .38;
+}
+html.bmn-reduced-motion body #bmnMsg .bm-rows .bm-row::before, html body #bmnMsg.bm-reduce .bm-rows .bm-row::before { transition: none; }

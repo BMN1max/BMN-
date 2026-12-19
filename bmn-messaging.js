@@ -768,7 +768,8 @@
       if (pinned && i === pinned && !q) out += '<div class="bm-sec">All messages</div>';
       out += rowHTML(it);
     });
-    R.rows.innerHTML = out;
+    /* patch in place instead of rebuilding: rows, avatars and badges that did not change keep their elements (no picture flicker on every poll) */
+    if (window.BMNMorph) window.BMNMorph.set(R.rows, out); else R.rows.innerHTML = out;
     hydrateAvatars(R.rows);
   }
   var peopleTimer = 0, peopleSeq = 0;
@@ -871,7 +872,8 @@
         + reactionsHTML(m) + (m._failed ? '<div class="bm-fail">Not sent. Tap to retry</div>' : '') + '</div></div>';
     });
     if (open) out += '</section>';
-    R.msgs.innerHTML = out;
+    /* patch in place: photos and avatars already on screen are not rebuilt when a message arrives or a status changes */
+    if (window.BMNMorph && !o.fresh) window.BMNMorph.set(R.msgs, out); else R.msgs.innerHTML = out;
     hydrateImgs();
     if (o.restoreTop != null) R.msgs.scrollTop = o.restoreTop;
     else if (o.toUnread && $('#bmUnreadDiv', R.msgs)) { var d = $('#bmUnreadDiv', R.msgs); R.msgs.scrollTop = Math.max(0, d.offsetTop - 110); }
@@ -2412,6 +2414,19 @@
       quick: $('#bmQuick', root), name: $('#bmName', root), sub2: $('#bmSub2', root), av: $('#bmAv', root), who: $('#bmWho', root), backN: $('#bmBackN', root), sheet: $('#bmSheet', root), ctx: $('#bmCtx', root),
       file: $('#bmFile', root), wpFile: $('#bmWpFile', root), gFile: $('#bmGFile', root), pinbar: $('#bmPin', root), reqbar: $('#bmReqBar', root), reply: $('#bmReply', root), lock: $('#bmLock', root), selbar: $('#bmSelBar', root) };
     S.built = true; applyTheme(); motionIn();
+
+    /* While a sheet or menu is open it must sit ABOVE the floating dock, and the dock must not take its touches. Before this, the dock (z-index 30)
+       lay over the bottom of the New message sheet, so a tap on Cancel (right where the dock's Create button is) went to the dock and opened the camera. */
+    (function () {
+      var stage = document.getElementById('lgttStage');
+      function sync() {
+        var open = !!((R.sheet && !R.sheet.hidden) || (R.ctx && !R.ctx.hidden));
+        root.classList.toggle('has-sheet', open);
+        if (stage) stage.classList.toggle('bmn-sheet-open', open);
+      }
+      [R.sheet, R.ctx].forEach(function (n) { if (n && window.MutationObserver) new MutationObserver(sync).observe(n, { attributes: true, attributeFilter: ['hidden'] }); });
+      sync();
+    })();
 
     $('#bmClose', root).onclick = function () { close(); };
     $('#bmSelf', root).onclick = function () { openChat(meId()); };

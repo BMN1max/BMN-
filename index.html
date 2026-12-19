@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="en" class="bmn-starting">
-<head><style id="bmn-creator-brand-css">
+<head><!-- first paint: the browser only discovers the files it must wait for after ~230 KB of inline CSS, and the glass stylesheet only after the language
+     script ran. These hints start every one of those downloads at the very top, in parallel, so the BMN loading screen can be painted sooner.
+     They add no new files and change no order of execution. -->
+<link rel="preload" as="script" href="/bmn-perf.js"><link rel="preload" as="script" href="/bmn-media-guard.js"><link rel="preload" as="script" href="/bmn-i18n.js"><link rel="preload" as="script" href="/bmn-tour.js"><link rel="preload" as="script" href="/bmn-refract.js">
+<link rel="preload" as="style" href="/bmn-refract.css"><link rel="preload" as="style" href="/bmn-liquid.css"><link rel="preload" as="style" href="/bmn-liquid-surfaces.css">
+<script>(function(){try{var n=navigator,ua=n.userAgent||'',u=n.userAgentData,android=/Android/i.test(ua)||!!(u&&u.platform==='Android'),ok=!!(window.CSS&&CSS.supports&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))),forced=/[?&]glass=full(&|$)/.test(location.search),lite=((android&&!forced)||!ok);document.write('<link rel="preload" as="style" href="/bmn-glass/'+(lite?'bmn-glass-lite':'bmn-glass')+'.css">')}catch(e){}})();</script>
+<style id="bmn-creator-brand-css">
 .bmn-creator-brand{position:relative;margin:14px 0;padding:16px 18px;border-radius:26px;overflow:hidden;display:flex;align-items:center;gap:14px;color:var(--bmn-brand-ink,#fff);background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 30px rgba(80,0,10,.25);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
 .bmn-creator-brand svg{flex:0 0 46px;width:46px;height:46px}
 .bmn-creator-brand b{display:block;font-size:15px;letter-spacing:.14em}
@@ -6959,6 +6965,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
   const DEFAULTS = {
     settings: { haptics: true, wobble: true, autoplay: true, sound: true, captions: true, dataSaver: false, reduceMotion: false, highContrast: false,
                 private: false, suggest: true, activity: true, downloads: true, whoComment: 'everyone', whoMessage: 'friends', twoStep: false, loginAlerts: true,
+                textSize: 'default', boldText: false, uploadShrink: true,
                 notif: false, nLikes: true, nComments: true, nMentions: true, nReposts: true, nFollows: true, nMessages: true, nSystem: true, language: 'English' },
     liked: {}, saved: {}, reposted: {}, follows: {}, commentLikes: {}, seen: {}, myStories: [],
     extraComments: {}, filterWords: [], blocked: [], profile: {}, hinted: false, notInterested: {}
@@ -7055,7 +7062,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
   function countUp(node, to, dur) {
     if (calm()) { node.textContent = fmt(to); return; }
     const t0 = performance.now(); dur = dur || 900;
-    (function f(now) { const p = clamp((now - t0) / dur, 0, 1), e = 1 - Math.pow(1 - p, 4); node.textContent = fmt(to * e); if (p < 1) requestAnimationFrame(f); })(t0);
+    /* if the figure was replaced meanwhile (fresh data arrived), stop: the newer number is already on screen */
+    (function f(now) { if (node.dataset && node.dataset.to != null && Number(node.dataset.to) !== to) return; const p = clamp((now - t0) / dur, 0, 1), e = 1 - Math.pow(1 - p, 4); node.textContent = fmt(to * e); if (p < 1) requestAnimationFrame(f); })(t0);
   }
 
   /* ---------------------------------------------------------------
@@ -8143,7 +8151,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     links: [['TikTok', '@thisisbmn', 'https://www.tiktok.com/@thisisbmn'], ['YouTube', '@thisisbmn', 'https://www.youtube.com/@thisisbmn']]
   };
   const Profile = (() => {
-    let uid = 'bmn', ptab = 'posts';
+    let uid = 'bmn', ptab = 'posts', countedFor = null, gridKey = '';
     const user = () => userFor(uid);
     const postsFor = tab => {
       const u = user();
@@ -8169,6 +8177,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       /* BMN identity layout (batch 3). Same data and same hooks as before: #lgttProfHead, .lgtt-prof-actions (Owner moderation, Spotlight and
          Intelligence add their buttons there), data-act buttons, data-stat counters. Only real values are shown; anything missing is left out. */
       const ownerProf = !!(window.bmnIsOwnerProfile && window.bmnIsOwnerProfile(u));
+      const countAnim = countedFor !== u.id && !calm();   /* count up once per person, not on every refresh */
       const realProf = (() => { try { const rid = u.me ? (window.bmnSession && window.bmnSession.user && window.bmnSession.user.id) : u.id; return (rid && (window.bmnProfiles || {})[rid]) || {}; } catch (_) { return {}; } })();
       /* someone else's profile opened from a path that did not load their profile row (search, list, message header): fetch it once so their cover/avatar can show */
       try { const rid = !u.me && String(u.id || ''); if (rid && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rid) && typeof window.ensureProfiles === 'function') { const pr0 = (window.bmnProfiles || {})[rid]; const need = !pr0 || (pr0.cover_url && !pr0.cover_display_url) || (pr0.avatar_url && !pr0.avatar_display_url); const asked = (window.__bmnProfAsked = window.__bmnProfAsked || {}); if (need && !(asked[rid] && Date.now() - asked[rid] < 30000)) { asked[rid] = Date.now(); (async () => { if (!pr0) await window.ensureProfiles([rid]); const p1 = (window.bmnProfiles || {})[rid]; if (p1 && window.bmnSignAvatars) await window.bmnSignAvatars(p1); })().then(() => { const p2 = (window.bmnProfiles || {})[rid] || {}; if ((p2.cover_display_url || p2.avatar_display_url) && Profile.id() === u.id) renderHead(); }).catch(() => {}); } } } catch (_) {}
@@ -8182,30 +8191,33 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         (joined ? '<span class="bp-fact">' + esc(joined) + '</span>' : '')
       ].filter(Boolean).join('');
       R.ProfHead.classList.add('bp-head'); R.ProfHead.classList.toggle('bp-is-owner', ownerProf); R.ProfHead.style.setProperty('--bp-h', hueOf);
-      R.ProfHead.innerHTML =
-        '<div class="bp-cover' + (/^(https?:|blob:|data:)/i.test(String(realProf.cover_display_url || '')) ? ' has-img' : '') + '">' + (/^(https?:|blob:|data:)/i.test(String(realProf.cover_display_url || '')) ? '<img class="bp-cover-img" alt="" decoding="async" src="' + esc(realProf.cover_display_url) + '">' : '') + '<span class="bp-watermark" aria-hidden="true">' + (ownerProf ? 'BMN' : esc((u.name || u.handle || 'B').trim().charAt(0).toUpperCase())) + '</span>' + (u.me ? '<button type="button" class="bp-cover-edit" data-act="edit-cover" aria-label="Edit cover photo">' + ico('camera') + '</button>' : '') + '</div>' +
+      const headHTML =
+        '<div class="bp-cover' + (/^(https?:|blob:|data:)/i.test(String(realProf.cover_display_url || '')) ? ' has-img' : '') + '">' + (/^(https?:|blob:|data:)/i.test(String(realProf.cover_display_url || '')) ? '<div class="bp-cover-stage"><img class="bp-cover-bg" alt="" aria-hidden="true" decoding="async" src="' + esc(realProf.cover_display_url) + '"><img class="bp-cover-img" alt="" decoding="async" src="' + esc(realProf.cover_display_url) + '"></div>' : '') + '<span class="bp-watermark" aria-hidden="true">' + (ownerProf ? 'BMN' : esc((u.name || u.handle || 'B').trim().charAt(0).toUpperCase())) + '</span>' + (u.me ? '<button type="button" class="bp-cover-edit" data-act="edit-cover" aria-label="Edit cover photo">' + ico('camera') + '</button>' : '') + '</div>' +
         '<div class="bp-idrow"><span class="lgtt-avatar-wrap bp-avatar">' + ringSVG(myStory ? S.myStories.length : 0, 0) + avatar(u, 'lgtt-lg') + '</span>' +
           '<div class="bp-id"><h2 class="bp-name">' + esc(u.name) + (window.bmnBadgeHTML ? window.bmnBadgeHTML(u) : '') + '</h2>' +
           '<div class="lgtt-handle bp-handle">@' + esc(u.handle) + '</div></div></div>' +
         (ownerProf ? '<p class="bp-roles">' + (window.bmnCreatorMarkSVG ? window.bmnCreatorMarkSVG() : '') + '<span>Creator</span><i>·</i><span>Editor</span><i>·</i><span>Storyteller</span></p>' : '') +
         ((u.bio || '').trim() ? '<p class="lgtt-bio bp-bio">' + esc(u.bio).replace(/\n/g, '<br>') + '</p>' : '') +
         (facts ? '<div class="bp-facts">' + facts + '</div>' : '') +
-        ('<div class="lgtt-stats bp-stats"><button type="button" class="lgtt-stat" data-stat><b data-to="' + nFollowing + '">0</b><span>Following</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + followers + '">0</b><span>Followers</span></button><button type="button" class="lgtt-stat" data-stat><b data-to="' + nLikes + '">0</b><span>Likes</span></button></div>') +
+        (ownerProf ? '' : ('<div class="lgtt-stats bp-stats">' + [['Following', nFollowing], ['Followers', followers], ['Likes', nLikes]].map(st => '<button type="button" class="lgtt-stat" data-stat><b data-to="' + st[1] + '">' + (countAnim ? '0' : (Number.isFinite(Number(st[1])) && st[1] != null && Number(st[1]) >= 0 ? fmt(Number(st[1])) : '—')) + '</b><span>' + st[0] + '</span></button>').join('') + '</div>')) +
         '<div class="lgtt-prof-actions bp-actions">' + (u.me
           ? '<button type="button" class="lgtt-btn lgtt-pill bp-primary" data-act="edit-profile">' + ico('edit') + 'Edit profile</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="share-profile">' + ico('share') + 'Share profile</button>'
           : '<button type="button" class="lgtt-btn lgtt-pill bp-primary' + (f ? '' : ' lgtt-primary') + '" data-act="follow" data-u="' + u.id + '">' + ico(f ? 'usercheck' : 'userplus') + (f ? 'Following' : 'Follow') + '</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="message" data-u="' + u.id + '">' + ico('mail') + 'Message</button>') +
           '<span class="bp-tools-label">Owner tools</span></div>';
-      $$('[data-to]', R.ProfHead).forEach(n => { const value = Number(n.dataset.to); if (Number.isFinite(value) && value >= 0) countUp(n, value); else n.textContent = '—'; });
+      /* patch in place: the cover, the picture and every unchanged part keep their elements, so nothing flickers or reloads on a refresh */
+      if (window.BMNMorph) window.BMNMorph.set(R.ProfHead, headHTML); else R.ProfHead.innerHTML = headHTML;
+      if (countAnim) { countedFor = u.id; $$('[data-to]', R.ProfHead).forEach(n => { const value = Number(n.dataset.to); if (Number.isFinite(value) && value >= 0 && n.dataset.to !== '' && n.dataset.to !== 'null') countUp(n, value); else n.textContent = '—'; }); }
       $('#lgttProfBarTitle').textContent = '@' + u.handle; R.ProfMenu.style.visibility = u.me ? '' : 'hidden';
     }
     function renderBmn() {
-      R.Bmn.innerHTML =
+      const bmnHTML =
         '<div class="lgtt-bmn-top"><span class="lgtt-bmn-mark">BMN<sup>®</sup></span><div><h3>BMN Page</h3><small>Creator · Editor · Storyteller</small></div></div>' +
         '<p>BMN® — Bene Meritum Nomen. A Nigerian digital creator focused on video edits, short-form entertainment, memes, satire and visual storytelling.</p>' +
         '<div class="lgtt-bmn-tags">' + BMN_SITE.tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div>' +
         '<div class="lgtt-bmn-feat"><small>FEATURED PROJECT</small>' + esc(BMN_SITE.featured) + '</div>' +
         '<div class="lgtt-bmn-links"><button type="button" class="lgtt-btn lgtt-primary" data-act="open-bmn"><span>Open BMN Page</span>' + ico('arrow') + '</button>' +
         BMN_SITE.links.map(l => '<a class="lgtt-btn" href="' + l[2] + '" target="_blank" rel="noopener noreferrer"><span>' + l[0] + ' · ' + l[1] + '</span>' + ico('ext') + '</a>').join('') + '</div>';
+      if (window.BMNMorph) window.BMNMorph.set(R.Bmn, bmnHTML); else R.Bmn.innerHTML = bmnHTML;
     }
     function renderTabs() {
       const u = user(), tabs = [['posts', 'grid', 'Posts']].concat(u.me ? [['reposts', 'repeat', 'Reposts'], ['liked', 'heart', 'Liked'], ['saved', 'lock', 'Favourites']] : []);
@@ -8216,15 +8228,28 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     function renderGrid() {
       const list = postsFor(ptab), u = user();
       R.ProfGrid.classList.toggle('bp-mosaic', list.length >= 3);
-      R.ProfGrid.classList.remove('bp-swap'); void R.ProfGrid.offsetWidth; R.ProfGrid.classList.add('bp-swap');
-      R.ProfGrid.innerHTML = (list.length && ptab !== 'posts' ? '<p class="bp-note">' + ico('lock') + 'Only you can see this tab.</p>' : '') + (list.length ? list.map((p, i) => Discover.tile(p, i, u.me && ptab === 'posts' && p.id === 'p3')).join('')
+      const gk = u.id + '|' + ptab;
+      if (gk !== gridKey) { gridKey = gk; R.ProfGrid.classList.remove('bp-swap'); void R.ProfGrid.offsetWidth; R.ProfGrid.classList.add('bp-swap'); }   /* slide in only for a different person or tab */
+      const gridHTML = (list.length && ptab !== 'posts' ? '<p class="bp-note">' + ico('lock') + 'Only you can see this tab.</p>' : '') + (list.length ? list.map((p, i) => Discover.tile(p, i, u.me && ptab === 'posts' && p.id === 'p3')).join('')
         : '<div class="lgtt-empty" style="grid-column:1/-1">' + ico(ptab === 'liked' ? 'heart' : ptab === 'saved' ? 'bookmark' : 'grid') + '<b>' + (ptab === 'posts' ? 'No videos yet' : 'Nothing here yet') + '</b><span>' + (ptab === 'liked' ? 'Videos you like will show up here.' : ptab === 'saved' ? 'Tap the bookmark on any video to save it.' : ptab === 'reposts' ? 'Reposted videos appear here.' : 'Videos will appear here.') + '</span></div>');
+      if (window.BMNMorph) window.BMNMorph.set(R.ProfGrid, gridHTML); else R.ProfGrid.innerHTML = gridHTML;   /* tiles that did not change keep their covers */
     }
-    function render(id) { uid = id || uid; renderHead(); renderBmn(); renderTabs(); renderGrid(); R.ProfScroll.scrollTop = 0; setTimeout(() => { wobble(R.ProfHead, { amp: 0.7, rot: 0.2 }); wobble(R.Bmn, { amp: 0.7, rot: -0.2 }); }, 350); }
+    /* A refresh (new counts, a follow, settings) repaints in place and never moves the page. Opening a profile (reset) starts at the top. */
+    function render(id, reset) {
+      const changed = !!reset || (id && id !== uid); uid = id || uid;
+      if (changed) { countedFor = null; gridKey = ''; }
+      renderHead(); renderBmn(); renderTabs(); renderGrid();
+      if (changed) { R.ProfScroll.scrollTop = 0; setTimeout(() => { wobble(R.ProfHead, { amp: 0.7, rot: 0.2 }); wobble(R.Bmn, { amp: 0.7, rot: -0.2 }); }, 350); }
+    }
     function bind() {
       R.ProfTabs.addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (!b) return; ptab = b.dataset.ptab; $$('[data-ptab]', R.ProfTabs).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); moveInd(R.ProfTabs); haptic('select'); renderGrid(); });
       R.ProfHead.addEventListener('click', e => { const s = e.target.closest('[data-stat]'); if (s) wobble(s, { amp: 2, rot: 3 }); });
-      scrollWobble(R.ProfScroll, () => [R.ProfHead, R.Bmn][Math.round(Math.random())], { amp: 0.7, rot: 0.2 });
+      /* top bar blur + cover parallax: one passive listener, class toggled only when the threshold is crossed, transform written once per frame */
+      (function () {
+        let raf = 0, on = false, y = 0;
+        const apply = () => { raf = 0; const t = y > 24; if (t !== on) { on = t; R.ProfScroll.classList.toggle('bp-scrolled', t); } R.ProfHead.style.setProperty('--bp-y', y < 420 ? (y * .45).toFixed(1) : '189'); };
+        R.ProfScroll.addEventListener('scroll', () => { y = R.ProfScroll.scrollTop; if (!raf) raf = requestAnimationFrame(apply); }, { passive: true });
+      })();
     }
     return { render, bind, user: () => user(), id: () => uid, refreshGrid: renderGrid, refreshHead: renderHead };
   })();
@@ -8292,10 +8317,11 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       if (tab === 'appearance') return [
         { theme: true },
         { h: 'Motion & feel', rows: [T('haptics', 'vibrate', '#b18cff', '#58aaff', 'Haptic feedback', HAS_VIBRATE ? 'Short pulses on taps, double pulse on likes' : 'This browser has no Vibration API (iOS Safari) — a subtle visual pulse is used instead'), T('wobble', 'zap', '#59f1e6', '#58aaff', 'Glass wobble', 'Springy physical motion on glass panels'), T('reduceMotion', 'eyeoff', '#8a93b8', '#5a6290', 'Reduce motion', 'Calmer animations everywhere')] },
+        { h: 'Text', rows: [O('textSize', 'type', '#ffd166', '#ff8a5c', 'Text size', 'Captions, comments, messages and bios', ['small', 'default', 'large']), T('boldText', 'type', '#b18cff', '#58aaff', 'Bold text', 'Heavier text in captions, comments and messages')] },
         { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
         { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
-      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), NA(T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Videos have no caption tracks yet, so this switch changes nothing.'))] }];
+      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] }];
       if (tab === 'data') return [
         { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
         { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
@@ -8304,7 +8330,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     }
     function rowHTML(r) {
       const ic = '<span class="lgtt-set-ic" style="--c1:' + r.c1 + ';--c2:' + r.c2 + '">' + ico(r.icon) + '</span>', txt = '<span class="lgtt-set-txt"><strong>' + esc(r.title) + (r.tag ? '<em class="bs-tag bs-tag-' + r.tagk + '">' + esc(r.tag) + '</em>' : '') + '</strong>' + (r.desc ? '<small>' + esc(r.desc) + '</small>' : '') + '</span>';
-      if (r.t === 'toggle') return '<div class="lgtt-set-row">' + ic + txt + '<button type="button" class="lgtt-switch" role="switch" aria-label="' + esc(r.title) + '" aria-checked="' + !!S.settings[r.key] + '" data-set="' + r.key + '" data-haptic="none"></button></div>';
+      if (r.t === 'toggle') { const na = r.tagk === 'na'; return '<div class="lgtt-set-row' + (na ? ' is-na' : '') + '">' + ic + txt + '<button type="button" class="lgtt-switch" role="switch" aria-label="' + esc(r.title) + '" aria-checked="' + (na ? false : !!S.settings[r.key]) + '"' + (na ? ' disabled aria-disabled="true"' : ' data-set="' + r.key + '"') + ' data-haptic="none"></button></div>'; }
       if (r.t === 'opts') return '<div class="lgtt-set-row">' + ic + txt + '<span class="lgtt-opts" data-opt="' + r.key + '">' + r.choices.map(c => '<button type="button" class="' + (S.settings[r.key] === c ? 'on' : '') + '" data-v="' + c + '">' + (c === 'none' ? 'No one' : c[0].toUpperCase() + c.slice(1)) + '</button>').join('') + '</span></div>';
       return '<button type="button" class="lgtt-set-row' + (r.danger ? ' danger' : '') + '" data-link="' + esc(r.id) + '">' + ic + txt + '<span class="lgtt-set-val">' + esc(r.val || '') + ico('chev-r') + '</span></button>';
     }
@@ -8373,8 +8399,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       });
       R.SetBody.addEventListener('click', e => {
         const sw = e.target.closest('[data-set]');
-        if (sw) { const k = sw.dataset.set; S.settings[k] = !S.settings[k]; save(); sw.setAttribute('aria-checked', S.settings[k]); wobble(sw.closest('.lgtt-set-row'), { amp: 0.6, rot: 0.1 }); haptic(S.settings[k] ? 'success' : 'tap'); if (k === 'haptics' && S.settings.haptics) { lastHap = 0; haptic('success'); } if (window.BMNNotify && /^(notif|nLikes|nComments|nMentions|nReposts|nFollows|nMessages|nSystem)$/.test(k)) { window.BMNNotify.onToggle(k, S.settings[k], sw, v => { S.settings[k] = v; save(); }).then(() => { if (k === 'notif') render(); }); } apply(); return; }
-        const op = e.target.closest('[data-opt] [data-v]'); if (op) { const k = op.parentElement.dataset.opt; S.settings[k] = op.dataset.v; save(); $$('[data-v]', op.parentElement).forEach(x => x.classList.toggle('on', x === op)); haptic('select'); return; }
+        if (sw) { if (sw.disabled) return; const k = sw.dataset.set; S.settings[k] = !S.settings[k]; save(); sw.setAttribute('aria-checked', S.settings[k]); haptic(S.settings[k] ? 'success' : 'tap'); if (k === 'haptics' && S.settings.haptics) { lastHap = 0; haptic('success'); } if (window.BMNNotify && /^(notif|nLikes|nComments|nMentions|nReposts|nFollows|nMessages|nSystem)$/.test(k)) { window.BMNNotify.onToggle(k, S.settings[k], sw, v => { S.settings[k] = v; save(); }).then(() => { if (k === 'notif') render(); }); } requestAnimationFrame(apply); return; }
+        const op = e.target.closest('[data-opt] [data-v]'); if (op) { const k = op.parentElement.dataset.opt; S.settings[k] = op.dataset.v; save(); $$('[data-v]', op.parentElement).forEach(x => x.classList.toggle('on', x === op)); haptic('select'); requestAnimationFrame(apply); return; }
         const lk = e.target.closest('[data-link]'); if (lk) { link(lk.dataset.link); return; }
         const ub = e.target.closest('[data-unblock]'); if (ub) { S.blocked = S.blocked.filter(x => x !== ub.dataset.unblock); save(); haptic('success'); render(); toast('Unblocked', 'check'); return; }
         const kd = e.target.closest('[data-kw-del]'); if (kd) { S.filterWords.splice(+kd.dataset.kwDel, 1); save(); haptic('tap'); render(); return; }
@@ -8417,7 +8443,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       $$('.lgtt-dk[data-dock]', R.root).forEach(b => { const on = b.dataset.dock === v && (v !== 'profile' || (arg || ME.id) === ME.id); b.classList.toggle('on', on); });
       const i = DOCK_INDEX[v]; R.Lens.style.opacity = (v === 'profile' && arg && arg !== ME.id) || i == null ? 0 : 1; if (i != null) R.Lens.style.setProperty('--i', v === 'profile' && arg !== ME.id ? 0 : i);
       if (v === 'discover') Discover.render();
-      if (v === 'profile') Profile.render(arg || ME.id);
+      if (v === 'profile') Profile.render(arg || ME.id, true);
       if (v === 'feed') { Feed.relayout(); }
       Feed.applyPlayback();
     },
@@ -8493,7 +8519,10 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     function applySettings() {
       if (window.BMNMedia && window.BMNMedia.setSilentSound) window.BMNMedia.setSilentSound(!!S.settings.silentSound);
       if (!R.root) return;
-      document.documentElement.classList.toggle('bmn-high-contrast', !!S.settings.highContrast); R.root.classList.toggle('is-calm', calm()); R.root.classList.toggle('is-lite', !!S.settings.dataSaver);
+      document.documentElement.classList.toggle('bmn-high-contrast', !!S.settings.highContrast);
+      { const h = document.documentElement.classList, ts = S.settings.textSize;
+        h.toggle('bmn-no-captions', S.settings.captions === false); h.toggle('bmn-bold-text', !!S.settings.boldText);
+        h.toggle('bmn-text-small', ts === 'small'); h.toggle('bmn-text-large', ts === 'large'); } R.root.classList.toggle('is-calm', calm()); R.root.classList.toggle('is-lite', !!S.settings.dataSaver);
       try { const want = !!S.settings.dataSaver; if (window.BMN_PERF && BMN_PERF.setMode && window.__bmnSaverApplied !== want) { const first = window.__bmnSaverApplied === undefined; window.__bmnSaverApplied = want; if (want) BMN_PERF.setMode('saver'); else if (!first && BMN_PERF.mode() === 'saver') BMN_PERF.setMode('auto'); } } catch (_) {}   /* the toggle now drives the performance governor (it used to change blur only) */
       $('use', R.Mute).setAttribute('href', '#lgi-' + (S.settings.sound ? 'vol' : 'mute')); R.Mute.setAttribute('aria-pressed', !S.settings.sound);
       Feed.muteChanged();
@@ -11976,7 +12005,7 @@ function r2HttpError(x){const body=String(x.responseText||'');const code=(body.m
  return 'R2 refused the upload (HTTP '+x.status+(code?', '+code:'')+(msg?': '+msg:'')+').'}
 async function r2Upload(file,onProg){
  /* shrink big phone videos first (4K -> 1080p at a sensible bit rate); any problem keeps the original file */
- try{if(window.BMNVideoShrink&&!S.cancel)file=await window.BMNVideoShrink.shrink(file,{onProgress:p=>{try{prog(p*.4,'Optimizing video')}catch(_){}},cancelled:()=>!!S.cancel})}catch(_){}
+ try{let shrinkOn=true;try{const st=JSON.parse(localStorage.getItem('lgtt:v1')||'null');if(st&&st.settings&&st.settings.uploadShrink===false)shrinkOn=false}catch(_){}if(shrinkOn&&window.BMNVideoShrink&&!S.cancel)file=await window.BMNVideoShrink.shrink(file,{onProgress:p=>{try{prog(p*.4,'Optimizing video')}catch(_){}},cancelled:()=>!!S.cancel})}catch(_){}
  const base=await apiBase();if(!base)throw new Error('Video upload service URL is not configured.');
  const sb=SB();const {data}=await sb.auth.getSession();const token=data&&data.session&&data.session.access_token;if(!token)throw new Error('Your session expired. Sign in again.');
  const ct=r2Mime(file);
