@@ -18,7 +18,7 @@ const closeEdit = async p => { await p.evaluate(() => { const l = document.query
     await p.evaluate(() => window.LGTT.openProfile('bmn')); await sleep(1300);
     const head0 = await p.evaluate(() => ({ cover: !!document.querySelector('.bp-cover'), img: !!document.querySelector('.bp-cover-img'), editBtn: !!document.querySelector('.bp-cover [data-act="edit-cover"]'), w: document.documentElement.scrollWidth - innerWidth }));
     check(T + 'own profile: generated cover shown, no image yet, owner edit button present', head0.cover && !head0.img && head0.editBtn, JSON.stringify(head0));
-    const geo = await p.evaluate(() => { const r = document.querySelector('.bp-cover').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; });
+    const geo = await p.evaluate(() => { const r = document.querySelector('.bp-cover').getBoundingClientRect(); const bar = document.getElementById('lgttProfBar'); const under = bar ? Math.min(r.height, bar.getBoundingClientRect().height) : 0; /* the cover now runs under the top bar: measure the visible picture below it */ return { w: Math.round(r.width), h: Math.round(r.height - under), under: Math.round(under) }; });
     check(T + 'cover keeps a 16:7 shape (height capped on wide screens)', (Math.abs(geo.w / geo.h - 16 / 7) < .12) || (geo.h <= 262 && geo.w / geo.h > 2.2), JSON.stringify(geo));
     // edit sheet
     await p.evaluate(() => document.querySelector('[data-act="edit-cover"]').click()); await sleep(1100);

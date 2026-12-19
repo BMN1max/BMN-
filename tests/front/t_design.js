@@ -42,7 +42,7 @@ const { seed, U } = require('./seed.js');
     await p.evaluate(() => document.querySelector('#lgttSettings .lgtt-over-h [data-act="close-layer"]').click()); await sleep(300);
     await p.evaluate(() => document.querySelector('#lgttSetBody [data-area="content"]').click()); await sleep(400);
     const cont = await p.evaluate(() => [...document.querySelectorAll('#lgttSetBody .lgtt-set-row')].map(r => ({ t: r.querySelector('strong').childNodes[0].textContent, tag: (r.querySelector('.bs-tag') || {}).textContent })));
-    check(T + 'playback: Captions is labelled "Not available yet"; Autoplay and Sound are live', cont.find(r => r.t === 'Captions').tag === 'Not available yet' && !cont.find(r => r.t === 'Autoplay').tag && !cont.find(r => r.t === 'Sound on by default').tag, JSON.stringify(cont));
+    check(T + 'playback: Captions is now a working switch (no "Not available yet" tag); Autoplay and Sound are live', !cont.find(r => r.t === 'Captions').tag && !!cont.find(r => r.t === 'Compress videos before upload') && !cont.find(r => r.t === 'Autoplay').tag && !cont.find(r => r.t === 'Sound on by default').tag, JSON.stringify(cont));
     // a live toggle still works and persists
     const tg = await p.evaluate(() => { const s = document.querySelector('#lgttSetBody [data-set="autoplay"]'); const a = s.getAttribute('aria-checked'); s.click(); return { a, b: s.getAttribute('aria-checked') }; });
     check(T + 'a live toggle still flips', tg.a !== tg.b, JSON.stringify(tg));
@@ -75,7 +75,7 @@ const { seed, U } = require('./seed.js');
     await p.evaluate(() => document.querySelector('#lgttDock [data-dock="profile"]').click()); await sleep(4500); /* modules add the owner buttons on a 3 s tick */
     const ow = await p.evaluate(() => { const h = document.querySelector('#lgttProfHead'); return { roles: (h.querySelector('.bp-roles') || {}).textContent, stats: h.querySelectorAll('.bp-stats, .lgtt-stats').length, buttons: [...h.querySelectorAll('.lgtt-prof-actions button')].filter(b => b.offsetParent).map(b => b.textContent.trim()), mark: !!h.querySelector('.bp-mark-ico'), founder: document.getElementById('lgtt').classList.contains('lgtt-founder-profile'), bg: getComputedStyle(document.getElementById('lgttProfScroll')).backgroundColor }; });
     check(T + 'owner keeps Creator · Editor · Storyteller as a quiet line (not a tile)', /Creator.*Editor.*Storyteller/i.test(ow.roles || ''), JSON.stringify(ow));
-    check(T + 'owner page shows Followers / Following / Likes like every other page', ow.stats >= 1, JSON.stringify(ow));
+    check(T + "owner's own page does NOT show its own Followers / Following / Likes (other pages still do: see t_profile_stable)", ow.stats === 0, JSON.stringify(ow));
     check(T + 'owner keeps Edit, Share, Owner moderation, Spotlight, Intelligence', ['Edit profile', 'Share profile', 'Owner moderation', 'Spotlight', 'Intelligence'].every(b => ow.buttons.includes(b)), JSON.stringify(ow.buttons));
     check(T + 'owner page keeps the gold/red founder identity and a dark page in both themes', ow.founder && /^rgb\((2[0-9]|3[0-9]|[0-9]),/.test(ow.bg), JSON.stringify(ow));
     await p.evaluate(() => document.querySelector('[data-act="open-settings"]').click()); await sleep(900);

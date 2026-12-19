@@ -1,5 +1,5 @@
-// Bottom dock: the glass lens only grows, moves and vibrates after PRESS-AND-HOLD, then drag. A tap, a quick swipe or a scroll that
-// starts on the dock does nothing special. Playwright Chromium EMULATION (touch via CDP, iPhone profile). NOT a real iPhone:
+// Bottom dock: the glass lens only grows, moves and vibrates after PRESS-AND-HOLD, then drag. A quick swipe or a scroll that
+// starts on the dock does nothing special; a tap on ANOTHER tab swells the lens only while it travels there (no haptic). Playwright Chromium EMULATION (touch via CDP, iPhone profile). NOT a real iPhone:
 // the felt haptic and the look of the lens still need a real phone. Haptics are counted by watching the call that triggers them.
 const { newUser, check, sleep, summary, close, U } = require('../lib.js');
 const INIT = `window.__hap=0;(function(){var c=HTMLLabelElement.prototype.click;HTMLLabelElement.prototype.click=function(){try{if(this.querySelector('input[switch]'))window.__hap++}catch(e){}return c.apply(this,arguments)};
@@ -51,10 +51,11 @@ const touch = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, 
 
   // 5. a normal tap still works and is silent (let the screen opened by the drag finish loading first: its own messages may vibrate)
   await sleep(2500); await reset(); const before = await probe();
-  await touch(cdp, 'touchStart', T[1].x, T[1].y); await sleep(70); const tapMid = await probe(); await touch(cdp, 'touchEnd'); await sleep(900);
+  await touch(cdp, 'touchStart', T[1].x, T[1].y); await sleep(70); const tapMid = await probe(); await touch(cdp, 'touchEnd'); let bloom = false; for (let i = 0; i < 12; i++) { await sleep(40); const s = await probe(); bloom = bloom || s.lifted; } await sleep(700);
   const tap = await probe();
   check('tap on a dock tab switches to it', tap.on === 1 && before.on !== 1, JSON.stringify({ before, tap }));
-  check('tap gives no haptic and no lens growth', !tapMid.lifted && tap.hap === 0, JSON.stringify({ tapMid, tap }));
+  check('tap gives no haptic and the lens does not grow while the finger is only resting', !tapMid.lifted && tap.hap === 0, JSON.stringify({ tapMid, tap }));
+  check('after the tap the lens swells while it travels to the new tab (iOS 26 reference), then shrinks back', bloom && !tap.lifted && tap.lift === 0, JSON.stringify({ bloom, tap }));
   check('page had no script errors', u.errs.length === 0, JSON.stringify(u.errs.slice(0, 3)));
   const r = summary(); console.log('PASS ' + r.pass + '  FAIL ' + r.fail); await close(); process.exit(r.fail ? 1 : 0);
 })();
