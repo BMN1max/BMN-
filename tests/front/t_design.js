@@ -38,7 +38,7 @@ const { seed, U } = require('./seed.js');
     // honest labels
     await p.evaluate(() => document.querySelector('#lgttSetBody [data-area="privacy"]').click()); await sleep(400);
     const priv = await p.evaluate(() => [...document.querySelectorAll('#lgttSetBody .lgtt-set-row')].map(r => ({ t: r.querySelector('strong').childNodes[0].textContent, tag: (r.querySelector('.bs-tag') || {}).textContent })));
-    check(T + 'privacy: two-step and login alerts are labelled "Not available yet"; the others "This device only"', priv.filter(r => r.tag === 'Not available yet').map(r => r.t).sort().join() === 'Login alerts,Two-step verification' && priv.filter(r => r.tag === 'This device only').length === 6, JSON.stringify(priv));
+    check(T + 'privacy: the fake two-step / login-alert switches are gone (one real Security row opens the working sheet); the other six are "This device only"', !priv.some(r => r.tag === 'Not available yet') && priv.filter(r => r.tag === 'This device only').length === 6 && priv.some(r => /Two-step verification/.test(r.t) && !r.tag), JSON.stringify(priv));
     await p.evaluate(() => document.querySelector('#lgttSettings .lgtt-over-h [data-act="close-layer"]').click()); await sleep(300);
     await p.evaluate(() => document.querySelector('#lgttSetBody [data-area="content"]').click()); await sleep(400);
     const cont = await p.evaluate(() => [...document.querySelectorAll('#lgttSetBody .lgtt-set-row')].map(r => ({ t: r.querySelector('strong').childNodes[0].textContent, tag: (r.querySelector('.bs-tag') || {}).textContent })));
