@@ -3,7 +3,7 @@
   const API = 'http://localhost:8130';
   const uid = window.__MOCK_UID;
   const post = async (path, body) => { const r = await fetch(API + path, { method: 'POST', body: JSON.stringify(body) }); return r.json(); };
-  const user = uid ? { id: uid, email: uid.slice(0, 4) + '@test.local' } : null;
+  const user = uid ? { id: uid, email: uid.slice(0, 4) + '@test.local', created_at: window.__MOCK_NEW_ACCOUNT ? new Date().toISOString() : '2026-01-01T00:00:00Z', user_metadata: {} } : null;   /* window.__MOCK_NEW_ACCOUNT = a brand-new account (the About-you page must open) */
   const session = user ? { user, access_token: 'test-token' } : null;
   window.__mockStats = { queries: 0, rpcs: 0 };
   function builder(table) {
@@ -54,7 +54,8 @@
     auth: {
       getSession: async () => ({ data: { session }, error: null }),
       getUser: async () => (user ? { data: { user }, error: null } : { data: { user: null }, error: { status: 401, message: 'Auth session missing' } }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      onAuthStateChange: cb => { (window.__authCbs = window.__authCbs || []).push(cb); if (window.__MOCK_NEW_ACCOUNT) setTimeout(() => { try { session && cb('SIGNED_IN', session); } catch (e) {} }, 30);   /* only a brand-new account announces itself: every other test keeps the old silent mock */ return { data: { subscription: { unsubscribe() {} } } }; },
+      updateUser: async (patch) => { if (!user) return { data: { user: null }, error: { message: 'not signed in' } }; if (window.__MOCK_UPDATE_FAIL) return { data: { user: null }, error: { message: 'mock update failed' } }; window.__updateCalls = (window.__updateCalls || []).concat([patch]); user.user_metadata = Object.assign({}, user.user_metadata, patch.data || {}); return { data: { user }, error: null }; },
       signOut: async () => ({ error: null }), signInWithPassword: async () => ({ error: { message: 'mock' } }), signUp: async () => ({ error: { message: 'mock' } })
     },
     from: builder,
