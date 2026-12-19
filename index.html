@@ -2134,6 +2134,8 @@ body.community-mode #bmnProfileV2.bmn-founder-profile .bmn-profile-menu{border-c
 <script src="/bmn-perf.js"></script>
 <script src="/bmn-media-guard.js"></script>
 <script src="/bmn-video-shrink.js" defer></script>
+<script src="/bmn-details.js" defer></script>
+<script src="/bmn-2fa.js" defer></script>
 <script src="/bmn-i18n.js"></script>
 <script src="/bmn-tour.js"></script>
 <link rel="stylesheet" href="/bmn-refract.css">
@@ -2770,7 +2772,7 @@ if(profileScreen&&!$('#bmnProfileV2')){
   }
   const profileTabs=$('#bmnProfileContentTabs');if(profileTabs&&!profileTabs.dataset.bound){profileTabs.dataset.bound='1';profileTabs.addEventListener('click',e=>{const tab=e.target.closest('[data-profile-tab]');if(!tab)return;profileTabs.querySelectorAll('[data-profile-tab]').forEach(b=>b.classList.toggle('active',b===tab));renderProfileCollection(tab.dataset.profileTab)})}
   renderProfileCollection(profileTabs?.querySelector('[data-profile-tab].active')?.dataset.profileTab||'posts');
-  const countFollowers=async()=>{if(!uid||!bmnSupabase)return;try{const [fr,fo]=await Promise.all([bmnSupabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',uid),bmnSupabase.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',uid)]);if(!fr.error)$('#bmnProfileV2Followers').textContent=Number(fr.count||0).toLocaleString();if(!fo.error)$('#bmnProfileV2Following').textContent=Number(fo.count||0).toLocaleString()}catch(_){}};countFollowers();
+  const countFollowers=async()=>{if(!uid||!bmnSupabase)return;try{const [fr,fo]=await Promise.all([bmnSupabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',uid),bmnSupabase.from('follows').select('*',{count:'exact',head:true}).eq('follower_id',uid)]);if(!fr.error)$('#bmnProfileV2Followers').textContent=Number(fr.count||0).toLocaleString();if(!fo.error)$('#bmnProfileV2Following').textContent=Number(fo.count||0).toLocaleString()}catch(_){}};if(window.bmnIsOwnerProfile&&window.bmnIsOwnerProfile({me:true})){['#bmnProfileV2Followers','#bmnProfileV2Following'].forEach(sel=>{const c=$(sel)&&$(sel).closest('.bmn-profile-count');if(c)c.style.display='none'})}else countFollowers();
  };
 }
 
@@ -8303,14 +8305,14 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       const u = meNow();
       if (tab === 'account') return [
         { prof: true },
-        { h: 'Personal info', rows: [L('edit', 'user', '#58aaff', '#9b6bff', 'Display name', '', u.name), L('edit', 'sliders', '#59f1e6', '#58aaff', 'Username', '', '@' + u.handle), L('email', 'mail', '#ffd166', '#ff8a5c', 'Email', '', (window.bmnSession && window.bmnSession.user && window.bmnSession.user.email) || 'Not signed in'), L('pw', 'key', '#ffd166', '#ff8a5c', 'Password', '', 'Change')] },
+        { h: 'Personal info', rows: [L('edit', 'user', '#58aaff', '#9b6bff', 'Display name', '', u.name), L('edit', 'sliders', '#59f1e6', '#58aaff', 'Username', '', '@' + u.handle), L('email', 'mail', '#ffd166', '#ff8a5c', 'Email', '', (window.bmnSession && window.bmnSession.user && window.bmnSession.user.email) || 'Not signed in'), L('details', 'user', '#3ddc84', '#59f1e6', 'Personal details', 'Birthday, country, interests. Only you can see them.', (window.BMNDetails ? window.BMNDetails.summary() : 'Add')), L('pw', 'key', '#ffd166', '#ff8a5c', 'Password', '', 'Change')] },
         { h: 'Verification & status', rows: [L('verify', 'check', '#2dd4bf', '#0f766e', 'Get BMN verified', 'Request a verification badge', ''), ...(window.bmnIsOwner ? [L('owner', 'shield', '#f0cf7a', '#b98a2e', 'Owner console', 'Moderation, reports and verification', '')] : [])] },
         { h: 'Session', rows: [L('switch', 'users', '#58aaff', '#59f1e6', 'Switch account', 'Sign out and sign in to another account', ''), L('logout', 'logout', '#ff8a5c', '#ff5c8a', 'Log out', 'Sign out of BMN on this device', ''), L('delete', 'trash', '#ff3b5c', '#ff6a88', 'Delete account', 'Permanently delete your account and data', '', true)] }
       ];
       if (tab === 'privacy') return [
         { h: 'Discoverability', rows: [DEV(T('private', 'lock', '#58aaff', '#9b6bff', 'Private account', '')), DEV(T('suggest', 'users', '#59f1e6', '#58aaff', 'Suggest account to others', '')), DEV(T('activity', 'live', '#3ddc84', '#59f1e6', 'Activity status', ''))] },
         { h: 'Interactions', rows: [DEV(O('whoComment', 'comment', '#ffd166', '#ff8a5c', 'Who can comment', '', ['everyone', 'friends', 'none'])), DEV(O('whoMessage', 'mail', '#b18cff', '#ff5c8a', 'Who can message me', '', ['everyone', 'friends', 'none'])), DEV(T('downloads', 'download', '#58aaff', '#59f1e6', 'Allow downloads', ''))] },
-        { h: 'Safety', rows: [NA(T('twoStep', 'shield', '#3ddc84', '#59f1e6', 'Two-step verification', 'This switch does not secure your login.')), NA(T('loginAlerts', 'bell', '#ffd166', '#ff8a5c', 'Login alerts', 'No alerts are sent.'))] }
+        { h: 'Safety', rows: [L('security', 'shield', '#3ddc84', '#59f1e6', 'Two-step verification & login alerts', 'Get an email code when you sign in on a new device', (window.BMN2FA ? window.BMN2FA.summary() : ''))] }
       ];
       if (tab === 'filters') return [{ kw: true }, { blocked: true }];
       if (tab === 'notif') { try { window.BMNNotify && window.BMNNotify.syncFlags(S.settings); } catch (_) {} const ns = window.BMNNotify ? window.BMNNotify.statusText() : 'Sign in to manage notifications.'; return [{ h: 'Push notifications', rows: [T('notif', 'bell', '#58aaff', '#9b6bff', 'Push notifications', ns), L('pushtest', 'bell', '#59f1e6', '#58aaff', 'Send a test to this device', 'Checks that alerts reach you when BMN is closed', '')] }, { h: 'What to notify me about', rows: [T('nLikes', 'heart', '#ff5c8a', '#ff2d6f', 'Likes', ''), T('nComments', 'comment', '#59f1e6', '#58aaff', 'Comments', ''), T('nMentions', 'comment', '#b18cff', '#9b6bff', 'Mentions', ''), T('nReposts', 'repeat', '#59f1e6', '#3ddc84', 'Reposts', ''), T('nFollows', 'userplus', '#b18cff', '#58aaff', 'New followers', ''), T('nMessages', 'mail', '#ffd166', '#ff8a5c', 'Direct messages', 'Never shows the message text'), T('nSystem', 'info', '#58aaff', '#59f1e6', 'BMN announcements', 'Important security notices are always delivered')] }]; }
@@ -8364,9 +8366,12 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       render(); R.SetBody.scrollTop = 0;
     }
     function apply() { App.applySettings(); Profile.refreshHead(); }
+    window.addEventListener('bmn:2fa', () => { try { if (R.Settings.classList.contains('is-open') && tab === 'privacy') render(); } catch (_) {} });
     function link(id) {
  if (id === 'edit') return Edit.open();
  if (id === 'email') return toast((window.bmnSession && window.bmnSession.user && window.bmnSession.user.email) || 'Sign in to see your email', 'mail');
+ if (id === 'details') return window.BMNDetails && window.BMNDetails.open({ mode: 'edit' });
+ if (id === 'security') return window.BMN2FA ? window.BMN2FA.open() : toast('Security settings are loading. Try again in a moment.', 'shield');
  if (id === 'pw') return window.bmnChangePassword && window.bmnChangePassword();
  if (id === 'verify') return window.bmnVerifySheet && window.bmnVerifySheet();
  if (id === 'owner') return window.bmnOwnerConsole && window.bmnOwnerConsole();

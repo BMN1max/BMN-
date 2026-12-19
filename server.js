@@ -21,7 +21,7 @@ const corsOrigin = (origin, callback) => {
 
 app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'POST', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'Stripe-Signature', 'X-BMN-Device'] }));
+app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'POST', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'Stripe-Signature', 'X-BMN-Device', 'X-BMN-2FA'] }));
 
 // Stripe webhook must receive the exact raw body for signature verification.
 app.post('/api/stripe/webhook', express.raw({ type: 'application/json', limit: '1mb' }), async (req, res) => {
@@ -85,10 +85,22 @@ const mediaPlaybackLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many video requests. Please slow down.' }
 });
-app.use('/api/media', (req, res, next) => (
+// Two-step verification by email code (/api/2fa/*). Off and harmless until TWO_FACTOR_SECRET, RESEND_API_KEY and MAIL_FROM are set (see two-factor/README.md).
+// twoFactorGuard only affects accounts that switched two-step on, and only on requests that change something.
+let twoFactorGuard = (_req, _res, next) => next();
+let twoFactor = null;
+try {
+  const { createTwoFactor } = require('./two-factor');
+  twoFactor = createTwoFactor({ express, supabaseAdmin, requireUser, rateLimit });
+  twoFactorGuard = twoFactor.guard;
+  app.use('/api/2fa', twoFactor.router);
+} catch (error) {
+  console.error('Two-step verification was not mounted:', error.message);
+}
+app.use('/api/media', twoFactorGuard, (req, res, next) => (
   req.path === '/play' ? mediaPlaybackLimiter(req, res, next) : mediaUploadLimiter(req, res, next)
 ), mediaRouter);
-app.use('/api/monetization', rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }), tipsRouter);
+app.use('/api/monetization', twoFactorGuard, rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }), tipsRouter);
 // Platform Intelligence (moderation, account protection, verification checks, owner console).
 // Mounted defensively: if it cannot start, the rest of the API keeps running. Every automated feature is controlled by
 // database feature flags that are OFF until the owner switches them on in the Intelligence console.
