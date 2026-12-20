@@ -103,7 +103,7 @@ test('prompt: partner-style personas fall back to a close friend unless the owne
   assert.equal(persona.adult_confirmed, undefined, 'a client-sent adult_confirmed is dropped');
   const off = buildSystemPrompt({ persona, cfg: readConfig({}) });
   assert.equal(off.effective.relationship, 'close_friend'); assert.equal(off.effective.romanticDowngraded, true); assert.ok(!off.system.includes('girlfriend-style'));
-  const on = buildSystemPrompt({ persona, cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }) });
+  const on = buildSystemPrompt({ persona, cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }), memberAge: 18 });
   assert.equal(on.effective.relationship, 'girlfriend_style'); assert.ok(on.system.includes('girlfriend-style'));
 });
 test('prompt: ordinary personas are left alone; only the romantic trait and top affection level are held back without the gate', () => {
@@ -113,8 +113,16 @@ test('prompt: ordinary personas are left alone; only the romantic trait and top 
   for (const r of ['study_partner', 'personal_assistant', 'creative_partner', 'professional_adviser', 'everyday_companion', 'close_friend']) {
     assert.equal(buildSystemPrompt({ persona: sanitizePersona({ relationship: r }), cfg: readConfig({}) }).effective.relationship, r);
   }
-  const gated = buildSystemPrompt({ persona: sanitizePersona({ relationship: 'best_friend', traits: ['romantic'], affection: 3, adult_confirmed: true }), cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }) });
+  const gated = buildSystemPrompt({ persona: sanitizePersona({ relationship: 'best_friend', traits: ['romantic'], affection: 3, adult_confirmed: true }), cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }), memberAge: 18 });
   assert.ok(gated.system.includes('romantic.') && gated.system.includes('very affectionate'));
+});
+test('prompt: members aged 13–17 always get platonic Companion behaviour', () => {
+  const persona = sanitizePersona({ relationship: 'girlfriend_style', traits: ['romantic', 'funny'], affection: 3 });
+  const out = buildSystemPrompt({ persona, cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }), memberAge: 16 });
+  assert.equal(out.effective.relationship, 'close_friend');
+  assert.match(out.system, /ACCOUNT AGE: The server verified this member is 16/);
+  assert.ok(!out.system.includes('girlfriend-style'));
+  assert.ok(!out.system.includes('Personality: romantic'));
 });
 test('prompt: remembered facts are labelled as data and capped', () => {
   const { system } = buildSystemPrompt({ persona: sanitizePersona({}), memories: ['likes football', 'x'.repeat(1000)], summary: 'We discussed a project.', cfg: readConfig({}) });
