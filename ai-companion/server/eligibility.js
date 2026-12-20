@@ -1,6 +1,6 @@
 'use strict';
-/* Server-side 18+ eligibility gate for the Companion. This is the ONLY thing that decides whether a member may use it.
-   - A member is eligible only if the owner verified them (public.companion_eligibility, status 'verified'). No record = not eligible.
+/* Server-side age eligibility gate for the Companion. This is the ONLY thing that decides whether a member may use it.
+   - A member is eligible only when their saved private BMN birthday is valid and calculates to age 13+. Missing/invalid DOB = not eligible.
    - The decision is read from the database on EVERY request (no cache), so a revocation takes effect on the very next call.
    - It is never derived from the request body, the access token's user metadata, or anything else the browser controls.
    - Any failure to read the record DENIES access (fail closed).
@@ -8,7 +8,7 @@
    Owner checks use the same rule as BMN's is_bmn_owner(): a row in public.bmn_admins with role 'owner'. */
 const { CompanionError, StorageError } = require('./errors');
 
-const NOT_ELIGIBLE = 'The AI Companion is available to members whose 18+ status has been verified by BMN.';
+const NOT_ELIGIBLE = 'Add your birthday in BMN Settings → Account → Personal details. The AI Companion is available to members aged 13 and older.';
 
 function createEligibility({ store, log = console }) {
   const warn = (...a) => { try { log.warn ? log.warn(...a) : log.log && log.log(...a); } catch (_) { /* never break a request */ } };
