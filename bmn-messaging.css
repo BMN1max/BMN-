@@ -373,7 +373,10 @@ html body.bmn-real-inbox-open.bm-msg-light.bm-msg-light.bm-msg-light #lgtt:has(#
 html body #bmnMsg.bm-v2 .bm-list { display: block; }
 html body #bmnMsg.bm-v2 .bm-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 6; pointer-events: none; padding: calc(var(--bm-safe-t) + 4px) 12px 8px; }
 html body #bmnMsg.bm-v2 .bm-bar > * { pointer-events: auto; }
-html body #bmnMsg.bm-v2 .bm-scroll { position: absolute; inset: 0; padding-top: calc(var(--bm-safe-t) + 62px); padding-bottom: calc(120px + var(--bm-safe-b)); }
+html body #bmnMsg.bm-v2 .bm-inbox-shortcuts { position: absolute; z-index: 7; top: calc(var(--bm-safe-t) + 62px); left: 14px; right: 14px; display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
+html body #bmnMsg.bm-v2 .bm-inbox-shortcuts .bmnn-act,
+html body #bmnMsg.bm-v2 .bm-inbox-shortcuts .bc-entry { width: 100%; min-height: 50px; margin: 0; padding: 7px 12px; border-radius: 15px; }
+html body #bmnMsg.bm-v2 .bm-scroll { position: absolute; inset: 0; padding-top: calc(var(--bm-safe-t) + 174px); padding-bottom: calc(120px + var(--bm-safe-b)); }
 html body #bmnMsg.bm-v2 .bm-filter { top: calc(var(--bm-safe-t) + 58px); margin-top: calc(-1 * (var(--bm-safe-t) + 58px)); padding-top: 0; }
 html body #bmnMsg.bm-v2 .bm-filter { position: relative; top: auto; margin-top: 0; background: none; }
 /* soft scrim so rows fade out under the status bar and the floating controls without a hard header */
