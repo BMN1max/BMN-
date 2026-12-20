@@ -2401,7 +2401,7 @@
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmSettings" aria-label="Messaging settings">' + IC.gear + '</button>'
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmSelf" aria-label="Saved messages (message yourself)">' + IC.self + '</button>'
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-accent" id="bmNew" aria-label="New message">' + IC.compose + '</button></header>'
-      + '<div class="bm-scroll" id="bmListScroll"><div class="bm-filter"><div class="bm-srow"><label class="bm-search bm-glass lgtt-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label><div class="bm-ai" id="bmAi" role="group" aria-label="AI shortcuts"></div></div>'
+      + '<div class="bm-scroll" id="bmListScroll"><button type="button" class="bc-entry" data-bmn-companion-entry aria-label="Open AI Companion"><span class="bc-entry-ic">' + IC.spark + '</span><span class="bc-entry-t"><strong>AI Companion</strong><small>Chat with your AI companion</small></span></button><div class="bm-filter"><div class="bm-srow"><label class="bm-search bm-glass lgtt-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label><div class="bm-ai" id="bmAi" role="group" aria-label="AI shortcuts"></div></div>'
       + '<div class="bm-chips bm-glass" id="bmChips" role="group" aria-label="Filter conversations"></div></div>'
       + '<div class="bm-rows" id="bmRows" role="list"></div><div id="bmPeople"></div></div></section>'
       + '<section class="bm-chat" id="bmChat" aria-label="Conversation" aria-hidden="true"><div class="bm-wall" id="bmWall" aria-hidden="true"></div>'
@@ -2480,6 +2480,13 @@
     R.aibtn.addEventListener('click', function () { AI.tray = !AI.tray; if (!AI.tray) AI.ask = false; aiCardPaint(); haptic('tap'); });
     R.aitray.addEventListener('click', aiTrayClick); R.aitray.addEventListener('submit', aiTrayForm);
     R.aitray.addEventListener('change', function (e) { if (e.target && e.target.dataset && e.target.dataset.ai === 'join') aiTrayClick(e); });
+    root.addEventListener('click', function (e) {
+      var entry = e.target.closest('[data-bmn-companion-entry]');
+      if (!entry) return;
+      e.preventDefault();
+      if (window.BMNCompanion && typeof window.BMNCompanion.open === 'function') window.BMNCompanion.open();
+      else toast('AI Companion is still loading. Please try again.');
+    });
     R.ai.addEventListener('click', aiRailClick); aiRailPaint(); ensureAIRail();
     /* A picture that fails to load (expired link, deleted file) falls back to the clean initial, never a broken-image icon. */
     root.addEventListener('error', function (e) { var im = e.target; if (!im || im.tagName !== 'IMG' || !im.parentNode || !im.parentNode.classList || !im.parentNode.classList.contains('bm-av')) return; var av = im.parentNode, ini = av.dataset.ini || '?'; av.removeChild(im); av.insertBefore(D.createTextNode(ini), av.firstChild); }, true);
