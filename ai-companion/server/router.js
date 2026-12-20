@@ -101,7 +101,7 @@ function createRouter({ express, requireUser, rateLimit, service, cfg, eligibili
   if (rateLimit) router.use(rateLimit({ windowMs: 60000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited', message: 'Too many requests. Slow down.' } }));
   router.use(requireUser);
 
-  // gate: 'member' (default) = signed in AND verified 18+; 'any' = signed in only (status); 'owner' = the BMN owner only.
+  // gate: 'member' (default) = signed in AND saved birthday aged 13+; 'any' = signed in only (status); 'owner' = the BMN owner only.
   const run = (fn, gate = 'member') => async (req, res) => {
     try {
       const id = req.user && req.user.id;
