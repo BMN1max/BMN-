@@ -12,7 +12,8 @@
      getConversation(userId, id)                     -> conversation | null
      listConversations(userId, {limit, before})      -> { conversations (newest first), hasMore }
      deleteConversation(userId, id)                  -> boolean (true if it existed); its messages go with it
-     isEligible(userId)                              -> boolean   true ONLY for a member the owner has verified as 18+ (needs C3 SQL)
+     getMemberAge(userId)                            -> number | null   age from private auth user_metadata.bmn_details.dob
+     isEligible(userId)                              -> boolean   true for a valid saved birthday aged 13+
      isOwner(userId)                                 -> boolean   the BMN owner (public.bmn_admins role 'owner')
      findMember(actorId, username)                   -> [{id, username}]            owner only
      setEligibility(actorId, userId, action, ref)    -> 'verified' | 'revoked'      owner only; action 'verify' | 'revoke'
@@ -37,6 +38,17 @@ function toStorageError(error) {
     return new StorageError('storage_not_ready', 'Companion storage is not set up yet.');
   }
   return new StorageError('storage_error', 'Companion storage failed.');   // the database message is deliberately not forwarded
+}
+
+function ageFromDob(dob, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob || ''));
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+  let age = now.getFullYear() - y;
+  if (now.getMonth() + 1 < mo || (now.getMonth() + 1 === mo && now.getDate() < d)) age--;
+  return age >= 0 && age <= 120 ? age : null;
 }
 
 function createSupabaseStore(db) {
@@ -90,7 +102,14 @@ function createSupabaseStore(db) {
       const data = check(await db.from(T_CONV).delete().eq('user_id', userId).eq('id', id).select('id')) || [];
       return data.length > 0;
     },
-    async isEligible(userId) { return check(await db.rpc('companion_is_eligible', { p_user: userId })) === true; },
+    async getMemberAge(userId) {
+      if (!db.auth || !db.auth.admin || typeof db.auth.admin.getUserById !== 'function') throw new StorageError('storage_error', 'Account details are unavailable.');
+      const result = await db.auth.admin.getUserById(userId);
+      if (result.error) throw toStorageError(result.error);
+      const details = result.data && result.data.user && result.data.user.user_metadata && result.data.user.user_metadata.bmn_details;
+      return details && details.done ? ageFromDob(details.dob) : null;
+    },
+    async isEligible(userId) { const age = await this.getMemberAge(userId); return age !== null && age >= 13; },
     async isOwner(userId) { return check(await db.rpc('companion_is_owner', { p_user: userId })) === true; },
     async findMember(actorId, username) { return check(await db.rpc('companion_find_member', { p_actor: actorId, p_username: username })) || []; },
     async setEligibility(actorId, userId, action, ref) { return check(await db.rpc('companion_set_eligibility', { p_actor: actorId, p_user: userId, p_action: action, p_ref: ref })); },
@@ -111,7 +130,8 @@ function createMemoryStore() {
   const convs = [];
   const profiles = new Map();
   const owners = new Set();            // test helpers: ids that count as the BMN owner
-  const eligibility = new Map();       // userId -> { status, verified_at, verifier_ref, updated_at }
+  const eligibility = new Map();       // test-only legacy owner approvals
+  const birthdays = new Map();         // test-only DOB values matching auth user_metadata.bmn_details.dob
   const members = new Map();           // username (lower case) -> id
   const usage = new Map();
   let clock = Date.now();
@@ -120,8 +140,9 @@ function createMemoryStore() {
   const pub = (m) => ({ id: m.id, role: m.role, content: m.content, created_at: m.created_at });
   return {
     _rows: msgs,
-    _convs: convs, _owners: owners, _eligibility: eligibility, _members: members,
-    async isEligible(userId) { const e = eligibility.get(userId); return !!e && e.status === 'verified'; },
+    _convs: convs, _owners: owners, _eligibility: eligibility, _members: members, _birthdays: birthdays,
+    async getMemberAge(userId) { const dob = this._birthdays.get(userId); return dob ? ageFromDob(dob) : null; },
+    async isEligible(userId) { const age = await this.getMemberAge(userId); if (age !== null) return age >= 13; const e = eligibility.get(userId); return !!e && e.status === 'verified'; },
     async isOwner(userId) { return owners.has(userId); },
     async findMember(actorId, username) {
       if (!owners.has(actorId)) throw new StorageError('forbidden', 'Not allowed.');
@@ -178,4 +199,4 @@ function createMemoryStore() {
   };
 }
 
-module.exports = { createSupabaseStore, createMemoryStore, toStorageError };
+module.exports = { createSupabaseStore, createMemoryStore, toStorageError, ageFromDob };

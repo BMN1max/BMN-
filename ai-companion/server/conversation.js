@@ -68,7 +68,8 @@ function createConversationService({ cfg, store, provider, usage, limiter, eligi
         const history = conv ? await store.getHistory(userId, 40, conv.id) : [];
         const chosen = persona || (await store.getProfile(userId).catch(() => null)) || sanitizePersona({});
         const date = now();
-        const { system, effective } = buildSystemPrompt({ persona: sanitizePersona(chosen), memories: [], summary: '', now: date, cfg });
+        const memberAge = typeof store.getMemberAge === 'function' ? await store.getMemberAge(userId) : null;
+        const { system, effective } = buildSystemPrompt({ persona: sanitizePersona(chosen), memories: [], summary: '', now: date, cfg, memberAge });
         const turns = selectContext(history, message, cfg.contextTokens);
         const out = await generateWithFallback(provider, { system, messages: turns, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature, webSearch: needsWebSearch(message) }, { timeoutMs: cfg.timeoutMs, sleep });
         const text = out.text.replace(/\u0000/g, '').trim().slice(0, MAX_REPLY_CHARS);

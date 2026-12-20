@@ -18,7 +18,7 @@ const geminiAdapter = require('../providers/gemini');
 const { needsWebSearch } = require('../conversation');
 const { createMock } = require('../providers/mock');
 const { createRateLimiter, createUsageService } = require('../usage');
-const { createMemoryStore, createSupabaseStore } = require('../store');
+const { createMemoryStore, createSupabaseStore, ageFromDob } = require('../store');
 const { createCompanion } = require('../index');
 const { createRouter } = require('../router');
 const { CompanionError, ProviderError, StorageError } = require('../errors');
@@ -26,7 +26,7 @@ const { CompanionError, ProviderError, StorageError } = require('../errors');
 const noSleep = () => Promise.resolve();
 const BASE_ENV = { COMPANION_ENABLED: 'true', AI_MODEL: 'test-model' };
 const makeLog = () => { const l = { lines: [], log: (...a) => l.lines.push(a), warn: (...a) => l.lines.push(a), error: (...a) => l.lines.push(a) }; return l; };
-// Members the owner has verified as 18+ (the Companion denies everyone else). Tests that check the gate pass { eligible: [] }.
+// Members with a saved valid birthday aged 13+. Tests that check the gate pass { eligible: [] }.
 const verify = (store, ...ids) => { for (const id of ids) store._eligibility.set(id, { status: 'verified', verified_at: new Date().toISOString(), verifier_ref: 'test', updated_at: new Date().toISOString() }); return store; };
 function engine({ env = {}, provider = createMock(), store = createMemoryStore(), log = makeLog(), express, requireUser, rateLimit, eligible = ['u1', 'u2', 'user'] } = {}) {
   verify(store, ...eligible);
@@ -103,7 +103,7 @@ test('prompt: partner-style personas fall back to a close friend unless the owne
   assert.equal(persona.adult_confirmed, undefined, 'a client-sent adult_confirmed is dropped');
   const off = buildSystemPrompt({ persona, cfg: readConfig({}) });
   assert.equal(off.effective.relationship, 'close_friend'); assert.equal(off.effective.romanticDowngraded, true); assert.ok(!off.system.includes('girlfriend-style'));
-  const on = buildSystemPrompt({ persona, cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }) });
+  const on = buildSystemPrompt({ persona, cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }), memberAge: 18 });
   assert.equal(on.effective.relationship, 'girlfriend_style'); assert.ok(on.system.includes('girlfriend-style'));
 });
 test('prompt: ordinary personas are left alone; only the romantic trait and top affection level are held back without the gate', () => {
@@ -113,8 +113,16 @@ test('prompt: ordinary personas are left alone; only the romantic trait and top 
   for (const r of ['study_partner', 'personal_assistant', 'creative_partner', 'professional_adviser', 'everyday_companion', 'close_friend']) {
     assert.equal(buildSystemPrompt({ persona: sanitizePersona({ relationship: r }), cfg: readConfig({}) }).effective.relationship, r);
   }
-  const gated = buildSystemPrompt({ persona: sanitizePersona({ relationship: 'best_friend', traits: ['romantic'], affection: 3, adult_confirmed: true }), cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }) });
+  const gated = buildSystemPrompt({ persona: sanitizePersona({ relationship: 'best_friend', traits: ['romantic'], affection: 3, adult_confirmed: true }), cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }), memberAge: 18 });
   assert.ok(gated.system.includes('romantic.') && gated.system.includes('very affectionate'));
+});
+test('prompt: members aged 13–17 always get platonic Companion behaviour', () => {
+  const persona = sanitizePersona({ relationship: 'girlfriend_style', traits: ['romantic', 'funny'], affection: 3 });
+  const out = buildSystemPrompt({ persona, cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }), memberAge: 16 });
+  assert.equal(out.effective.relationship, 'close_friend');
+  assert.match(out.system, /ACCOUNT AGE: The server read this member's saved account age as 16/);
+  assert.ok(!out.system.includes('girlfriend-style'));
+  assert.ok(!out.system.includes('Personality: romantic'));
 });
 test('prompt: remembered facts are labelled as data and capped', () => {
   const { system } = buildSystemPrompt({ persona: sanitizePersona({}), memories: ['likes football', 'x'.repeat(1000)], summary: 'We discussed a project.', cfg: readConfig({}) });
@@ -729,6 +737,34 @@ function fakeDb(results) {
   const chain = (key) => { const p = new Proxy({}, { get(_, prop) { if (prop === 'then') return (a, b) => Promise.resolve(results[key] || { data: null, error: null }).then(a, b); return (...args) => { calls.push([key, prop, args]); return p; }; } }); return p; };
   return { calls, from: (t) => { calls.push(['from', t]); return chain(t); }, rpc: (fn, args) => { calls.push(['rpc', fn, args]); return chain('rpc:' + fn); } };
 }
+
+test('account age: calculates birthday accurately and rejects invalid or future dates', () => {
+  const today = new Date(2026, 11, 20);
+  assert.equal(ageFromDob('2013-12-20', today), 13);
+  assert.equal(ageFromDob('2013-12-21', today), 12);
+  assert.equal(ageFromDob('2000-01-01', today), 26);
+  assert.equal(ageFromDob('2027-01-01', today), null);
+  assert.equal(ageFromDob('2013-02-30', today), null);
+  assert.equal(ageFromDob('', today), null);
+});
+
+test('account age: Companion reads the saved private BMN birthday from Supabase Auth and allows 13+', async () => {
+  const db = fakeDb({});
+  const rows = {
+    'age-13': { bmn_details: { dob: '2013-12-20', done: '2026-12-20T00:00:00.000Z' } },
+    'age-12': { bmn_details: { dob: '2013-12-21', done: '2026-12-20T00:00:00.000Z' } },
+    'age-blank': { bmn_details: { country: 'NG', done: '2026-12-20T00:00:00.000Z' } },
+    'age-18': { bmn_details: { dob: '2008-12-20', done: '2026-12-20T00:00:00.000Z' } }
+  };
+  db.auth = { admin: { getUserById: async (id) => ({ data: { user: { user_metadata: rows[id] || {} } }, error: null }) } };
+  const store = createSupabaseStore(db);
+  assert.equal(await store.getMemberAge('age-13'), 13);
+  assert.equal(await store.isEligible('age-13'), true);
+  assert.equal(await store.getMemberAge('age-12'), 12);
+  assert.equal(await store.isEligible('age-12'), false);
+  assert.equal(await store.isEligible('age-blank'), false);
+  assert.equal(await store.isEligible('age-18'), true);
+});
 test('supabase store: every query is scoped to the member; history comes back oldest first', async () => {
   const db = fakeDb({ companion_messages: { data: [{ id: 'b', role: 'assistant', content: '2', created_at: 't2' }, { id: 'a', role: 'user', content: '1', created_at: 't1' }], error: null } });
   const s = createSupabaseStore(db);
