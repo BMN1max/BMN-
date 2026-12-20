@@ -11386,6 +11386,52 @@ window.bmnSaveVideo=async function(src,id){
 };
 })();
 </script>
+<script id="bmn-video-download-standalone">
+(()=>{'use strict';
+/* Independent download registration: this must survive errors in the large Create enhancement script. */
+let downloading=false;
+window.bmnSaveVideo=async function(src,id){
+ if(downloading)return;downloading=true;
+ const tell=(message)=>{try{window.LGTT&&window.LGTT.toast&&window.LGTT.toast(message,'download')}catch(_){}};
+ try{
+  const source=String(src||'').trim();if(!source)throw new Error('This post has no video URL.');
+  const parsed=new URL(source,location.href);
+  const name='bmn-video-'+String(id||'video').replace(/[^a-z0-9_-]/gi,'')+( /\.(mov|webm)$/i.test(parsed.pathname)?parsed.pathname.match(/\.(mov|webm)$/i)[0]:'.mp4');
+  tell('Preparing your video…');
+  let blob;
+  const match=parsed.pathname.match(/uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)/i);
+  const key=parsed.searchParams.get('key')||(match&&match[0])||'';
+  if(/^uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)$/i.test(key)){
+   const client=window.bmnSupabase;if(!client)throw new Error('BMN sign-in is still connecting. Please retry in a moment.');
+   const {data,error}=await client.auth.getSession();if(error)throw error;
+   const token=data&&data.session&&data.session.access_token||window.bmnSession&&window.bmnSession.access_token;
+   if(!token)throw new Error('Sign in again to download this video.');
+   const api=String(window.BMN_API_BASE_URL||window.BMN_R2_API_URL||'https://bmn-r2-api-2026.onrender.com').replace(/\/+$/,'');
+   const response=await fetch(api+'/api/media/download?key='+encodeURIComponent(key)+'&name='+encodeURIComponent(name),{headers:{Authorization:'Bearer '+token}});
+   if(!response.ok){let message='The BMN video service could not retrieve this video.';try{const body=await response.json();message=body.error||message}catch(_){}throw new Error(message)}
+   blob=await response.blob();
+  }else{
+   const response=await fetch(source,{mode:'cors',credentials:'omit'});
+   if(!response.ok)throw new Error('The original video could not be retrieved. Please try again.');
+   blob=await response.blob();
+  }
+  if(!blob||!blob.size)throw new Error('The video file was empty.');
+  const file=new File([blob],name,{type:blob.type||'video/mp4'});
+  if(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'BMN video'});
+   tell('Video ready to save.');
+  }else{
+   const objectUrl=URL.createObjectURL(file),link=document.createElement('a');
+   link.href=objectUrl;link.download=name;link.style.display='none';document.body.appendChild(link);link.click();link.remove();
+   setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);tell('Video download started.');
+  }
+ }catch(error){
+  if(error&&error.name==='AbortError')return;
+  tell(error&&error.message||'Video download failed. Please try again.');
+ }finally{downloading=false}
+};
+})();
+</script>
 
 <style id="bmn-glass-upgrade-css">
 /* BMN glass upgrade (batch 4). Same glass, lit like iOS 26: a bright specular edge on the light side, a soft return
