@@ -12,7 +12,8 @@
      getConversation(userId, id)                     -> conversation | null
      listConversations(userId, {limit, before})      -> { conversations (newest first), hasMore }
      deleteConversation(userId, id)                  -> boolean (true if it existed); its messages go with it
-     getMemberAge(userId)                            -> number | null   age from private auth user_metadata.bmn_details.dob\n     isEligible(userId)                              -> boolean   true for a valid saved birthday aged 13+
+     getMemberAge(userId)                            -> number | null   age from private auth user_metadata.bmn_details.dob
+     isEligible(userId)                              -> boolean   true for a valid saved birthday aged 13+
      isOwner(userId)                                 -> boolean   the BMN owner (public.bmn_admins role 'owner')
      findMember(actorId, username)                   -> [{id, username}]            owner only
      setEligibility(actorId, userId, action, ref)    -> 'verified' | 'revoked'      owner only; action 'verify' | 'revoke'
@@ -129,7 +130,8 @@ function createMemoryStore() {
   const convs = [];
   const profiles = new Map();
   const owners = new Set();            // test helpers: ids that count as the BMN owner
-  const eligibility = new Map();       // test-only legacy owner approvals\n  const birthdays = new Map();         // test-only DOB values matching auth user_metadata.bmn_details.dob
+  const eligibility = new Map();       // test-only legacy owner approvals
+  const birthdays = new Map();         // test-only DOB values matching auth user_metadata.bmn_details.dob
   const members = new Map();           // username (lower case) -> id
   const usage = new Map();
   let clock = Date.now();
