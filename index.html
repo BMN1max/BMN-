@@ -11365,7 +11365,7 @@ window.bmnSaveVideo=async function(src,id){
     const sessionResult=await window.bmnSupabase.auth.getSession();
     const token=sessionResult?.data?.session?.access_token||window.bmnSession?.access_token;
     if(!token)throw new Error('Sign in again to download this video.');
-    const downloadApiBase=String(window.BMN_API_BASE_URL||window.BMN_R2_API_URL||'').replace(/\\/+$/,'');
+    const downloadApiBase=String(window.BMN_API_BASE_URL||window.BMN_R2_API_URL||'').replace(/\/+$/,'');
     if(!downloadApiBase)throw new Error('BMN video download service is not configured.');
     const response=await fetch(downloadApiBase+'/api/media/download?key='+encodeURIComponent(key)+'&name='+encodeURIComponent(name),{headers:{Authorization:'Bearer '+token}});
     if(!response.ok){let detail='Video download is temporarily unavailable.';try{const payload=await response.json();detail=payload.error||detail}catch(_){}throw new Error(detail)}
