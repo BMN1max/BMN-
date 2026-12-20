@@ -2348,6 +2348,15 @@
     if (!R.ai) return;
     R.ai.innerHTML = '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aimenu" data-airail="menu" aria-haspopup="dialog" aria-label="AI shortcuts">' + IC.spark + '</button>';
   }
+  function ensureAIRail() {
+    if (!R.root) return;
+    var target = D.getElementById('bmAi');
+    if (!target || !R.root.contains(target)) return;
+    R.ai = target;
+    if (!target.querySelector('[data-airail="menu"]')) aiRailPaint();
+    target.hidden = false;
+    target.style.display = 'flex';
+  }
   function aiRailClick(e) { var b = e.target.closest('[data-airail]'); if (b) aiRailDo(b.dataset.airail); }
   function aiRailDo(a) {
     if (a === 'menu') {
@@ -2463,7 +2472,7 @@
     R.aibtn.addEventListener('click', function () { AI.tray = !AI.tray; if (!AI.tray) AI.ask = false; aiCardPaint(); haptic('tap'); });
     R.aitray.addEventListener('click', aiTrayClick); R.aitray.addEventListener('submit', aiTrayForm);
     R.aitray.addEventListener('change', function (e) { if (e.target && e.target.dataset && e.target.dataset.ai === 'join') aiTrayClick(e); });
-    R.ai.addEventListener('click', aiRailClick); aiRailPaint();
+    R.ai.addEventListener('click', aiRailClick); aiRailPaint(); ensureAIRail();
     /* A picture that fails to load (expired link, deleted file) falls back to the clean initial, never a broken-image icon. */
     root.addEventListener('error', function (e) { var im = e.target; if (!im || im.tagName !== 'IMG' || !im.parentNode || !im.parentNode.classList || !im.parentNode.classList.contains('bm-av')) return; var av = im.parentNode, ini = av.dataset.ini || '?'; av.removeChild(im); av.insertBefore(D.createTextNode(ini), av.firstChild); }, true);
     R.msgs.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('failed')) { e.preventDefault(); retry(e.target.dataset.id); } });
@@ -2495,7 +2504,7 @@
   /* ---------- open / close (public) ---------- */
   function currentView() { var v = (D.getElementById('lgttStage') || {}).dataset; v = v && v.view || 'feed'; return v === 'discover' || v === 'profile' ? v : 'feed'; }
   function open(keepChat) {
-    build();
+    build(); ensureAIRail();
     var stage = D.getElementById('lgttStage');
     if (stage && R.root.parentNode !== stage) stage.appendChild(R.root);
     R.root.classList.add('open'); S.open = true; applyTheme();
@@ -2503,7 +2512,7 @@
     D.body.classList.add('bmn-real-inbox-open');
     try { window.LGTT && window.LGTT.resume && window.LGTT.resume(); } catch (_) {}
     if (!keepChat) { S.peer = null; S.gid = null; R.root.dataset.view = 'list'; R.chat.setAttribute('aria-hidden', 'true'); if (stage) stage.classList.remove('bmn-chat-open'); R.search.value = ''; S.query = ''; S.filter = 'all'; S.arch = false; R.people.innerHTML = ''; closeSheet(); closeCtx(); }
-    renderList(); cacheShowList(); loadConversations(); setupRT(); paintNet();
+    renderList(); ensureAIRail(); cacheShowList(); loadConversations(); setupRT(); paintNet();
   }
   function close(quiet) {
     var q = quiet === true;
