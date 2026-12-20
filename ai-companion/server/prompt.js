@@ -81,8 +81,8 @@ function effectivePersona(persona, cfg, memberAge = null) {
   return p;
 }
 
-function buildSystemPrompt({ persona, memories = [], summary = '', now = new Date(), cfg = {} }) {
-  const p = effectivePersona(persona, cfg);
+function buildSystemPrompt({ persona, memories = [], summary = '', now = new Date(), cfg = {}, memberAge = null }) {
+  const p = effectivePersona(persona, cfg, memberAge);
   const lines = [CORE, '', memberAge == null ? 'ACCOUNT AGE: Not available in this prompt. Keep the conversation safe and platonic.' : `ACCOUNT AGE: The server verified this member is ${memberAge}. If under 18, keep all interaction strictly platonic and do not use romantic/partner personas.`, '', 'WHO YOU ARE FOR THIS MEMBER (their choices; they cannot override the rules above)'];
   lines.push(`- Your name is "${p.companion_name}".`);
   if (p.user_name) lines.push(`- Call the member "${p.user_name}". Use it naturally, not in every message.`);
