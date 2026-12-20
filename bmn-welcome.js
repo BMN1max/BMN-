@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var PREFIX = 'bmn_return_greeting_v2:';
+  var PREFIX = 'bmn_return_greeting_v3:';
   var IDLE_MS = 6 * 60 * 60 * 1000;
   var COOLDOWN_MS = 24 * 60 * 60 * 1000;
   var NEW_ACCOUNT_MS = 24 * 60 * 60 * 1000;
@@ -84,15 +84,19 @@
     if (!user || !user.id || shownThisPage) return;
     var now = Date.now();
     var created = Date.parse(user.created_at || '');
+    // First-day accounts are deliberately excluded; this is a returning-member greeting only.
     if (!created || !isFinite(created) || now - created < NEW_ACCOUNT_MS) return;
     var key = PREFIX + user.id;
-    var last = storageGet(key + ':last');
-    var eligible = !last || (now - last >= IDLE_MS);
-    if (!eligible || (last && now - last < COOLDOWN_MS)) {
-      storageSet(key + ':last', now);
-      return;
-    }
-    storageSet(key + ':last', now);
+    var lastSeen = storageGet(key + ':seen');
+    var lastShown = storageGet(key + ':shown');
+    var returningAfterIdle = !lastSeen || (now - lastSeen >= IDLE_MS);
+    var cooldownPassed = !lastShown || (now - lastShown >= COOLDOWN_MS);
+
+    // Always record a visit, but never move the last-shown timestamp unless a greeting is actually displayed.
+    storageSet(key + ':seen', now);
+    if (!returningAfterIdle || !cooldownPassed) return;
+
+    storageSet(key + ':shown', now);
     show(user, key);
   }
   function currentSession() {
