@@ -116,6 +116,74 @@
   }
   function startCountdowns() { tickCountdowns(); if (!cdTimer && document.querySelector('[data-sp-cd]')) cdTimer = setInterval(function () { if (!document.hidden) tickCountdowns(); }, 1000); }
 
+  /* ---------------------------------------------------------------- one-time Spotlight countdown celebration */
+  var celebratedInMemory = Object.create(null), celebrationTimer = null;
+  function celebrationSeen(key) {
+    try { return localStorage.getItem(key) === '1'; } catch (_) { return !!celebratedInMemory[key]; }
+  }
+  function markCelebrated(key) {
+    celebratedInMemory[key] = true;
+    try { localStorage.setItem(key, '1'); } catch (_) {}
+  }
+  function celebrationSound() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      var start = ctx.currentTime + 0.03;
+      [[523.25,0],[659.25,.13],[783.99,.26],[1046.5,.42],[783.99,.62],[1046.5,.8]].forEach(function (n) {
+        var osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = n[0];
+        gain.gain.setValueAtTime(0.0001, start + n[1]);
+        gain.gain.exponentialRampToValueAtTime(0.13, start + n[1] + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + n[1] + 0.24);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(start + n[1]); osc.stop(start + n[1] + 0.27);
+      });
+      setTimeout(function () { try { ctx.close(); } catch (_) {} }, 1800);
+    } catch (_) { /* iOS may block sound until the member taps; the visual celebration still plays. */ }
+  }
+  function showCelebration(item, key) {
+    if (document.getElementById('bmnSpCelebration')) return;
+    markCelebrated(key);
+    var style = document.getElementById('bmnSpCelebrationCss');
+    if (!style) {
+      style = document.createElement('style'); style.id = 'bmnSpCelebrationCss';
+      style.textContent = '@keyframes bmnSpBurst{0%{transform:translate3d(0,-12vh,0) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate3d(var(--dx),105vh,0) rotate(var(--rot));opacity:0}}@keyframes bmnSpPop{0%{transform:scale(.72);opacity:0}65%{transform:scale(1.04);opacity:1}100%{transform:scale(1);opacity:1}}#bmnSpCelebration{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 45%,rgba(30,24,40,.35),rgba(5,6,12,.88));color:#fff;font-family:-apple-system,system-ui,sans-serif;touch-action:manipulation}#bmnSpCelebration .bmn-sp-celebrate-card{position:relative;z-index:2;width:min(86vw,390px);padding:30px 22px;text-align:center;border:1px solid rgba(255,255,255,.28);border-radius:26px;background:linear-gradient(145deg,rgba(36,28,46,.96),rgba(12,15,26,.97));box-shadow:0 20px 80px rgba(0,0,0,.45);animation:bmnSpPop .55s ease-out both}#bmnSpCelebration .bmn-sp-celebrate-emoji{font-size:58px;line-height:1.2}#bmnSpCelebration h2{font-size:28px;line-height:1.1;margin:12px 0 8px}#bmnSpCelebration p{font-size:15px;opacity:.88;margin:0 0 18px}#bmnSpCelebration button{border:0;border-radius:999px;padding:12px 20px;background:#f5b942;color:#17120a;font-weight:800;font-size:15px;margin:4px}#bmnSpCelebration .bmn-sp-confetti{position:absolute;top:-14px;left:var(--x);width:9px;height:15px;border-radius:2px;background:var(--c);animation:bmnSpBurst var(--dur) cubic-bezier(.2,.65,.3,1) var(--delay) both;pointer-events:none}#bmnSpCelebration .bmn-sp-star{position:absolute;left:var(--x);top:var(--y);font-size:var(--size);color:#ffd36a;animation:bmnSpPop .8s ease-out both;pointer-events:none}@media(prefers-reduced-motion:reduce){#bmnSpCelebration *{animation:none!important}}';
+      document.head.appendChild(style);
+    }
+    var overlay = document.createElement('div'); overlay.id = 'bmnSpCelebration'; overlay.setAttribute('role','dialog'); overlay.setAttribute('aria-modal','true'); overlay.setAttribute('aria-label','Spotlight celebration');
+    var pieces = '', palette = ['#f5b942','#ff5d5d','#4da3ff','#a77bff','#3ecf8e','#ff6fb5','#ffffff'];
+    for (var i = 0; i < 64; i++) {
+      var x = Math.round(Math.random() * 100), dx = Math.round((Math.random() - .5) * 240) + 'px', rot = Math.round(Math.random() * 900) + 'deg';
+      pieces += '<i class="bmn-sp-confetti" style="--x:' + x + 'vw;--dx:' + dx + ';--rot:' + rot + ';--c:' + palette[i % palette.length] + ';--dur:' + (3 + Math.random() * 3).toFixed(2) + 's;--delay:' + (Math.random() * .8).toFixed(2) + 's"></i>';
+    }
+    overlay.innerHTML = pieces + '<div class="bmn-sp-celebrate-card"><div class="bmn-sp-celebrate-emoji">🎄✨🎅</div><h2>' + esc(item.title || 'Merry Christmas!') + '</h2><p>' + esc(item.subtitle || 'The celebration starts now. Wishing you joy from BMN Community!') + '</p><button type="button" data-sp-celebrate-sound>Play sound</button><button type="button" data-sp-celebrate-close>Let’s celebrate</button></div>';
+    overlay.addEventListener('click', function (e) {
+      if (e.target.closest('[data-sp-celebrate-sound]')) celebrationSound();
+      if (e.target.closest('[data-sp-celebrate-close]') || e.target === overlay) overlay.remove();
+    });
+    document.body.appendChild(overlay);
+    celebrationSound();
+    if (celebrationTimer) clearTimeout(celebrationTimer);
+    celebrationTimer = setTimeout(function () { if (overlay.parentNode) overlay.remove(); celebrationTimer = null; }, 12000);
+  }
+  function maybeCelebrate() {
+    var user = window.bmnSession && window.bmnSession.user;
+    var uid = user && user.id;
+    if (!uid) return;
+    var items = (feed.search || []).concat(feed.profile || []);
+    var seen = Object.create(null);
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || !it.id || seen[it.id] || !it.countdown_to || Date.parse(it.countdown_to) > now()) continue;
+      seen[it.id] = true;
+      if (!/christmas/i.test(String(it.title || '') + ' ' + String(it.subtitle || ''))) continue;
+      var key = 'bmn_sp_celebrated_' + String(it.id) + '_' + String(uid);
+      if (!celebrationSeen(key)) { showCelebration(it, key); return; }
+    }
+  }
+
   /* ---------------------------------------------------------------- public feed */
   var failedOnce = false, lastFetch = 0, inflight = null;
   async function load(surface) {
@@ -131,7 +199,7 @@
   }
   function refresh() {
     if (inflight) return inflight;
-    inflight = Promise.all([load('search'), load('profile')]).then(function () { lastFetch = Date.now(); mount('search'); mount('profile'); }).then(function () { inflight = null; }, function () { inflight = null; });
+    inflight = Promise.all([load('search'), load('profile')]).then(function () { lastFetch = Date.now(); mount('search'); mount('profile'); maybeCelebrate(); }).then(function () { inflight = null; }, function () { inflight = null; });
     return inflight;
   }
 
@@ -289,7 +357,7 @@
     var n = 0, w = setInterval(function () { if (sb()) { clearInterval(w); refresh(); } else if (++n > 80) clearInterval(w); }, 250);
     var tries = 0; var t = setInterval(function () { checkOwner(); if (++tries > 20 || owner) clearInterval(t); }, 1500);   // wait for sign-in, then stop
     document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastFetch > 5 * 60 * 1000) refresh(); });
-    setInterval(function () { if (!document.hidden && Date.now() - lastFetch > 10 * 60 * 1000) refresh(); }, 5 * 60 * 1000);
+    setInterval(function () { if (!document.hidden && Date.now() - lastFetch > 10 * 60 * 1000) refresh(); maybeCelebrate(); }, 5 * 60 * 1000);
   }
   window.addEventListener('bmn-spotlight-open', function () { mountEvents(); if (!lastFetch || Date.now() - lastFetch > 60000) refresh(); });
   window.bmnOpenSpotlight = function () { if (owner && owner.owner) openMgr(); };
