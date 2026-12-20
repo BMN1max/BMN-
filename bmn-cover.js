@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   var W = window, D = document;
-  var RATIO = 16 / 7, OUT_W = 1280, OUT_H = 560, MAX_BYTES = 15 * 1048576, SRC_MAX = 2400;
+  var RATIO = 8 / 5, OUT_W = 1280, OUT_H = 800, MAX_BYTES = 15 * 1048576, SRC_MAX = 2400;
   var ST = null;                       // per-open state of the crop session
 
   var API = function () { return W.__bmnProfileApi || null; };
@@ -29,7 +29,7 @@
     s.textContent = [
       '.bmn-cv{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}',
       '.bmn-cv h4{margin:0;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7}',
-      '.bmn-cv-view{position:relative;width:100%;aspect-ratio:16/7;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,rgba(96,165,250,.55),rgba(167,139,250,.55)),#10131d;border:1px solid rgba(255,255,255,.16);touch-action:pan-y;user-select:none;-webkit-user-select:none}',
+      '.bmn-cv-view{position:relative;width:100%;aspect-ratio:8/5;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,rgba(96,165,250,.55),rgba(167,139,250,.55)),#10131d;border:1px solid rgba(255,255,255,.16);touch-action:pan-y;user-select:none;-webkit-user-select:none}',
       '.bmn-cv-view.crop{touch-action:none;cursor:grab}.bmn-cv-view.crop:active{cursor:grabbing}',
       '.bmn-cv-view img,.bmn-cv-view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}',
       '.bmn-cv-view img{object-fit:cover}',

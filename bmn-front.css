@@ -586,6 +586,33 @@ html.bmn-front body #lgtt #lgttProfHead .bp-cover-edit { bottom: 62px; }
 html.bmn-reduce-motion .bp-cover-stage { transform: none !important; }
 
 /* =====================================================================================================
+   PROFILE v3 cover (replaces the muddy "blurred strip + hard-edged 16:7 picture"):
+   ONE sharp picture fills the cover from the very top of the screen, dissolves into the page at the bottom (no hard edge),
+   has a soft scrim under the status bar and buttons, and shifts a little while scrolling. The cropper now saves 8:5 so nothing is cut off;
+   older 16:7 covers are simply cropped a bit at the sides (re-crop from the camera button for a perfect fit).
+   ===================================================================================================== */
+#lgttProfHead.bp-head { --bp-fade: #070811; }
+html[data-bmn-theme="light"] #lgttProfHead.bp-head { --bp-fade: #f3f5fb; }
+#lgtt.lgtt-founder-profile #lgttProfHead.bp-head { --bp-fade: #1c0409; }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img { background: #0b0d14; min-height: 0; }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover:not(.has-img) { aspect-ratio: 8 / 5; max-height: 440px; min-height: calc(var(--lg-safe-t, 0px) + 56px + 150px); }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img .bp-cover-stage { position: relative; padding-top: 0; transform: none !important; will-change: auto; overflow: hidden;
+  aspect-ratio: 8 / 5; max-height: 440px; min-height: calc(var(--lg-safe-t, 0px) + 56px + 150px); width: 100%; }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img .bp-cover-bg { display: none; }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img .bp-cover-img { position: absolute; left: 0; top: -64px; width: 100%; height: calc(100% + 64px); aspect-ratio: auto; object-fit: cover; object-position: 50% 40%;
+  -webkit-mask-image: none; mask-image: none; transform: translate3d(0, min(calc(var(--bp-y, 0) * .55px), 60px), 0); will-change: transform; }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img::before { z-index: 1; background: linear-gradient(180deg, rgba(0,0,0,.50) 0, rgba(0,0,0,.18) calc(var(--lg-safe-t, 0px) + 56px), transparent 48%); }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img::after { z-index: 1; background: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--bp-fade, #070811) 55%, transparent) 72%, var(--bp-fade, #070811) 100%); }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover-edit { bottom: 70px; z-index: 3; }
+/* the name in the top bar appears once you scroll (it sat on top of the picture before) */
+html.bmn-front body #lgtt #lgttProfScroll #lgttProfBar strong { opacity: 0; transform: translateY(4px); transition: opacity .2s ease, transform .2s ease; }
+html.bmn-front body #lgtt #lgttProfScroll.bp-scrolled #lgttProfBar strong { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { html.bmn-front body #lgtt #lgttProfScroll #lgttProfBar strong { transition: none; } .bp-cover-img { transform: none !important; } }
+html.bmn-reduce-motion .bp-cover-img { transform: none !important; }
+/* tabs: on phones only the open tab shows its word, so "Favourites" and big-text settings never get cut off */
+@media (max-width: 440px) { html.bmn-front body #lgtt #lgttProfTabs button:not(.on) .bp-tab-l { display: none; } html.bmn-front body #lgtt #lgttProfTabs button { gap: 6px; } }
+
+/* =====================================================================================================
    SETTINGS: working options + snappier pages
    Captions / text size / bold text are real (html classes set by applySettings). Rows that need a server feature that does not exist yet are
    greyed out and cannot be toggled. Settings pages and switches respond faster (transform/opacity only).

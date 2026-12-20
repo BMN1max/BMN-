@@ -274,6 +274,31 @@
     F.isOwner().then(function (o) { st.owner = !!o; var b = view.querySelector('.bsp-manage'); if (b) b.hidden = !o; });
     return true;
   }
+
+  /* Search field morph (reference: iOS 26 Files/Messages search): the glass pill grows out of the search button into the full field while the icon
+     and text blur in. Clip-path + opacity/blur only, one Web Animation, sampled from a damped spring (period ~0.34 s, damping ~0.8). Skipped for
+     reduced motion, for #tag opens and when the button position is unknown. */
+  function springFrames(n, period, zeta) {
+    var w = 2 * Math.PI / period, wd = w * Math.sqrt(1 - zeta * zeta), out = [], T = period * 1.3;
+    for (var i = 0; i <= n; i++) { var t = i / n * T, v = 1 - Math.exp(-zeta * w * t) * (Math.cos(wd * t) + (zeta * w / wd) * Math.sin(wd * t)); out.push(i === n ? 1 : v); }
+    return { v: out, ms: T * 1000 };
+  }
+  function morphField(from) {
+    try {
+      if (!from || !view || !view.isConnected || typeof Element.prototype.animate !== 'function') return;
+      var root = document.documentElement; if (root.classList.contains('bmn-reduce-motion') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+      var f = view.querySelector('.bsp-search'); if (!f) return;
+      var fr = f.getBoundingClientRect(); if (!fr.width || !fr.height) return;
+      var cx = from.left + from.width / 2, cy = from.top + from.height / 2, sz = Math.min(from.width, from.height, fr.height);
+      var l0 = Math.max(0, Math.min(fr.width - sz, cx - fr.left - sz / 2)), t0 = Math.max(0, (fr.height - sz) / 2), r0 = Math.max(0, fr.width - l0 - sz), b0 = Math.max(0, fr.height - t0 - sz);
+      var sp = springFrames(28, .34, .8), kf = sp.v.map(function (v, i) {
+        var k = function (a) { return a * (1 - v); };
+        return { offset: i / 28, clipPath: 'inset(' + k(t0).toFixed(2) + 'px ' + k(r0).toFixed(2) + 'px ' + k(b0).toFixed(2) + 'px ' + k(l0).toFixed(2) + 'px round ' + (12 + (sz / 2 - 12) * (1 - Math.min(1, v))).toFixed(2) + 'px)' };
+      });
+      f.animate(kf, { duration: sp.ms, easing: 'linear', fill: 'backwards' });
+      var kids = f.children; for (var i = 0; i < kids.length; i++) kids[i].animate([{ opacity: 0, filter: 'blur(8px)' }, { opacity: 0, filter: 'blur(8px)', offset: .22 }, { opacity: 1, filter: 'blur(0)' }], { duration: 420, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+    } catch (_) {}
+  }
   function isOpen() { var s = document.getElementById('lgttStage'); return !!(s && s.dataset.view === 'spotlight'); }
   function back() { closeSheet(); window.LGTT.setView(st.prevView && st.prevView !== 'spotlight' ? st.prevView : 'feed'); }
   function setCat(c) {
@@ -300,7 +325,9 @@
     var t = e.target && e.target.closest ? e.target.closest('#lgtt [data-act="goto-discover"], #lgtt [data-act="tag"]') : null;
     if (!t) return;
     var q = t.dataset.act === 'tag' ? '#' + String(t.dataset.tag || '').toLowerCase() : '';
+    var fromRect = t.dataset.act === 'tag' ? null : t.getBoundingClientRect();
     if (!open(q)) return;
+    if (fromRect) requestAnimationFrame(function () { morphField(fromRect); });
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     if (!q) setTimeout(function () { try { if (matchMedia('(hover: hover)').matches) input.focus({ preventScroll: true }); } catch (_) {} }, 200);
   }, true);
