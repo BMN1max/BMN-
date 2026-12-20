@@ -8779,7 +8779,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       if(b.id==='bmnRefreshReports'){await loadReports();return}
       const reportId=b.dataset.reportStatus,action=b.dataset.removeReportedPost;
       if(reportId){const next=b.dataset.nextStatus;if(!['reviewing','action_taken','dismissed','pending'].includes(next))return;b.disabled=true;try{const {error}=await sb.from('content_reports').update({status:next}).eq('id',reportId);if(error)throw error;setStatus('Report status updated.');await loadReports()}catch(err){setStatus('Could not update report: '+(err.message||'permission error.'),true);b.disabled=false}return}
-      if(action){const reason=prompt('Enter a clear reason for removing this post:','Community guidelines violation');if(reason===null)return;if(!reason.trim()){setStatus('A removal reason is required.',true);return}b.disabled=true;try{const {data,error}=await sb.rpc('bmn_remove_post',{p_post_id:action,p_reason:reason.trim().slice(0,1000)});if(error)throw error;if(data!==true)throw new Error('The database did not confirm post removal.');setStatus('Post removed. Refreshing community feed.');await loadReports();if(typeof window.loadCommunityPosts==='function')await window.loadCommunityPosts()}catch(err){setStatus('Post removal was not completed: '+(err.message||'check owner permission and post-removal trigger.'),true);b.disabled=false}}
+      if(action){const reason=prompt('Enter a clear reason for removing this post:','Community guidelines violation');if(reason===null)return;if(!reason.trim()){setStatus('A removal reason is required.',true);return}b.disabled=true;try{const {data,error}=await sb.rpc('bmn_remove_post',{p_post_id:action,p_reason:reason.trim().slice(0,1000)});if(error)throw error;/* bmn_remove_post returns void; absence of an RPC error is the success confirmation. */setStatus('Post removed. Refreshing community feed.');await loadReports();if(typeof window.loadCommunityPosts==='function')await window.loadCommunityPosts()}catch(err){setStatus('Post removal was not completed: '+(err.message||'check owner permission and post-removal trigger.'),true);b.disabled=false}}
     });
     loadReports();
   }
@@ -10603,8 +10603,16 @@ async function tabReports(box){
 }
 window.bmnOwnerRemovePost=async function(postId,reason){
   if(!st.owner){toast('Owner only','lock');throw new Error('not owner')}
-  try{await callRpc('bmn_remove_post',{id:postId,text:reason||''});toast('Post removed','check');try{window.loadCommunityPosts&&window.loadCommunityPosts()}catch(_){}}
-  catch(err){toast('Backend refused: '+String(err&&err.message||err),'lock');throw err}
+  const c=sbc();if(!c)throw new Error('Not connected');
+  if(!postId)throw new Error('No post was selected.');
+  try{
+    const {error}=await c.rpc('bmn_remove_post',{p_post_id:String(postId),p_reason:String(reason||'').trim()||'Removed by BMN owner'});
+    if(error)throw error;
+    toast('Post removed','check');
+    try{window.loadCommunityPosts&&await window.loadCommunityPosts()}catch(_){}
+    try{if(typeof loadReports==='function')await loadReports()}catch(_){}
+    return true;
+  }catch(err){toast('Could not remove post: '+String(err&&err.message||err),'lock');throw err}
 };
 async function tabHistory(box){
   box.innerHTML='<p>Loading\u2026</p>';
@@ -11343,15 +11351,36 @@ let busy=false;
 window.bmnSaveVideo=async function(src,id){
   if(busy)return;busy=true;
   const name='bmn-video-'+String(id||'video').replace(/[^a-z0-9_-]/gi,'')+'.mp4';
-  toast('Preparing your video\u2026','download');
-  let file=null;
-  try{const r=await fetch(src,{mode:'cors'});if(!r.ok)throw new Error('http '+r.status);const b=await r.blob();file=new File([b],name,{type:b.type||'video/mp4'})}
-  catch(e){busy=false;toast('This video can\u2019t be saved from here right now. Try again on a stronger connection.','info');return}
-  busy=false;
-  const canShare=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}));
-  if(!canShare||!window.bmnSheet){const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast('Video saved to your Downloads.','download');return}
-  window.bmnSheet('<h2>Save video</h2><p>Your video is ready. Tap below, then choose <b>Save Video</b> to add it to your Photos.</p><div class="row"><button class="pri" data-s type="button">Save to Photos</button><button data-close type="button">Cancel</button></div><div class="note" id="bmnSaveNote" role="status" aria-live="polite"></div>',box=>{
-    box.querySelector('[data-s]').addEventListener('click',async()=>{try{await navigator.share({files:[file],title:'BMN video'});window.bmnCloseSheet()}catch(e){if(e&&e.name==='AbortError')return;const n=box.querySelector('#bmnSaveNote');if(n)n.textContent='Could not open the share sheet: '+(e.message||'')}})});
+  toast('Preparing your video…','download');
+  try{
+    const raw=String(src||'');
+    if(!raw)throw new Error('No video source is available.');
+    const parsed=new URL(raw,location.href);
+    let key=parsed.searchParams.get('key')||'';
+    if(!key){
+      const match=parsed.pathname.match(/uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)/i);
+      if(match)key=match[0];
+    }
+    if(!/^uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)$/i.test(key))throw new Error('This post does not contain a downloadable BMN video file.');
+    const sessionResult=await window.bmnSupabase.auth.getSession();
+    const token=sessionResult?.data?.session?.access_token||window.bmnSession?.access_token;
+    if(!token)throw new Error('Sign in again to download this video.');
+    const response=await fetch(apiBase+'/api/media/download?key='+encodeURIComponent(key)+'&name='+encodeURIComponent(name),{headers:{Authorization:'Bearer '+token}});
+    if(!response.ok){let detail='Video download is temporarily unavailable.';try{const payload=await response.json();detail=payload.error||detail}catch(_){}throw new Error(detail)}
+    const blob=await response.blob();
+    if(!blob.size)throw new Error('The downloaded video file was empty.');
+    const file=new File([blob],name,{type:blob.type||'video/mp4'});
+    const canShare=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}));
+    if(canShare){
+      window.bmnSheet('<h2>Save video</h2><p>Your video is ready. Tap below, then choose <b>Save Video</b> to add it to your Photos.</p><div class="row"><button class="pri" data-s type="button">Save to Photos</button><button data-close type="button">Cancel</button></div><div class="note" id="bmnSaveNote" role="status" aria-live="polite"></div>',box=>{
+        box.querySelector('[data-s]').addEventListener('click',async()=>{try{await navigator.share({files:[file],title:'BMN video'});window.bmnCloseSheet()}catch(e){if(e&&e.name==='AbortError')return;const n=box.querySelector('#bmnSaveNote');if(n)n.textContent='Could not open the share sheet: '+(e.message||'')}})
+      });
+    }else{
+      const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      toast('Video download started.','download');
+    }
+  }catch(e){toast(String(e&&e.message||'Video download failed.'),'info')}
+  finally{busy=false}
 };
 })();
 </script>
