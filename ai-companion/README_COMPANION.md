@@ -132,33 +132,21 @@ If C2 is missing, `POST /chat` fails with "not available yet" **before** the pro
 
 ---
 
-## Update C3: server-side 18+ eligibility and the Groq connectivity test
+## Companion age eligibility (updated)
 
-**Nothing here is applied, deployed or switched on.** `COMPANION_ENABLED` stays off and no Render variable changes.
+The Companion now uses the birthday already saved by BMN's **Tell us about you / Settings → Account → Personal details** screen. That screen stores the date in the signed-in user's private Supabase Auth metadata at `user_metadata.bmn_details.dob`, with `done` set after the member saves their details.
 
-### Who may use the Companion
-Only members the **BMN owner** has marked *verified 18+*. There is no record by default, so everyone is denied until verified. The check:
-- runs on the server for **every** member route (`chat`, `history`, `conversations`, delete, `profile` GET/PUT) and reads the database on each request, with no cache, so a revocation applies on the very next call;
-- is made again after the provider answers and before the reply is saved, so a member revoked mid-answer gets nothing (their tokens stay counted);
-- fails closed: if the record cannot be read the member is refused (503), never let through;
-- never looks at the request body, query, headers or sign-in metadata. A client-sent `adult_confirmed`, `age` or `role` has no effect.
-- `GET /status` still answers any signed-in member, but an unverified member sees only `{ enabled, eligible: false, owner }`.
+- The server reads this field using the Supabase Admin Auth API. It does not trust an age, DOB, or eligibility flag sent in a chat request or browser payload.
+- A valid saved birthday is required. Members aged **13 and older** can use the general Companion; missing, invalid, future, or under-13 birthdays are denied.
+- Members aged 13–17 are kept strictly platonic. Romantic/partner personas are downgraded to a close-friend persona even if the global romantic switch is enabled.
+- Members aged 18+ may use partner-style personas only when the owner's `COMPANION_ROMANTIC_ENABLED=true` switch is enabled.
+- The birthday remains in private Supabase Auth metadata; the Companion does not copy DOB or age into public profile fields or companion tables.
+- If a member changes their birthday in Personal Details, the next Companion request reads the updated value. No manual owner approval is needed for ordinary access.
 
-It is separate from general BMN access: the rest of BMN works the same for everybody, minors included.
+**Important:** this is a self-declared birthday, not independent identity or document verification. It prevents the app from trusting a client-supplied age at chat time, but a member who can edit their own Supabase Auth metadata could still change their declared birthday. Do not describe it as legally verified age.
 
-### What is stored (SQL `db/proposed/C3_companion_eligibility.sql`, proposed, not run)
-`companion_eligibility`: one row per member with `status` (`verified`/`revoked`), `verified_at`, `verifier_ref` (a short note such as "owner reviewed, ref 14"), who decided, and when. `companion_eligibility_log`: an append-only record of each verify/revoke. **No date of birth, age, ID document or photo is stored.** Both tables are closed to members and the browser; only the Render API (service role) uses them, through functions that re-check the owner in SQL. Undo: `C3_companion_eligibility.down.sql`. Run order: C1, C2, C3.
+The existing `companion_eligibility` owner-review tables and owner routes are retained for audit/administration compatibility, but they are no longer the normal access gate. The gate is the saved BMN birthday.
 
-### Who can verify or revoke
-Only a member whose role in `public.bmn_admins` is **owner**. Admins and moderators are deliberately excluded. Two ways:
-1. Calling the owner routes below with the owner's signed-in session (there is no owner screen for this yet, so on a phone the SQL editor is the practical route).
-2. In the Supabase SQL editor: `SELECT public.companion_set_eligibility('<owner uuid>', '<member uuid>', 'verify', 'short reference');` and `'revoke'` to withdraw. `SELECT * FROM public.companion_list_eligibility('<owner uuid>', 50);` lists decisions.
-
-| Route (owner only, otherwise 403) | Purpose |
-|---|---|
-| `GET /api/companion/owner/eligibility` | Who is verified or revoked. |
-| `POST /api/companion/owner/eligibility` | `{ action: "verify"\|"revoke", username \| user_id, reference }`. A username that matches nobody gives 404, more than one gives 409. |
-| `POST /api/companion/owner/provider-test` | The Groq/provider connectivity test (below). |
 
 ### The provider connectivity test
 `POST /api/companion/owner/provider-test`, owner only, never on startup, at most once every 10 seconds. It sends **one** tiny request (`max tokens 8`, temperature 0, no retry, 15 s limit) with a fixed harmless prompt, and works even while `COMPANION_ENABLED` is off. It creates no conversation, writes nothing, and charges nobody's allowance. It returns only: `ok`, `category`, HTTP `status`, `latency_ms`, plus provider, model, host and which token field was used. The API key, the prompt and the reply text are never returned or logged. Categories: `ok`, `not_configured` (lists missing variable **names**), `bad_config`, `auth_rejected`, `rate_limited`, `model_or_url_not_found`, `request_rejected`, `provider_error`, `timeout`, `network`, `unexpected_response`. The tests prove this against a local stand-in for the Groq endpoint, **not** against Groq itself; the first real run is the owner's.
