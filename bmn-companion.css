@@ -1,4 +1,4 @@
-/* BMN AI Assistant screen. Pairs with bmn-companion.js. Everything is scoped to #bmnCompanion (plus the one .bc-entry row in Inbox navigation).
+/* BMN AI Companion screen. Pairs with bmn-companion.js. Everything is scoped to #bmnCompanion (plus the one .bc-entry row in Messages).
    Same design rule as Messages: solid backgrounds for the screen, list and bubbles; Liquid Glass only on small floating controls
    (header buttons, title pill, composer input). No animation except a short fade; the lite tier (Android) turns the blur off. */
 #bmnCompanion {
@@ -125,7 +125,7 @@
 #bmnCompanion .bc-sheetrow { display: flex; gap: 10px; } #bmnCompanion .bc-sheetrow .bc-btn { flex: 1; margin-top: 4px; }
 @media (min-width: 700px) { #bmnCompanion .bc-sheet { align-items: center; } #bmnCompanion .bc-sheetbox { border-radius: 26px; } }
 
-/* Inbox navigation entry (matches the Notifications row) */
+/* entry row in Messages (matches the Notifications row) */
 .bc-entry { display: flex; align-items: center; gap: 12px; width: calc(100% - 28px); margin: 6px 14px 2px; padding: 10px 14px; min-height: 56px; border: 0; border-radius: 18px; background: var(--bmnn-chip, rgba(255,255,255,.06)); color: inherit; text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .bc-entry:active { opacity: .7; }
 .bc-entry-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #2563eb, #5b4bd8); color: #fff; flex: none; }
