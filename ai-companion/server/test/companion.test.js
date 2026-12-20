@@ -18,7 +18,7 @@ const geminiAdapter = require('../providers/gemini');
 const { needsWebSearch } = require('../conversation');
 const { createMock } = require('../providers/mock');
 const { createRateLimiter, createUsageService } = require('../usage');
-const { createMemoryStore, createSupabaseStore } = require('../store');
+const { createMemoryStore, createSupabaseStore, ageFromDob } = require('../store');
 const { createCompanion } = require('../index');
 const { createRouter } = require('../router');
 const { CompanionError, ProviderError, StorageError } = require('../errors');
@@ -729,6 +729,34 @@ function fakeDb(results) {
   const chain = (key) => { const p = new Proxy({}, { get(_, prop) { if (prop === 'then') return (a, b) => Promise.resolve(results[key] || { data: null, error: null }).then(a, b); return (...args) => { calls.push([key, prop, args]); return p; }; } }); return p; };
   return { calls, from: (t) => { calls.push(['from', t]); return chain(t); }, rpc: (fn, args) => { calls.push(['rpc', fn, args]); return chain('rpc:' + fn); } };
 }
+
+test('account age: calculates birthday accurately and rejects invalid or future dates', () => {
+  const today = new Date(2026, 11, 20);
+  assert.equal(ageFromDob('2013-12-20', today), 13);
+  assert.equal(ageFromDob('2013-12-21', today), 12);
+  assert.equal(ageFromDob('2000-01-01', today), 26);
+  assert.equal(ageFromDob('2027-01-01', today), null);
+  assert.equal(ageFromDob('2013-02-30', today), null);
+  assert.equal(ageFromDob('', today), null);
+});
+
+test('account age: Companion reads the saved private BMN birthday from Supabase Auth and allows 13+', async () => {
+  const db = fakeDb({});
+  const rows = {
+    'age-13': { bmn_details: { dob: '2013-12-20', done: '2026-12-20T00:00:00.000Z' } },
+    'age-12': { bmn_details: { dob: '2013-12-21', done: '2026-12-20T00:00:00.000Z' } },
+    'age-blank': { bmn_details: { country: 'NG', done: '2026-12-20T00:00:00.000Z' } },
+    'age-18': { bmn_details: { dob: '2008-12-20', done: '2026-12-20T00:00:00.000Z' } }
+  };
+  db.auth = { admin: { getUserById: async (id) => ({ data: { user: { user_metadata: rows[id] || {} } }, error: null }) } };
+  const store = createSupabaseStore(db);
+  assert.equal(await store.getMemberAge('age-13'), 13);
+  assert.equal(await store.isEligible('age-13'), true);
+  assert.equal(await store.getMemberAge('age-12'), 12);
+  assert.equal(await store.isEligible('age-12'), false);
+  assert.equal(await store.isEligible('age-blank'), false);
+  assert.equal(await store.isEligible('age-18'), true);
+});
 test('supabase store: every query is scoped to the member; history comes back oldest first', async () => {
   const db = fakeDb({ companion_messages: { data: [{ id: 'b', role: 'assistant', content: '2', created_at: 't2' }, { id: 'a', role: 'user', content: '1', created_at: 't1' }], error: null } });
   const s = createSupabaseStore(db);
