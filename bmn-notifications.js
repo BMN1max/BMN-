@@ -276,7 +276,7 @@
 
   /* ------------------------------------------------------------------ entry point in the Messages screen (bmn-messaging.js builds #bmnMsg lazily) */
   function ensureEntry() {
-    var sc = document.getElementById('bmInboxNav'); if (!sc || sc.querySelector('.bmnn-act')) return;
+    var sc = document.getElementById('bmListScroll'); if (!sc || sc.querySelector('.bmnn-act')) return;
     var b = document.createElement('button'); b.type = 'button'; b.className = 'bmnn-act';
     b.innerHTML = '<span class="bmnn-act-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.4-1.8h-4.8A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1z" fill="currentColor"/></svg></span><span class="bmnn-act-t"><strong>Notifications</strong><small>Likes, comments, mentions, follows and updates</small></span>';
     b.addEventListener('click', open);
