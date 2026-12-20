@@ -286,6 +286,49 @@ router.post('/presign-video', requireUser, async (req, res) => {
   }
 });
 
+// Download the untouched original. Originals are restricted to the account that uploaded them.
+router.get('/download-url', requireUser, async (req, res) => {
+  try {
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    if (!objectKeyPattern.test(key)) {
+      return res.status(400).json({ error: 'Invalid media key.' });
+    }
+    const ownerId = key.split('/')[1];
+    if (!req.user || String(req.user.id).toLowerCase() !== ownerId.toLowerCase()) {
+      return res.status(403).json({ error: 'Only the original uploader can download this file.' });
+    }
+
+    // Keep the suggested filename safe for HTTP Content-Disposition and iOS Safari.
+    const requested = typeof req.query.name === 'string' ? req.query.name : '';
+    const fallback = key.split('/').pop();
+    const filename = (requested || fallback)
+      .replace(/[\\/\\r\\n\\"]/g, '_')
+      .replace(/[^\\w.() -]/g, '_')
+      .trim()
+      .slice(0, 120) || fallback;
+
+    const s3 = getR2();
+    const url = await getSignedUrl(
+      s3,
+      new GetObjectCommand({
+        Bucket: bucketName(),
+        Key: key,
+        ResponseContentDisposition: `attachment; filename="${filename}"`,
+        ResponseContentType: 'application/octet-stream'
+      }),
+      { expiresIn: 300 }
+    );
+    res.set('Cache-Control', 'private, no-store, max-age=0');
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.status(200).json({ url, filename, expires_in: 300 });
+  } catch (error) {
+    console.error('R2 download URL setup failed:', error.message);
+    return res.status(503).json({
+      error: error.configError ? error.message : 'Original download is temporarily unavailable.'
+    });
+  }
+});
+
 // Playback. A <video> element cannot send an Authorization header, so this endpoint is
 // unauthenticated, exactly as before. Objects stay private: the bucket is never public, the
 // key contains two random UUIDs, and the redirect target is a time-limited signed URL
