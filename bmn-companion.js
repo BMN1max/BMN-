@@ -26,7 +26,7 @@
   var DEFAULT_PERSONA = { companion_name: 'BMN Companion', user_name: '', relationship: 'everyday_companion', traits: [], playfulness: 1, affection: 1, language: '', custom_notes: '' };
 
   var S = {
-    built: false, open: false, view: 'chat', token: null,
+    built: false, open: false, view: 'chat', token: null, shellWasHidden: false,
     status: null, statusAt: 0, statusErr: null, loadingStatus: false,
     persona: null, romanticAvailable: false,
     convs: [], convsMore: false, convsLoaded: false, convsErr: null,
@@ -157,10 +157,13 @@
   }
 
   /* ---------------------------------------------------------------- open / close / views */
-  function stage() { return D.getElementById('lgttStage') || D.body; }
+  function stage() { return D.getElementById('lgtt') || D.body; }
   function open() {
     build();
-    var st = stage(); if (R.root.parentNode !== st) st.appendChild(R.root);
+    var st = stage();
+    S.shellWasHidden = !!(st && st.id === 'lgtt' && st.hidden);
+    if (st && st.id === 'lgtt') st.hidden = false;
+    if (R.root.parentNode !== st) st.appendChild(R.root);
     applyTheme(); R.root.classList.add('open'); S.open = true;
     st.classList && st.classList.add('bmn-chat-open'); D.body.classList.add('bmn-companion-open');
     safe(function () { window.LGTT && window.LGTT.resume && window.LGTT.resume(); });
@@ -170,6 +173,7 @@
     if (!R.root || !S.open) return;
     saveDraft(); S.open = false; R.root.classList.remove('open'); closeSheet();
     var st = stage(); st.classList && st.classList.remove('bmn-chat-open'); D.body.classList.remove('bmn-companion-open');
+    if (st && st.id === 'lgtt' && S.shellWasHidden) st.hidden = true;
     safe(function () { window.LGTT && window.LGTT.resume && window.LGTT.resume(); });
   }
   function onBack() { if (!R.sheet.hidden) { closeSheet(); return; } if (S.view !== 'chat') show('chat'); else close(); }
