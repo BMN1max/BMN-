@@ -425,8 +425,18 @@
     var sub = D.querySelector('.bc-entry small'); if (!sub) return;
     sub.textContent = !S.status ? 'Chat with your AI companion' : usable() ? 'Chat with your AI companion' : ineligible() ? 'AI chat · members aged 13+' : 'AI chat · not available yet';
   }
+  var entryObserver = null;
   function ensureEntry() {
     var sc = D.getElementById('bmListScroll'); if (!sc) return;
+    // The Inbox list is rebuilt during refreshes and filter changes. Keep the direct AI chat entry pinned
+    // in the scroll container rather than relying only on the one-time Inbox.open hook.
+    if (!entryObserver && window.MutationObserver) {
+      entryObserver = new MutationObserver(function () {
+        var current = D.getElementById('bmListScroll');
+        if (current && !current.querySelector('.bc-entry')) ensureEntry();
+      });
+      entryObserver.observe(sc, { childList: true, subtree: true });
+    }
     var row = sc.querySelector('.bc-entry');
     if (!row) {
       row = el('button', 'bc-entry', null, { type: 'button' });
