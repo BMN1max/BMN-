@@ -26,7 +26,7 @@ const { CompanionError, ProviderError, StorageError } = require('../errors');
 const noSleep = () => Promise.resolve();
 const BASE_ENV = { COMPANION_ENABLED: 'true', AI_MODEL: 'test-model' };
 const makeLog = () => { const l = { lines: [], log: (...a) => l.lines.push(a), warn: (...a) => l.lines.push(a), error: (...a) => l.lines.push(a) }; return l; };
-// Members the owner has verified as 18+ (the Companion denies everyone else). Tests that check the gate pass { eligible: [] }.
+// Members with a saved valid birthday aged 13+. Tests that check the gate pass { eligible: [] }.
 const verify = (store, ...ids) => { for (const id of ids) store._eligibility.set(id, { status: 'verified', verified_at: new Date().toISOString(), verifier_ref: 'test', updated_at: new Date().toISOString() }); return store; };
 function engine({ env = {}, provider = createMock(), store = createMemoryStore(), log = makeLog(), express, requireUser, rateLimit, eligible = ['u1', 'u2', 'user'] } = {}) {
   verify(store, ...eligible);
