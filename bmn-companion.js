@@ -427,16 +427,16 @@
   /* ---------------------------------------------------------------- entry point in Messages */
   function paintEntries() {
     var sub = D.querySelector('.bc-entry small'); if (!sub) return;
-    sub.textContent = !S.status ? 'Chat with your AI companion' : usable() ? 'Chat with your AI companion' : ineligible() ? 'AI chat · members aged 13+' : 'AI chat · not available yet';
+    sub.textContent = !S.status ? 'Chat with your AI assistant' : usable() ? 'Chat with your AI assistant' : ineligible() ? 'AI chat · members aged 13+' : 'AI chat · not available yet';
   }
   var entryObserver = null;
   function ensureEntry() {
-    var sc = D.getElementById('bmListScroll'); if (!sc) return;
+    var sc = D.getElementById('bmInboxNav'); if (!sc) return;
     // The Inbox list is rebuilt during refreshes and filter changes. Keep the direct AI chat entry pinned
-    // in the scroll container rather than relying only on the one-time Inbox.open hook.
+    // in the Inbox navigation rather than relying only on the one-time Inbox.open hook.
     if (!entryObserver && window.MutationObserver) {
       entryObserver = new MutationObserver(function () {
-        var current = D.getElementById('bmListScroll');
+        var current = D.getElementById('bmInboxNav');
         if (current && !current.querySelector('.bc-entry')) ensureEntry();
       });
       entryObserver.observe(sc, { childList: true, subtree: true });
@@ -445,7 +445,7 @@
     if (!row) {
       row = el('button', 'bc-entry', null, { type: 'button' });
       var ic = el('span', 'bc-entry-ic', null, { 'aria-hidden': 'true' }); ic.appendChild(icon('spark', 19));
-      var tx = el('span', 'bc-entry-t'); tx.append(el('strong', null, 'AI Companion'), el('small', null, 'Chat with your AI companion'));
+      var tx = el('span', 'bc-entry-t'); tx.append(el('strong', null, 'AI Assistant'), el('small', null, 'Chat with your AI assistant'));
       row.append(ic, tx); row.addEventListener('click', open);
     }
     var n = sc.querySelector('.bmnn-act');
