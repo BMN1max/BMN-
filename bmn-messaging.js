@@ -2346,7 +2346,10 @@
   /* Inbox shortcuts */
   function aiRailPaint() {
     if (!R.ai) return;
-    R.ai.innerHTML = '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aimenu" data-airail="menu" aria-haspopup="dialog" aria-label="AI shortcuts">' + IC.spark + '</button>';
+    // Keep shortcuts and direct Companion access as native Inbox controls. The direct button
+    // must not depend on bmn-companion.js wrapping BMNRealInbox.open().
+    R.ai.innerHTML = '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aimenu" data-airail="menu" aria-haspopup="dialog" aria-label="AI shortcuts" title="AI shortcuts">' + IC.spark + '</button>'
+      + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aicompanion" data-airail="companion" aria-label="Chat with AI Companion" title="Chat with AI Companion">' + IC.user + '</button>';
   }
   function ensureAIRail() {
     if (!R.root) return;
@@ -2359,6 +2362,12 @@
   }
   function aiRailClick(e) { var b = e.target.closest('[data-airail]'); if (b) aiRailDo(b.dataset.airail); }
   function aiRailDo(a) {
+    if (a === 'companion' || a === 'ask' || a === 'settings') {
+      if (window.BMNCompanion && typeof window.BMNCompanion.open === 'function') {
+        try { window.BMNCompanion.open(); } catch (_) { toast('AI Companion could not be opened.'); }
+      } else toast('The AI Companion is not loaded yet.');
+      return;
+    }
     if (a === 'menu') {
       sheet('AI shortcuts', [
         { label: 'Ask AI', icon: IC.spark, run: function () { aiRailDo('ask'); } },
@@ -2368,7 +2377,6 @@
       ]);
       return;
     }
-    if (a === 'ask' || a === 'settings') { if (window.BMNCompanion && window.BMNCompanion.open) { try { window.BMNCompanion.open(); } catch (_) {} } else toast('The AI Companion is not loaded yet.'); return; }
     if (a === 'unread') {
       var items = listItems().filter(function (it) { return it.unread > 0 && !(it.kind === 'dm' && it.id === meId()); }).sort(function (x, y) { return y.t - x.t; });
       if (!items.length) { toast('You have no unread conversations.'); return; }
