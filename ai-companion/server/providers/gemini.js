@@ -55,7 +55,7 @@ function create({ apiKey, model, baseUrl, fetchImpl = globalThis.fetch, allowIns
   const base = requireHttps(baseUrl || 'https://generativelanguage.googleapis.com/v1beta', allowInsecureUrl);
   return {
     name: 'gemini',
-    async generate({ system, messages, maxOutputTokens, temperature, signal }) {
+    async generate({ system, messages, maxOutputTokens, temperature, webSearch = false, signal }) {
       const contents = messages.map((m) => ({
         role: m.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: m.content }],
@@ -66,10 +66,27 @@ function create({ apiKey, model, baseUrl, fetchImpl = globalThis.fetch, allowIns
         generationConfig: { maxOutputTokens },
       };
       if (typeof temperature === 'number') body.generationConfig.temperature = temperature;
+      // Google Search grounding is requested only for messages classified as needing current information.
+      // Gemini returns grounding metadata; we turn those verified web results into readable source links below.
+      if (webSearch) body.tools = [{ google_search: {} }];
       const json = await postGeminiJson(fetchImpl, `${base}/models/${encodeURIComponent(model)}:generateContent`, apiKey, body, signal);
       const parts = json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts;
-      const text = Array.isArray(parts) ? parts.filter((p) => p && typeof p.text === 'string').map((p) => p.text).join('') : '';
+      let text = Array.isArray(parts) ? parts.filter((p) => p && typeof p.text === 'string').map((p) => p.text).join('') : '';
       if (!text) throw new ProviderError('bad_response', 'The AI provider returned an unusable answer.');
+      const grounding = json.candidates[0] && json.candidates[0].groundingMetadata;
+      const chunks = grounding && Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
+      const sources = [];
+      const seen = new Set();
+      for (const chunk of chunks) {
+        const web = chunk && chunk.web;
+        const uri = web && typeof web.uri === 'string' ? web.uri : '';
+        const title = web && typeof web.title === 'string' ? web.title.trim() : '';
+        if (!uri || !/^https?:\\/\\//i.test(uri) || seen.has(uri)) continue;
+        seen.add(uri);
+        sources.push({ title: title || new URL(uri).hostname, uri });
+        if (sources.length >= 6) break;
+      }
+      if (sources.length) text += '\n\nSources\n' + sources.map((source, i) => '[' + (i + 1) + '] ' + source.title + ' — ' + source.uri).join('\n');
       const usage = json.usageMetadata || {};
       const have = Number.isFinite(usage.promptTokenCount) && Number.isFinite(usage.candidatesTokenCount);
       return {

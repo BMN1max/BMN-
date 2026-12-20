@@ -11,6 +11,13 @@ const { sanitizePersona } = require('./validate');
 const { generateWithFallback } = require('./providers/registry');
 
 const MAX_REPLY_CHARS = 8000;
+
+// Ask Gemini's Google Search grounding only for requests that clearly need live web information.
+// Other providers continue to answer normally and are never told that a search happened.
+function needsWebSearch(message) {
+  const m = String(message || '').toLowerCase();
+  return /\b(search (the )?web|search online|look (it|this|that) up|look online|google it|find (the )?(latest|current|recent)|latest news|current news|today'?s news|right now|currently|as of today|latest (price|version|release|update|results|score|forecast)|current (price|version|exchange rate|weather|forecast|law|policy)|what happened today|who won today|this week'?s news)\b/.test(m);
+}
 // A chat is titled with the first words of its first message (the member's own text, trimmed); no AI call is spent on titles.
 const titleFrom = (m) => { const t = String(m || '').replace(/\s+/g, ' ').trim(); return (t.length > 48 ? t.slice(0, 47).trimEnd() + '…' : t) || 'New chat'; };
 
@@ -63,7 +70,7 @@ function createConversationService({ cfg, store, provider, usage, limiter, eligi
         const date = now();
         const { system, effective } = buildSystemPrompt({ persona: sanitizePersona(chosen), memories: [], summary: '', now: date, cfg });
         const turns = selectContext(history, message, cfg.contextTokens);
-        const out = await generateWithFallback(provider, { system, messages: turns, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature }, { timeoutMs: cfg.timeoutMs, sleep });
+        const out = await generateWithFallback(provider, { system, messages: turns, maxOutputTokens: cfg.maxOutputTokens, temperature: cfg.temperature, webSearch: needsWebSearch(message) }, { timeoutMs: cfg.timeoutMs, sleep });
         const text = out.text.replace(/\u0000/g, '').trim().slice(0, MAX_REPLY_CHARS);
         if (!text) throw new ProviderError('bad_response', 'The AI provider returned an empty answer.');
         try { await usage.record(userId, out); } catch (e) { warn('[companion] could not record usage', { code: e && e.code }); }
@@ -110,4 +117,4 @@ function createConversationService({ cfg, store, provider, usage, limiter, eligi
   };
 }
 
-module.exports = { createConversationService };
+module.exports = { createConversationService, needsWebSearch };
