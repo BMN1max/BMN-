@@ -101,7 +101,14 @@ function createSupabaseStore(db) {
       const data = check(await db.from(T_CONV).delete().eq('user_id', userId).eq('id', id).select('id')) || [];
       return data.length > 0;
     },
-    async getMemberAge(userId) {\n      if (!db.auth || !db.auth.admin || typeof db.auth.admin.getUserById !== 'function') throw new StorageError('storage_error', 'Account details are unavailable.');\n      const result = await db.auth.admin.getUserById(userId);\n      if (result.error) throw toStorageError(result.error);\n      const details = result.data && result.data.user && result.data.user.user_metadata && result.data.user.user_metadata.bmn_details;\n      return details && details.done ? ageFromDob(details.dob) : null;\n    },\n    async isEligible(userId) { const age = await this.getMemberAge(userId); return age !== null && age >= 13; },
+    async getMemberAge(userId) {
+      if (!db.auth || !db.auth.admin || typeof db.auth.admin.getUserById !== 'function') throw new StorageError('storage_error', 'Account details are unavailable.');
+      const result = await db.auth.admin.getUserById(userId);
+      if (result.error) throw toStorageError(result.error);
+      const details = result.data && result.data.user && result.data.user.user_metadata && result.data.user.user_metadata.bmn_details;
+      return details && details.done ? ageFromDob(details.dob) : null;
+    },
+    async isEligible(userId) { const age = await this.getMemberAge(userId); return age !== null && age >= 13; },
     async isOwner(userId) { return check(await db.rpc('companion_is_owner', { p_user: userId })) === true; },
     async findMember(actorId, username) { return check(await db.rpc('companion_find_member', { p_actor: actorId, p_username: username })) || []; },
     async setEligibility(actorId, userId, action, ref) { return check(await db.rpc('companion_set_eligibility', { p_actor: actorId, p_user: userId, p_action: action, p_ref: ref })); },
@@ -131,8 +138,9 @@ function createMemoryStore() {
   const pub = (m) => ({ id: m.id, role: m.role, content: m.content, created_at: m.created_at });
   return {
     _rows: msgs,
-    _convs: convs, _owners: owners, _eligibility: eligibility, _members: members,
-    async getMemberAge(userId) { const dob = this._birthdays.get(userId); return dob ? ageFromDob(dob) : null; },\n    async isEligible(userId) { const age = await this.getMemberAge(userId); if (age !== null) return age >= 13; const e = eligibility.get(userId); return !!e && e.status === 'verified'; },
+    _convs: convs, _owners: owners, _eligibility: eligibility, _members: members, _birthdays: birthdays,
+    async getMemberAge(userId) { const dob = this._birthdays.get(userId); return dob ? ageFromDob(dob) : null; },
+    async isEligible(userId) { const age = await this.getMemberAge(userId); if (age !== null) return age >= 13; const e = eligibility.get(userId); return !!e && e.status === 'verified'; },
     async isOwner(userId) { return owners.has(userId); },
     async findMember(actorId, username) {
       if (!owners.has(actorId)) throw new StorageError('forbidden', 'Not allowed.');
