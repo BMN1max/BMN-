@@ -2361,11 +2361,22 @@
     target.style.display = 'flex';
   }
   function aiRailClick(e) { var b = e.target.closest('[data-airail]'); if (b) aiRailDo(b.dataset.airail); }
+  function openCompanionSafely() {
+    var attempts = 0;
+    function attempt() {
+      var companion = window.BMNCompanion;
+      if (companion && typeof companion.open === 'function') {
+        try { companion.open(); } catch (_) { toast('AI Companion could not be opened. Please try again.'); }
+        return;
+      }
+      if (++attempts < 25) setTimeout(attempt, 120);
+      else toast('AI Companion could not load. Please refresh BMN and try again.');
+    }
+    attempt();
+  }
   function aiRailDo(a) {
     if (a === 'companion' || a === 'ask' || a === 'settings') {
-      if (window.BMNCompanion && typeof window.BMNCompanion.open === 'function') {
-        try { window.BMNCompanion.open(); } catch (_) { toast('AI Companion could not be opened.'); }
-      } else toast('The AI Companion is not loaded yet.');
+      openCompanionSafely();
       return;
     }
     if (a === 'menu') {
@@ -2484,8 +2495,7 @@
       var entry = e.target.closest('[data-bmn-companion-entry]');
       if (!entry) return;
       e.preventDefault();
-      if (window.BMNCompanion && typeof window.BMNCompanion.open === 'function') window.BMNCompanion.open();
-      else toast('AI Companion is still loading. Please try again.');
+      openCompanionSafely();
     });
     R.ai.addEventListener('click', aiRailClick); aiRailPaint(); ensureAIRail();
     /* A picture that fails to load (expired link, deleted file) falls back to the clean initial, never a broken-image icon. */
