@@ -306,7 +306,7 @@ router.get('/download', requireUser, async (req, res) => {
 
     const requested = typeof req.query.name === 'string' ? req.query.name : '';
     const fallback = key.split('/').pop();
-    const filename = (requested || fallback).replace(/[\\\\/\\r\\n\\"]/g, '_').replace(/[^\\w.() -]/g, '_').trim().slice(0, 120) || fallback;
+    const filename = (requested || fallback).replace(/[\/\\\r\n"]/g, '_').replace(/[^\w.() -]/g, '_').trim().slice(0, 120) || fallback;
     const object = await getR2().send(new GetObjectCommand({ Bucket: bucketName(), Key: key }));
     res.set('Cache-Control', 'private, no-store, max-age=0');
     res.set('Content-Type', object.ContentType || 'application/octet-stream');
