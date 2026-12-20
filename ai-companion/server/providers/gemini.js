@@ -86,7 +86,7 @@ function create({ apiKey, model, baseUrl, fetchImpl = globalThis.fetch, allowIns
         sources.push({ title: title || new URL(uri).hostname, uri });
         if (sources.length >= 6) break;
       }
-      if (sources.length) text += '\\n\\nSources\\n' + sources.map((source, i) => '[' + (i + 1) + '] ' + source.title + ' — ' + source.uri).join('\\n');
+      if (sources.length) text += '\n\nSources\n' + sources.map((source, i) => '[' + (i + 1) + '] ' + source.title + ' — ' + source.uri).join('\n');
       const usage = json.usageMetadata || {};
       const have = Number.isFinite(usage.promptTokenCount) && Number.isFinite(usage.candidatesTokenCount);
       return {
