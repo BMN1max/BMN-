@@ -81,7 +81,7 @@ function create({ apiKey, model, baseUrl, fetchImpl = globalThis.fetch, allowIns
         const web = chunk && chunk.web;
         const uri = web && typeof web.uri === 'string' ? web.uri : '';
         const title = web && typeof web.title === 'string' ? web.title.trim() : '';
-        if (!uri || !/^https?:\\/\\//i.test(uri) || seen.has(uri)) continue;
+        if (!uri || !/^https?:\/\//i.test(uri) || seen.has(uri)) continue;
         seen.add(uri);
         sources.push({ title: title || new URL(uri).hostname, uri });
         if (sources.length >= 6) break;
