@@ -184,9 +184,9 @@
 
   /* ---------------------------------------------------------------- status (is the companion on?) */
   function usable() { return !!(S.status && S.status.enabled && S.status.eligible === true && S.status.configured); }
-  // The server decides who is a verified adult (BMN-owner verified, checked on every request). This only shows the honest state.
+  // The server checks the member's saved private BMN birthday on every request. This only shows the returned eligibility state.
   function ineligible() { return !!(S.status && S.status.enabled && S.status.eligible !== true); }
-  var ADULTS_ONLY = ['The AI Companion is for verified adults', 'It is available to members whose 18+ status has been verified by BMN. Everything else on BMN works as usual.'];
+  var ADULTS_ONLY = ['Add your birthday to use BMN AI', 'Save your birthday in Settings → Account → Personal details. The general AI Companion is available to members aged 13 and older. Members under 18 get a strictly platonic experience.'];
   function refreshStatus(force) {
     if (S.loadingStatus) return Promise.resolve();
     if (!force && S.status && Date.now() - S.statusAt < 60000) { renderChat(); return Promise.resolve(); }
@@ -283,7 +283,7 @@
     }, function (e) {
       S.sending = false; R.input.disabled = false;
       var last = S.msgs[S.msgs.length - 1]; if (last && last.local) last.failed = true;
-      if (e.code === 'not_eligible' || e.code === 'eligibility_unavailable') { S.status = Object.assign({}, S.status, { eligible: false }); S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; renderChat(); return; }
+      if (e.code === 'not_eligible') { S.status = Object.assign({}, S.status, { eligible: false }); S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; renderChat(); return; }\n      if (e.code === 'eligibility_unavailable') { S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; S.err = { message: e.message || 'We could not check your saved birthday. Please try again.', retry: true }; renderChat(); return; }
       if (e.code === 'disabled' || e.code === 'not_configured' || e.code === 'not_ready') { S.status = Object.assign({}, S.status, { enabled: e.code !== 'disabled', configured: false }); S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; renderChat(); return; }
       var msg = e.message;
       if (e.code === 'rate_limited' && e.retryAfter) msg += ' (try again in ' + e.retryAfter + 's)';
@@ -378,7 +378,7 @@
     // relationship
     var relSel = el('div', 'bc-opts', null, { role: 'radiogroup', 'aria-label': 'Relationship style' });
     var rels = REL.concat(S.romanticAvailable ? ROMANTIC : []);
-    var adultBox = el('small', 'bc-adultnote', 'A fictional style. It is available because BMN has verified your 18+ status.');
+    var adultBox = el('small', 'bc-adultnote', 'A fictional style available only to members aged 18 and older.');
     function paintRel() {
       relSel.textContent = '';
       rels.forEach(function (r) {
@@ -423,7 +423,7 @@
   /* ---------------------------------------------------------------- entry point in Messages */
   function paintEntries() {
     var sub = D.querySelector('.bc-entry small'); if (!sub) return;
-    sub.textContent = !S.status ? 'Chat with your AI companion' : usable() ? 'Chat with your AI companion' : ineligible() ? 'AI chat · verified adults only' : 'AI chat · not available yet';
+    sub.textContent = !S.status ? 'Chat with your AI companion' : usable() ? 'Chat with your AI companion' : ineligible() ? 'AI chat · members aged 13+' : 'AI chat · not available yet';
   }
   function ensureEntry() {
     var sc = D.getElementById('bmListScroll'); if (!sc) return;
