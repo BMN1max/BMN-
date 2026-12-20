@@ -120,7 +120,7 @@ test('prompt: members aged 13–17 always get platonic Companion behaviour', () 
   const persona = sanitizePersona({ relationship: 'girlfriend_style', traits: ['romantic', 'funny'], affection: 3 });
   const out = buildSystemPrompt({ persona, cfg: readConfig({ COMPANION_ROMANTIC_ENABLED: 'true' }), memberAge: 16 });
   assert.equal(out.effective.relationship, 'close_friend');
-  assert.match(out.system, /ACCOUNT AGE: The server verified this member is 16/);
+  assert.match(out.system, /ACCOUNT AGE: The server read this member's saved account age as 16/);
   assert.ok(!out.system.includes('girlfriend-style'));
   assert.ok(!out.system.includes('Personality: romantic'));
 });
