@@ -11358,10 +11358,10 @@ window.bmnSaveVideo=async function(src,id){
     const parsed=new URL(raw,location.href);
     let key=parsed.searchParams.get('key')||'';
     if(!key){
-      const match=parsed.pathname.match(/uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\\.(?:mp4|mov|webm)/i);
+      const match=parsed.pathname.match(/uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)/i);
       if(match)key=match[0];
     }
-    if(!/^uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\\.(?:mp4|mov|webm)$/i.test(key))throw new Error('This post does not contain a downloadable BMN video file.');
+    if(!/^uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)$/i.test(key))throw new Error('This post does not contain a downloadable BMN video file.');
     const sessionResult=await window.bmnSupabase.auth.getSession();
     const token=sessionResult?.data?.session?.access_token||window.bmnSession?.access_token;
     if(!token)throw new Error('Sign in again to download this video.');
