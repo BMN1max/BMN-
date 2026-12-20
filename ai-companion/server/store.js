@@ -12,7 +12,7 @@
      getConversation(userId, id)                     -> conversation | null
      listConversations(userId, {limit, before})      -> { conversations (newest first), hasMore }
      deleteConversation(userId, id)                  -> boolean (true if it existed); its messages go with it
-     isEligible(userId)                              -> boolean   true ONLY for a member the owner has verified as 18+ (needs C3 SQL)
+     getMemberAge(userId)                            -> number | null   age from private auth user_metadata.bmn_details.dob\n     isEligible(userId)                              -> boolean   true for a valid saved birthday aged 13+
      isOwner(userId)                                 -> boolean   the BMN owner (public.bmn_admins role 'owner')
      findMember(actorId, username)                   -> [{id, username}]            owner only
      setEligibility(actorId, userId, action, ref)    -> 'verified' | 'revoked'      owner only; action 'verify' | 'revoke'
