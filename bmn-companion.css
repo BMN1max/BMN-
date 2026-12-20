@@ -6,7 +6,7 @@
   --bc-glass: rgba(34,35,40,.74); --bc-edge: rgba(255,255,255,.16); --bc-hi: rgba(255,255,255,.26); --bc-shadow: 0 6px 20px rgba(0,0,0,.45);
   --bc-a1: #2563eb; --bc-a2: #5b4bd8; --bc-acc-t: #7db0ff; --bc-ai: #1e1f24; --bc-sheet: rgba(28,29,34,.96); --bc-danger: #ff7b7b; --bc-ok: #5fdcb0;
   --bc-safe-t: max(env(safe-area-inset-top, 0px), 10px); --bc-safe-b: env(safe-area-inset-bottom, 0px);
-  position: absolute; inset: 0; z-index: 30; display: none; flex-direction: column; padding: 0; margin: 0;   /* the site styles bare <section> elements; reset it as Messages does */
+  position: fixed; inset: 0; z-index: 2147483647; display: none; flex-direction: column; padding: 0; margin: 0;   /* the site styles bare <section> elements; reset it as Messages does */
   overflow: hidden; color: var(--bc-ink); background: var(--bc-bg);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, sans-serif; letter-spacing: -.01em;
   -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overscroll-behavior: none; touch-action: manipulation;
