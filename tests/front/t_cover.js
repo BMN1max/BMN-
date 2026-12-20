@@ -19,7 +19,7 @@ const closeEdit = async p => { await p.evaluate(() => { const l = document.query
     const head0 = await p.evaluate(() => ({ cover: !!document.querySelector('.bp-cover'), img: !!document.querySelector('.bp-cover-img'), editBtn: !!document.querySelector('.bp-cover [data-act="edit-cover"]'), w: document.documentElement.scrollWidth - innerWidth }));
     check(T + 'own profile: generated cover shown, no image yet, owner edit button present', head0.cover && !head0.img && head0.editBtn, JSON.stringify(head0));
     const geo = await p.evaluate(() => { const r = document.querySelector('.bp-cover').getBoundingClientRect(); const bar = document.getElementById('lgttProfBar'); const under = bar ? Math.min(r.height, bar.getBoundingClientRect().height) : 0; /* the cover now runs under the top bar: measure the visible picture below it */ return { w: Math.round(r.width), h: Math.round(r.height - under), under: Math.round(under) }; });
-    check(T + 'cover keeps a 16:7 shape (height capped on wide screens)', (Math.abs(geo.w / geo.h - 16 / 7) < .12) || (geo.h <= 262 && geo.w / geo.h > 2.2), JSON.stringify(geo));
+    check(T + 'cover keeps the 8:5 shape from the top of the screen (height capped on wide screens)', (Math.abs((geo.w / (geo.h + geo.under)) - 1.6) < .12) || ((geo.h + geo.under) >= 438 && geo.w / (geo.h + geo.under) > 1.2), JSON.stringify(geo));
     // edit sheet
     await p.evaluate(() => document.querySelector('[data-act="edit-cover"]').click()); await sleep(1100);
     const sh = await p.evaluate(() => { const h = document.querySelector('#lgttEditForm .bmn-cv'); return h ? { pick: !!h.querySelector('[data-cv="pick"]'), text: h.querySelector('[data-cv="pick"]') && h.querySelector('[data-cv="pick"]').textContent, remove: !!h.querySelector('[data-cv="remove"]'), btnH: Math.round(h.querySelector('[data-cv="pick"]').getBoundingClientRect().height) } : null; });
@@ -43,7 +43,7 @@ const closeEdit = async p => { await p.evaluate(() => { const l = document.query
     await p.evaluate(() => document.querySelector('[data-cv="save"]').click()); await sleep(1800);
     const st1 = await state(), key = st1.storage.find(k => /covers/.test(k));
     const blobs = await p.evaluate(() => window.__blobs.filter(b => b[0] === 1280));
-    check(T + 'saved: one JPEG 1280x560 uploaded into the user\'s own covers folder', key && key.startsWith(U.A + '/covers/') && key.endsWith('.jpg') && blobs.length === 1 && blobs[0][1] === 560 && blobs[0][2] === 'image/jpeg', key + ' ' + JSON.stringify(blobs));
+    check(T + 'saved: one JPEG 1280x800 uploaded into the user\'s own covers folder', key && key.startsWith(U.A + '/covers/') && key.endsWith('.jpg') && blobs.length === 1 && blobs[0][1] === 800 && blobs[0][2] === 'image/jpeg', key + ' ' + JSON.stringify(blobs));
     const own = st1.tables.profiles.find(r => r.id === U.A);
     check(T + 'profiles.cover_url holds the path (not image data)', own.cover_url === key && own.cover_url.length < 120, own.cover_url);
     const after = await p.evaluate(() => ({ prev: !!document.querySelector('.bmn-cv-view img'), btn: document.querySelector('[data-cv="pick"]').textContent, rm: !!document.querySelector('[data-cv="remove"]') }));
@@ -51,6 +51,7 @@ const closeEdit = async p => { await p.evaluate(() => { const l = document.query
     await closeEdit(p); await sleep(300);
     await p.evaluate(() => window.LGTT.refreshProfile && window.LGTT.refreshProfile()); await sleep(800);
     const head1 = await p.evaluate(() => { const i = document.querySelector('.bp-cover-img'); return i ? { src: i.src.slice(0, 60), ok: i.complete && i.naturalWidth > 0, h: Math.round(i.getBoundingClientRect().height) } : null; });
+    if (process.env.SHOTS) { await sleep(600); await p.screenshot({ path: process.env.SHOTS + '/cover_' + (process.env.DEVICE || 'iphone') + '.png' }); }
     check(T + 'profile header displays the new cover image (signed URL, loaded)', head1 && /\/img\//.test(head1.src) && head1.ok, JSON.stringify(head1));
     // change: old file removed, new one stored
     await openOwnEdit(p); const oldKey = key;

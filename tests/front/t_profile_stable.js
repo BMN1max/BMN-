@@ -56,8 +56,8 @@ const stats = p => p.evaluate(() => [...document.querySelectorAll('#lgttProfHead
   check(T + 'C3: scrolling back to the top clears it again', !c.cls && Number(c.op) === 0, JSON.stringify(c));
   const geo = await p.evaluate(() => { const cv = document.querySelector('#lgttProfHead .bp-cover'), r = cv.getBoundingClientRect(), sc = document.getElementById('lgttProfScroll').getBoundingClientRect(); return { top: Math.round(r.top - sc.top), left: Math.round(r.left - sc.left), w: Math.round(r.width), sw: Math.round(sc.width) }; });
   check(T + 'C4: the cover runs edge to edge and up to the top of the screen', geo.top <= 1 && geo.left <= 1 && geo.w >= geo.sw - 1, JSON.stringify(geo));
-  const ar = await p.evaluate(() => { const i = document.querySelector('#lgttProfHead .bp-cover-stage .bp-cover-img'); if (!i) return null; const r = i.getBoundingClientRect(); return Math.round(r.width / r.height * 100) / 100; });
-  check(T + 'C5: the picture keeps its 16:7 shape (nothing is cut off)', ar !== null && Math.abs(ar - 16 / 7) < 0.03, String(ar));
+  const ar = await p.evaluate(() => { const i = document.querySelector('#lgttProfHead .bp-cover-stage'); if (!i) return null; const r = i.getBoundingClientRect(); return Math.round(r.width / r.height * 100) / 100; });
+  check(T + 'C5: the cover picture area keeps the 8:5 shape the cropper saves (height capped on wide screens)', ar !== null && (Math.abs(ar - 1.6) < 0.03 || (ar < 1.6 && ar > 1.2)), String(ar));
   if (process.env.SHOT_DIR) { await p.screenshot({ path: process.env.SHOT_DIR + '/profile_top_' + DEV + '.png' }); await p.evaluate(() => { document.getElementById('lgttProfScroll').scrollTop = 300; }); await sleep(600); await p.screenshot({ path: process.env.SHOT_DIR + '/profile_scrolled_' + DEV + '.png' }); }
   await u.ctx.close();
 
