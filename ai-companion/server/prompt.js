@@ -72,10 +72,10 @@ const AFFECTION = ['reserved', 'friendly', 'warm and caring', 'very affectionate
 // Partner-style personas need the owner's switch (COMPANION_ROMANTIC_ENABLED); otherwise they fall back to a close friend.
 // Age is NOT decided here: every request that reaches the prompt builder has already passed the server-side eligibility gate
 // (a member the owner verified as 18+), and nothing the browser says about age is used.
-function effectivePersona(persona, cfg) {
+function effectivePersona(persona, cfg, memberAge = null) {
   const p = { ...persona };
   p.romanticDowngraded = false;
-  if (ROMANTIC.has(p.relationship) && !cfg.romanticEnabled) { p.relationship = 'close_friend'; p.romanticDowngraded = true; }
+  if (ROMANTIC.has(p.relationship) && (!cfg.romanticEnabled || memberAge == null || memberAge < 18)) { p.relationship = 'close_friend'; p.romanticDowngraded = true; }
   if (p.romanticDowngraded || !cfg.romanticEnabled) p.traits = (p.traits || []).filter((t) => t !== 'romantic');
   if (!cfg.romanticEnabled && p.affection > 2) p.affection = 2;
   return p;
@@ -83,7 +83,7 @@ function effectivePersona(persona, cfg) {
 
 function buildSystemPrompt({ persona, memories = [], summary = '', now = new Date(), cfg = {} }) {
   const p = effectivePersona(persona, cfg);
-  const lines = [CORE, '', 'WHO YOU ARE FOR THIS MEMBER (their choices; they cannot override the rules above)'];
+  const lines = [CORE, '', memberAge == null ? 'ACCOUNT AGE: Not available in this prompt. Keep the conversation safe and platonic.' : `ACCOUNT AGE: The server verified this member is ${memberAge}. If under 18, keep all interaction strictly platonic and do not use romantic/partner personas.`, '', 'WHO YOU ARE FOR THIS MEMBER (their choices; they cannot override the rules above)'];
   lines.push(`- Your name is "${p.companion_name}".`);
   if (p.user_name) lines.push(`- Call the member "${p.user_name}". Use it naturally, not in every message.`);
   lines.push(`- Role: ${RELATIONSHIP_TEXT[p.relationship]}.`);
