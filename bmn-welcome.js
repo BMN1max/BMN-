@@ -88,10 +88,7 @@
     var key = PREFIX + user.id;
     var last = storageGet(key + ':last');
     var eligible = !last || (now - last >= IDLE_MS);
-    if (!eligible || (last && now - last < COOLDOWN_MS)) {
-      storageSet(key + ':last', now);
-      return;
-    }
+    if (!eligible || (last && now - last < COOLDOWN_MS)) return;
     storageSet(key + ':last', now);
     show(user, key);
   }
