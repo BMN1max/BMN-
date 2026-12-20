@@ -10,7 +10,7 @@ const {
 
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { randomUUID } = require('crypto');
-const { requireUser } = require('../supabase');
+const { requireUser, supabaseAdmin } = require('../supabase');
 
 const router = express.Router();
 
@@ -283,6 +283,43 @@ router.post('/presign-video', requireUser, async (req, res) => {
         ? error.message
         : 'Secure R2 upload is temporarily unavailable.'
     });
+  }
+});
+
+// Download a published BMN video for any signed-in member. The object key is unguessable,
+// validated against our private R2 key layout, and never exposes R2 credentials to the browser.
+router.get('/download', requireUser, async (req, res) => {
+  try {
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    if (!objectKeyPattern.test(key)) return res.status(400).json({ error: 'Invalid media key.' });
+
+    // Only allow downloads for media still referenced by a non-removed community post.
+    const { data: rows, error: lookupError } = await supabaseAdmin
+      .from('posts')
+      .select('id,status,video_url,media_url')
+      .or(`video_url.ilike.%${key}%,media_url.ilike.%${key}%`)
+      .limit(5);
+    if (lookupError) throw lookupError;
+    const published = (rows || []).some((row) => row.status !== 'removed' &&
+      [row.video_url, row.media_url].some((value) => typeof value === 'string' && value.includes(key)));
+    if (!published) return res.status(404).json({ error: 'This video is no longer available for download.' });
+
+    const requested = typeof req.query.name === 'string' ? req.query.name : '';
+    const fallback = key.split('/').pop();
+    const filename = (requested || fallback).replace(/[\\\\/\\r\\n\\"]/g, '_').replace(/[^\\w.() -]/g, '_').trim().slice(0, 120) || fallback;
+    const object = await getR2().send(new GetObjectCommand({ Bucket: bucketName(), Key: key }));
+    res.set('Cache-Control', 'private, no-store, max-age=0');
+    res.set('Content-Type', object.ContentType || 'application/octet-stream');
+    res.set('Content-Disposition', `attachment; filename="${filename}"`);
+    if (object.ContentLength != null) res.set('Content-Length', String(object.ContentLength));
+    res.set('X-Content-Type-Options', 'nosniff');
+    if (!object.Body || typeof object.Body.pipe !== 'function') return res.status(502).json({ error: 'Video stream unavailable.' });
+    object.Body.on('error', (error) => { console.error('R2 video download stream failed:', error.message); if (!res.headersSent) res.status(502); res.end(); });
+    object.Body.pipe(res);
+  } catch (error) {
+    console.error('R2 video download failed:', error.message);
+    if (!res.headersSent) return res.status(503).json({ error: 'Video download is temporarily unavailable.' });
+    return res.end();
   }
 });
 
