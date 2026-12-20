@@ -70,8 +70,8 @@ const PLAY = ['serious and measured', 'lightly playful', 'playful and teasing', 
 const AFFECTION = ['reserved', 'friendly', 'warm and caring', 'very affectionate and expressive'];
 
 // Partner-style personas need the owner's switch (COMPANION_ROMANTIC_ENABLED); otherwise they fall back to a close friend.
-// Age is NOT decided here: every request that reaches the prompt builder has already passed the server-side eligibility gate
-// (a member the owner verified as 18+), and nothing the browser says about age is used.
+// Age is supplied only by the server-side eligibility store, which reads the saved BMN birthday from Supabase Auth.
+// The browser cannot grant itself eligibility by sending an age or DOB in a chat request.
 function effectivePersona(persona, cfg, memberAge = null) {
   const p = { ...persona };
   p.romanticDowngraded = false;
