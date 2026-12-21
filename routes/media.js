@@ -10,7 +10,7 @@ const {
 
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { randomUUID } = require('crypto');
-const { requireUser, supabaseAdmin } = require('../supabase');
+const { requireUser } = require('../supabase');
 
 const router = express.Router();
 
@@ -286,86 +286,6 @@ router.post('/presign-video', requireUser, async (req, res) => {
   }
 });
 
-// Download a published BMN video for any signed-in member. The object key is unguessable,
-// validated against our private R2 key layout, and never exposes R2 credentials to the browser.
-router.get('/download', requireUser, async (req, res) => {
-  try {
-    const key = typeof req.query.key === 'string' ? req.query.key : '';
-    if (!objectKeyPattern.test(key)) return res.status(400).json({ error: 'Invalid media key.' });
-
-    // Only allow downloads for media still referenced by a non-removed community post.
-    const { data: rows, error: lookupError } = await supabaseAdmin
-      .from('posts')
-      .select('id,status,video_url,media_url')
-      .or(`video_url.ilike.%${key}%,media_url.ilike.%${key}%`)
-      .limit(5);
-    if (lookupError) throw lookupError;
-    const published = (rows || []).some((row) => row.status !== 'removed' &&
-      [row.video_url, row.media_url].some((value) => typeof value === 'string' && value.includes(key)));
-    if (!published) return res.status(404).json({ error: 'This video is no longer available for download.' });
-
-    const requested = typeof req.query.name === 'string' ? req.query.name : '';
-    const fallback = key.split('/').pop();
-    const filename = (requested || fallback).replace(/[\/\\\r\n"]/g, '_').replace(/[^\w.() -]/g, '_').trim().slice(0, 120) || fallback;
-    const object = await getR2().send(new GetObjectCommand({ Bucket: bucketName(), Key: key }));
-    res.set('Cache-Control', 'private, no-store, max-age=0');
-    res.set('Content-Type', object.ContentType || 'application/octet-stream');
-    res.set('Content-Disposition', `attachment; filename="${filename}"`);
-    if (object.ContentLength != null) res.set('Content-Length', String(object.ContentLength));
-    res.set('X-Content-Type-Options', 'nosniff');
-    if (!object.Body || typeof object.Body.pipe !== 'function') return res.status(502).json({ error: 'Video stream unavailable.' });
-    object.Body.on('error', (error) => { console.error('R2 video download stream failed:', error.message); if (!res.headersSent) res.status(502); res.end(); });
-    object.Body.pipe(res);
-  } catch (error) {
-    console.error('R2 video download failed:', error.message);
-    if (!res.headersSent) return res.status(503).json({ error: 'Video download is temporarily unavailable.' });
-    return res.end();
-  }
-});
-
-// Download the untouched original. Originals are restricted to the account that uploaded them.
-router.get('/download-url', requireUser, async (req, res) => {
-  try {
-    const key = typeof req.query.key === 'string' ? req.query.key : '';
-    if (!objectKeyPattern.test(key)) {
-      return res.status(400).json({ error: 'Invalid media key.' });
-    }
-    const ownerId = key.split('/')[1];
-    if (!req.user || String(req.user.id).toLowerCase() !== ownerId.toLowerCase()) {
-      return res.status(403).json({ error: 'Only the original uploader can download this file.' });
-    }
-
-    // Keep the suggested filename safe for HTTP Content-Disposition and iOS Safari.
-    const requested = typeof req.query.name === 'string' ? req.query.name : '';
-    const fallback = key.split('/').pop();
-    const filename = (requested || fallback)
-      .replace(/[\\/\\r\\n\\"]/g, '_')
-      .replace(/[^\\w.() -]/g, '_')
-      .trim()
-      .slice(0, 120) || fallback;
-
-    const s3 = getR2();
-    const url = await getSignedUrl(
-      s3,
-      new GetObjectCommand({
-        Bucket: bucketName(),
-        Key: key,
-        ResponseContentDisposition: `attachment; filename="${filename}"`,
-        ResponseContentType: 'application/octet-stream'
-      }),
-      { expiresIn: 300 }
-    );
-    res.set('Cache-Control', 'private, no-store, max-age=0');
-    res.set('Referrer-Policy', 'no-referrer');
-    return res.status(200).json({ url, filename, expires_in: 300 });
-  } catch (error) {
-    console.error('R2 download URL setup failed:', error.message);
-    return res.status(503).json({
-      error: error.configError ? error.message : 'Original download is temporarily unavailable.'
-    });
-  }
-});
-
 // Playback. A <video> element cannot send an Authorization header, so this endpoint is
 // unauthenticated, exactly as before. Objects stay private: the bucket is never public, the
 // key contains two random UUIDs, and the redirect target is a time-limited signed URL
@@ -407,6 +327,85 @@ router.get('/play', async (req, res) => {
     return res.status(503).json({
       error: 'Video playback is temporarily unavailable.'
     });
+  }
+});
+
+// Download. The browser app saves a video to the phone by (1) reading the file as a Blob, which
+// needs CORS headers, or (2) navigating to a link that makes the browser save the file. The R2 bucket's
+// own CORS rules decide whether (1) can read the signed URL directly, and that cannot be fixed from
+// code, so both routes below keep working without touching the bucket:
+//   GET /download?key=&name=   302 to a signed URL that carries "Content-Disposition: attachment"
+//                              (plain navigation, no CORS needed; this is the fallback).
+//   GET /file?key=             streams the object through this API with the app's own CORS headers,
+//                              so the app can read it as a Blob (needed for Save to Photos / watermark).
+// Same exposure as /play: the key holds two random UUIDs, the bucket stays private, nothing is listed.
+function safeDownloadName(raw, key) {
+  const base = String(raw || '').replace(/[^a-z0-9._-]/gi, '').slice(0, 60);
+  const ext = (/\.(mp4|mov|webm)$/i.exec(key) || [, 'mp4'])[1].toLowerCase();
+  const stem = base.replace(/\.(mp4|mov|webm)$/i, '') || 'bmn-video';
+  return `${stem}.${ext}`;
+}
+
+const downloadHits = new Map();
+function downloadAllowed(req) {
+  const now = Date.now();
+  const ip = String(req.ip || 'x');
+  const entry = (downloadHits.get(ip) || []).filter(t => now - t < 60000);
+  if (entry.length >= 20) { downloadHits.set(ip, entry); return false; }
+  entry.push(now);
+  downloadHits.set(ip, entry);
+  if (downloadHits.size > 5000) {
+    for (const [k, v] of downloadHits) if (!v.some(t => now - t < 60000)) downloadHits.delete(k);
+  }
+  return true;
+}
+
+router.get('/download', async (req, res) => {
+  try {
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    if (!objectKeyPattern.test(key)) return res.status(400).json({ error: 'Invalid media key.' });
+    if (!downloadAllowed(req)) return res.status(429).json({ error: 'Too many downloads. Try again in a minute.' });
+    const name = safeDownloadName(req.query.name, key);
+    const url = await getSignedUrl(
+      getR2(),
+      new GetObjectCommand({
+        Bucket: bucketName(),
+        Key: key,
+        ResponseContentDisposition: `attachment; filename="${name}"`
+      }),
+      { expiresIn: 900 }
+    );
+    res.set('Cache-Control', 'private, no-store, max-age=0');
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, url);
+  } catch (error) {
+    console.error('R2 download URL setup failed:', error.message);
+    return res.status(503).json({ error: 'Download is temporarily unavailable.' });
+  }
+});
+
+router.get('/file', async (req, res) => {
+  try {
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    if (!objectKeyPattern.test(key)) return res.status(400).json({ error: 'Invalid media key.' });
+    if (!downloadAllowed(req)) return res.status(429).json({ error: 'Too many downloads. Try again in a minute.' });
+    const out = await getR2().send(new GetObjectCommand({ Bucket: bucketName(), Key: key }));
+    const name = safeDownloadName(req.query.name, key);
+    res.status(200);
+    res.set('Content-Type', out.ContentType || 'video/mp4');
+    if (out.ContentLength != null) res.set('Content-Length', String(out.ContentLength));
+    res.set('Content-Disposition', `attachment; filename="${name}"`);
+    res.set('Cache-Control', 'private, no-store, max-age=0');
+    res.set('Referrer-Policy', 'no-referrer');
+    const body = out.Body;
+    if (!body || typeof body.pipe !== 'function') return res.status(503).json({ error: 'Download is temporarily unavailable.' });
+    body.on('error', () => { try { res.destroy(); } catch (_) {} });
+    req.on('close', () => { try { body.destroy && body.destroy(); } catch (_) {} });
+    return body.pipe(res);
+  } catch (error) {
+    console.error('R2 file stream failed:', error.message);
+    if (!res.headersSent) return res.status(503).json({ error: 'Download is temporarily unavailable.' });
+    try { res.destroy(); } catch (_) {}
   }
 });
 
