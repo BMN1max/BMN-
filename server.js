@@ -101,6 +101,17 @@ app.use('/api/media', twoFactorGuard, (req, res, next) => (
   req.path === '/play' ? mediaPlaybackLimiter(req, res, next) : mediaUploadLimiter(req, res, next)
 ), mediaRouter);
 app.use('/api/monetization', twoFactorGuard, rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }), tipsRouter);
+// Shop (/api/shop/*): listings with a link, price and photo; automatic checks on words, links and (optionally) photos before anything goes live.
+// Mounted defensively. Until shop/001_shop.up.sql has been applied (needs the owner's approval) every route answers 503 "opening soon".
+let shop = null;
+try {
+  const { createShop } = require('./shop');
+  shop = createShop({ express, supabaseAdmin, requireUser, rateLimit });
+  app.use('/api/shop', twoFactorGuard, shop.router);
+  shop.start();
+} catch (error) {
+  console.error('Shop was not mounted:', error.message);
+}
 // Platform Intelligence (moderation, account protection, verification checks, owner console).
 // Mounted defensively: if it cannot start, the rest of the API keeps running. Every automated feature is controlled by
 // database feature flags that are OFF until the owner switches them on in the Intelligence console.

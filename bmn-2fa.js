@@ -100,7 +100,7 @@
   function codeView(o) {
     mode = o.kind; challenge = o.challenge; clearInterval(tick); show(); busy = false;
     root.innerHTML = '<div class="tf-wrap">' + (o.cancel ? '<button class="tf-x" type="button" data-tf="back" aria-label="Back">\u2715</button>' : '')
-      + '<h1>' + esc(o.title) + '</h1><p class="tf-lead">We sent a 6-digit code to <strong>' + esc(o.sentTo || 'your email') + '</strong>. It works for 10 minutes.</p>'
+      + '<h1>' + esc(o.title) + '</h1><p class="tf-lead">We sent a 6-digit code to <strong>' + esc(o.sentTo || 'your email') + '</strong>. It works for 10 minutes. If you do not see it, check your spam or junk folder.</p>'
       + '<input class="tf-code" id="tfCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022" aria-label="6-digit code"><div class="tf-err" id="tfErr" role="alert"></div>'
       + '<button class="tf-go" type="button" data-tf="verify">' + esc(o.cta) + '</button><button class="tf-link" type="button" data-tf="resend" id="tfResend" disabled>Send a new code</button>'
       + (o.signOut ? '<button class="tf-link" type="button" data-tf="out">Sign out</button>' : '') + '<p class="tf-note">Never share this code. BMN will never ask you for it.</p></div>';

@@ -1,5 +1,5 @@
 /* bmn-tour.js: guided tours ("coach marks") for BMN.
- * - A first-run welcome tour (spotlight + arrow card) that walks through the feed buttons (like, comment, save, repost, share/download) and the dock.
+ * - A first-run welcome tour (spotlight + arrow card) that walks through the feed buttons (like, comment, save, sound, share/repost/download) and the dock.
  * - One-time tips that appear the first time someone reaches the Board, Settings, the editor, the camera, a chat, the share sheet or their profile.
  * - Everything is skippable, remembered on this device (localStorage "bmn-tour-v1"), translated through BMNI18n, reduced-motion aware, and replayable from
  *   Settings > Help > "Show the app guide again".
@@ -33,8 +33,8 @@
     { id: 'swipe', kind: 'swipe', title: 'Swipe up for the next video', text: 'Videos play one at a time. Swipe down to go back to the one before.' },
     { id: 'tabs', title: 'Following and For You', text: 'For You is picked for you. Switch to Following to see only the people you follow.', target: '#lgtt .lgtt-tabs' },
     { id: 'rail', title: 'Like, comment, save', text: 'Use the buttons on the right. Tap the heart to like, the bubble to read and write comments, and the bookmark to save for later.', target: rail },
-    { id: 'repost', title: 'Repost to your profile', text: 'Tap Repost to show someone else’s video on your own profile. Tap it again to remove it.', target: function () { return act('repost'); } },
-    { id: 'share', title: 'Share and download', text: 'The share button sends a video to friends or other apps. Inside it you can also download the video, copy its link or tap Not interested.', target: function () { return act('share'); } },
+    { id: 'sound', title: 'Use a video’s sound', text: 'Tap Sound to see who made a video’s sound and to start your own video with it credited.', target: function () { return act('sound'); } },
+    { id: 'share', title: 'Share and download', text: 'The share button sends a video to your friends or other apps. Inside it you can also repost the video to your profile, download it, copy its link or tap Not interested.', target: function () { return act('share'); } },
     { id: 'discover', title: 'Discover', text: 'Search people, hashtags and Spotlight events here.', target: '#lgtt .lgtt-dock [data-dock="discover"]' },
     { id: 'create', title: 'Create', text: 'Tap + to record or upload a video, then trim, add text, filters and sound in the editor.', target: '#lgtt .lgtt-dock [data-dock="create"]' },
     { id: 'inbox', title: 'Inbox', text: 'Messages, group chats and notifications are in your inbox.', target: '#lgtt .lgtt-dock [data-dock="inbox"]' },
@@ -49,7 +49,7 @@
     { id: 'studio', title: 'Edit your video', text: 'The preview is on top. Use the bar at the bottom for Edit, Filters, Text, Audio and Tools, then tap Next.', when: '#bmnStudio .st-tabs', target: '#bmnStudio .st-tabs' },
     { id: 'camera', title: 'Zoom and modes', text: 'Tap the 1× chip to open the zoom dial. Swipe the mode row for Slo-mo, 15s, 60s, Photo and Portrait.', when: '#bmnCam .bmn-cam-zoom button', target: '#bmnCam .bmn-cam-zoom' },
     { id: 'thread', title: 'Press and hold', text: 'Press and hold a message to reply, react, copy or delete it.', when: lastMsg, target: lastMsg },
-    { id: 'share', title: 'Download and repost', text: 'Download saves the video on your phone. Repost shows it on your profile.', when: '#lgttShare[aria-hidden="false"] [data-sa="download"]', target: '#lgttShare [data-sa="download"]' },
+    { id: 'share', title: 'Repost and download', text: 'Repost shows the video on your profile. Download saves it on your phone.', when: '#lgttShare[aria-hidden="false"] [data-sa="download"]', target: '#lgttShare [data-sa="download"]' },
     { id: 'myprofile', title: 'Your profile', text: 'Edit your photo, cover and bio here. Followers, following and likes are shown to everyone.', when: '#lgtt .lgtt-view[data-v="profile"]:not([hidden]) #lgttProfHead [data-act="edit-profile"]', target: '#lgttProfHead' },
     { id: 'otherprofile', title: 'Someone else’s profile', text: 'Tap Follow to keep up with their videos, or Message to chat with them privately.', when: '#lgtt .lgtt-view[data-v="profile"]:not([hidden]) #lgttProfHead [data-act="follow"]', target: '#lgttProfHead [data-act="follow"]' },
     { id: 'comments', title: 'Comments', text: 'Write a comment at the bottom, tap Reply under someone else’s to answer them, and use the sort buttons or the search box to find a comment.', when: '#lgttComments[aria-hidden="false"] #lgttCmtForm', target: '#lgttComments #lgttCmtForm' },

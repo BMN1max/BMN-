@@ -407,6 +407,10 @@ html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > .lgtt-btn::before,
 html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-primary { flex: 1.25 1 150px; background: var(--bp-ink) !important; color: var(--bp-ink-on) !important; border: 0 !important; }
 html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-primary.lgtt-primary { background: linear-gradient(135deg, #ff4d63, #d61f3d) !important; color: #fff !important; }
 html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-secondary { flex: 1 1 120px; background: none !important; color: var(--lg-fg, #fff) !important; border: 1.5px solid var(--bp-line) !important; }
+html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-shop { flex: 1 1 100%; order: 3; background: rgba(89,241,230,.14) !important; color: var(--lg-fg, #fff) !important; border: 1.5px solid rgba(89,241,230,.55) !important; }
+html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-shop .lgtt-ico { color: currentColor; }
+html.bmn-front[data-bmn-theme="light"] body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-shop { background: #fff !important; color: #10131c !important; border-color: rgba(20,35,60,.22) !important; }
+html.bmn-front body #lgtt.lgtt-founder-profile #lgttProfHead.bp-head .bp-actions > .bp-shop { color: #ffe8ae !important; border-color: rgba(244,208,126,.45) !important; background: rgba(244,208,126,.10) !important; }
 html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-primary .lgtt-ico,
 html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-secondary .lgtt-ico { color: currentColor; }
 html.bmn-front body #lgtt #lgttProfHead.bp-head .bp-actions > :is(#bmnOwnerModerationButton, #bmnSpotOpen, #bmnPiOpen) {
@@ -548,12 +552,14 @@ html.bmn-glass-on body #lgtt #lgttDock.lgtt-dock::before, html.bmn-glass-on body
    opacity move while scrolling. The blur layer fades in once the page has scrolled and costs nothing before that.
    ===================================================================================================== */
 #lgttProfScroll { --bp-pad: 14px; }
+/* the page's own top padding is dropped here: the bar is the first thing in the page and sticks at the very top (a sticky bar inside a padded scroller would stick 71px too low) */
+html.bmn-front body #lgtt #lgttProfScroll { padding-top: 0 !important; }
 @media (min-width: 980px) and (min-height: 560px) { #lgttProfScroll { --bp-pad: 24px; } }
 html.bmn-front body #lgtt #lgttProfScroll #lgttProfBar {
   position: sticky; top: 0; z-index: 8; isolation: isolate; box-sizing: border-box; align-items: flex-end;
-  height: calc(var(--lg-safe-t, 0px) + 56px);
-  margin: calc(-1 * (var(--lg-safe-t, 0px) + 12px)) calc(-1 * var(--bp-pad)) 0;
-  padding: 0 calc(var(--bp-pad) + 5px) 6px;
+  height: calc(var(--lg-safe-t, 0px) + 50px);
+  margin: 0 calc(-1 * var(--bp-pad)) 0;
+  padding: 0 calc(var(--bp-pad) + 5px) 4px;
   border-radius: 0 0 22px 22px;
 }
 html.bmn-front body #lgtt #lgttProfScroll #lgttProfBar::before {
@@ -568,9 +574,9 @@ html.bmn-front body #lgtt.lgtt-founder-profile #lgttProfScroll #lgttProfBar::bef
 html.bmn-front.bmn-lite body #lgtt #lgttProfScroll #lgttProfBar::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(8,10,20,.9); }
 
 html.bmn-front body #lgtt #lgttProfHead .bp-cover {
-  margin: calc(-1 * (var(--lg-safe-t, 0px) + 56px)) calc(-1 * var(--bp-pad)) 0;
+  margin: calc(-1 * (var(--lg-safe-t, 0px) + 50px)) calc(-1 * var(--bp-pad)) 0;
   border-radius: 0; aspect-ratio: auto; max-height: none; height: auto; overflow: hidden;
-  min-height: calc(var(--lg-safe-t, 0px) + 56px + 150px);
+  min-height: 0;
 }
 html.bmn-front body #lgtt #lgttProfHead .bp-cover::after { border-radius: 0; box-shadow: none;
   background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--bp-page, #05060d) 70%, transparent) 100%); }
@@ -595,15 +601,15 @@ html.bmn-reduce-motion .bp-cover-stage { transform: none !important; }
 html[data-bmn-theme="light"] #lgttProfHead.bp-head { --bp-fade: #f3f5fb; }
 #lgtt.lgtt-founder-profile #lgttProfHead.bp-head { --bp-fade: #1c0409; }
 html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img { background: #0b0d14; min-height: 0; }
-html.bmn-front body #lgtt #lgttProfHead .bp-cover:not(.has-img) { aspect-ratio: 8 / 5; max-height: 440px; min-height: calc(var(--lg-safe-t, 0px) + 56px + 150px); }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover:not(.has-img) { aspect-ratio: auto; height: calc(var(--lg-safe-t, 0px) + 104px); max-height: none; min-height: 0; }
 html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img .bp-cover-stage { position: relative; padding-top: 0; transform: none !important; will-change: auto; overflow: hidden;
-  aspect-ratio: 8 / 5; max-height: 440px; min-height: calc(var(--lg-safe-t, 0px) + 56px + 150px); width: 100%; }
+  aspect-ratio: auto; height: calc(var(--lg-safe-t, 0px) + 104px); max-height: none; min-height: 0; width: 100%; }
 html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img .bp-cover-bg { display: none; }
-html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img .bp-cover-img { position: absolute; left: 0; top: -64px; width: 100%; height: calc(100% + 64px); aspect-ratio: auto; object-fit: cover; object-position: 50% 40%;
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img .bp-cover-img { position: absolute; left: 0; top: -64px; width: 100%; height: calc(100% + 64px); aspect-ratio: auto; object-fit: cover; object-position: 50% 45%;
   -webkit-mask-image: none; mask-image: none; transform: translate3d(0, min(calc(var(--bp-y, 0) * .55px), 60px), 0); will-change: transform; }
 html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img::before { z-index: 1; background: linear-gradient(180deg, rgba(0,0,0,.50) 0, rgba(0,0,0,.18) calc(var(--lg-safe-t, 0px) + 56px), transparent 48%); }
 html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img::after { z-index: 1; background: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--bp-fade, #070811) 55%, transparent) 72%, var(--bp-fade, #070811) 100%); }
-html.bmn-front body #lgtt #lgttProfHead .bp-cover-edit { bottom: 70px; z-index: 3; }
+html.bmn-front body #lgtt #lgttProfHead .bp-cover-edit { bottom: 10px; right: 12px; width: 36px; height: 36px; z-index: 3; }
 /* the name in the top bar appears once you scroll (it sat on top of the picture before) */
 html.bmn-front body #lgtt #lgttProfScroll #lgttProfBar strong { opacity: 0; transform: translateY(4px); transition: opacity .2s ease, transform .2s ease; }
 html.bmn-front body #lgtt #lgttProfScroll.bp-scrolled #lgttProfBar strong { opacity: 1; transform: none; }

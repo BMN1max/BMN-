@@ -19,11 +19,11 @@
 #lgtt .lgtt-sheet:focus, #lgtt .lgtt-sheet:focus-visible, #lgtt .lgtt-over:focus, #lgtt .lgtt-over:focus-visible,
 #lgtt aside[tabindex]:focus, #lgtt aside[tabindex]:focus-visible { outline: none !important; }
 
-/* ---------------------------------------------------------------- 1. dock and Following / For You: clear glass
+/* ---------------------------------------------------------------- 1. dock and Following / For You: frosted glass (blur restored, tint raised: it had become see-through)
    engine tier (iPhone, desktop). The old values (fill 9.4 % white, 14 px blur, saturate 1.45 over a bright video) read as fog. */
 html.bmn-glass-on .bmn-gn, html.bmn-glass-on .bmn-gn .lg-track--tabbar, html.bmn-glass-on .bmn-gs, html.bmn-glass-on .bmn-gs .lg-track {
-  --lg-navigation-fill: rgb(18 20 28 / 0.14);
-  --lg-saturate: 1.55;
+  --lg-navigation-fill: rgb(22 24 34 / 0.30);
+  --lg-saturate: 1.7;
   --lg-brightness: 1;
   --lg-shadow: 0 8px 22px rgb(0 0 0 / 0.20), 0 1px 2px rgb(0 0 0 / 0.16),
     inset 0 1px 0 rgb(255 255 255 / 0.36), inset 0 -1px 0 rgb(255 255 255 / 0.16), inset 1px 0 0 rgb(255 255 255 / 0.08), inset -1px 0 0 rgb(255 255 255 / 0.08);
@@ -31,14 +31,14 @@ html.bmn-glass-on .bmn-gn, html.bmn-glass-on .bmn-gn .lg-track--tabbar, html.bmn
 }
 html.bmn-glass-on .bmn-gn[data-theme='light'], html.bmn-glass-on .bmn-gn[data-theme='light'] .lg-track--tabbar,
 html.bmn-glass-on .bmn-gs[data-theme='light'], html.bmn-glass-on .bmn-gs[data-theme='light'] .lg-track {
-  --lg-navigation-fill: rgb(255 255 255 / 0.30);
+  --lg-navigation-fill: rgb(255 255 255 / 0.64);
   --lg-saturate: 1.7;
   --lg-brightness: 1.02;
   --lg-shadow: 0 8px 22px rgb(30 40 60 / 0.14), 0 1px 2px rgb(30 40 60 / 0.10),
     inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.55), inset 1px 0 0 rgb(255 255 255 / 0.45), inset -1px 0 0 rgb(255 255 255 / 0.45);
   --lg-edge: rgb(255 255 255 / 0.6);
 }
-html.bmn-glass-on .bmn-gn .lg-track__glass, html.bmn-glass-on .bmn-gs .lg-track__glass { --lg-glass-blur: 5px; }
+html.bmn-glass-on .bmn-gn .lg-track__glass, html.bmn-glass-on .bmn-gs .lg-track__glass { --lg-glass-blur: 16px; --lg-saturate: 1.7; }
 html.bmn-glass-on.bmn-dr-on .bmn-gn .lg-track__glass { --lg-glass-blur: 0.6px; --lg-glass-fill: rgb(255 255 255 / 0.03); }
 
 /* ---------------------------------------------------------------- 2. the sliding selection: smaller, flatter
@@ -80,28 +80,28 @@ html.bmn-glass-on .bmn-gs .lg-track__select, html.bmn-glass-on .bmn-gs .lg-track
 /* round buttons, pills, quick actions over video: clear droplets */
 html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="button"], html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="quick"],
 html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="speed"], html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="pill"] {
-  --bmn-fill: rgb(18 20 28 / 0.16); --bmn-blur: 5px; --bmn-sat: 1.55; --bmn-edge: rgb(255 255 255 / 0.12);
+  --bmn-fill: rgb(22 24 34 / 0.30); --bmn-blur: 16px; --bmn-sat: 1.7; --bmn-edge: rgb(255 255 255 / 0.12);
   --bmn-shadow: 0 5px 16px rgb(0 0 0 / 0.20), inset 0 1px 0 rgb(255 255 255 / 0.30), inset 0 -1px 0 rgb(255 255 255 / 0.14);
 }
 html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="button"][data-bmn-tone="light"], html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="quick"][data-bmn-tone="light"],
 html.bmn-glass-on.bmn-glass-on .bmn-surface[data-bmn-material="pill"][data-bmn-tone="light"] {
-  --bmn-fill: rgb(255 255 255 / 0.30); --bmn-blur: 6px; --bmn-sat: 1.7; --bmn-edge: rgb(255 255 255 / 0.55);
+  --bmn-fill: rgb(255 255 255 / 0.68); --bmn-blur: 16px; --bmn-sat: 1.7; --bmn-edge: rgb(255 255 255 / 0.55);
   --bmn-shadow: 0 5px 16px rgb(30 40 60 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.5);
 }
 
 /* ---------------------------------------------------------------- 3. Android / lite tier: same intent, CSS only */
 html.bmn-glass-lite {
-  --bl-fill: rgb(18 20 28 / .16); --bl-blur: 5px; --bl-sat: 1.5;
+  --bl-fill: rgb(22 24 34 / .44); --bl-blur: 6px; --bl-sat: 1.6;   /* lite tier (Android / low power): blur is capped at 6px by policy, so the tint carries the frosted look */
   --bl-edge: rgb(255 255 255 / .12);
   --bl-rim-top: rgb(255 255 255 / .34); --bl-rim-bottom: rgb(255 255 255 / .14);
   --bl-select: rgb(255 255 255 / .13);
 }
 html.bmn-glass-lite[data-bmn-theme="light"], html.bmn-glass-lite body.light {
-  --bl-fill: rgb(255 255 255 / .32); --bl-blur: 6px; --bl-sat: 1.6;
+  --bl-fill: rgb(255 255 255 / .76); --bl-blur: 6px; --bl-sat: 1.6;
   --bl-select: rgb(60 66 84 / .12);
 }
 html.bmn-glass-lite body #lgtt .lgtt-btn.lgtt-round {
-  -webkit-backdrop-filter: blur(5px) saturate(var(--bl-sat)) !important; backdrop-filter: blur(5px) saturate(var(--bl-sat)) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(var(--bl-sat)) !important; backdrop-filter: blur(6px) saturate(var(--bl-sat)) !important;
 }
 
 /* ---------------------------------------------------------------- 4. comments: a solid sheet, not glass
@@ -217,3 +217,25 @@ html[data-bmn-theme="light"] body #lgtt .lgtt-over {
 }
 /* light pages: header title/subtitle were still the white-on-video ink */
 html[data-bmn-theme="light"] body #lgtt .lgtt-over .lgtt-over-h h2, html[data-bmn-theme="light"] body #lgtt .lgtt-over .lgtt-over-h .lgtt-over-t { color: #11141c !important; text-shadow: none !important; }
+
+/* ===== Light mode: controls that sit on video or on the profile cover are white glass with dark ink (they were dark or grey) ===== */
+html[data-bmn-theme="light"] body #lgtt .lgtt-top .lgtt-btn.lgtt-round,
+html[data-bmn-theme="light"] body #lgtt .lgtt-top .lgtt-chip,
+html[data-bmn-theme="light"] body #lgtt .lgtt-btn.lgtt-round.bmn-ctl-ov,
+html[data-bmn-theme="light"] body #lgtt #lgttProfHead .bp-cover-edit,
+html[data-bmn-theme="light"] body #lgtt #lgttProfBar .lgtt-btn.lgtt-round {
+  background: rgba(255, 255, 255, 0.86) !important; color: #10131c !important;
+  box-shadow: 0 0 0 1px rgba(20, 30, 60, 0.1), 0 6px 18px -8px rgba(20, 30, 60, 0.35) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.4) !important; backdrop-filter: blur(16px) saturate(1.4) !important;
+}
+html[data-bmn-theme="light"] body #lgtt .lgtt-top .lgtt-btn.lgtt-round .lgtt-ico,
+html[data-bmn-theme="light"] body #lgtt #lgttProfHead .bp-cover-edit .lgtt-ico,
+html[data-bmn-theme="light"] body #lgtt #lgttProfBar .lgtt-btn.lgtt-round .lgtt-ico { color: #10131c !important; }
+html[data-bmn-theme="light"] body #lgtt .lgtt-top .bmn-switch-personal span { color: #8a5a00 !important; }
+html[data-bmn-theme="light"] body #lgtt .lgtt-top .lgtt-chip.on { background: #fff !important; box-shadow: 0 0 0 1.5px rgba(255, 138, 61, 0.7), 0 6px 18px -8px rgba(20, 30, 60, 0.35) !important; }
+/* profile: the main "Edit profile" pill is white like the others (it was solid black) */
+html[data-bmn-theme="light"] body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-primary:not(.bp-shop):not(.lgtt-primary) {
+  background: #fff !important; color: #10131c !important; border: 1.5px solid rgba(20, 30, 60, 0.28) !important;
+  box-shadow: 0 6px 16px -8px rgba(20, 30, 60, 0.35) !important;
+}
+html[data-bmn-theme="light"] body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-primary:not(.bp-shop):not(.lgtt-primary) .lgtt-ico { color: #10131c !important; }

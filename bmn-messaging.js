@@ -758,7 +758,7 @@
         : S.filter === 'unread' ? '<div class="bm-empty"><strong>You’re all caught up</strong><p>No unread conversations.</p></div>'
         : S.filter === 'groups' ? '<div class="bm-empty"><div class="bm-empty-ic" aria-hidden="true">\u{1F465}</div><strong>No groups yet</strong><p>Create a group to chat with several people at once.</p><button type="button" class="bm-btn bm-primary" data-act="new-group">New group</button></div>'
         : S.filter === 'requests' || S.arch ? '<div class="bm-empty small"><p>Nothing here.</p></div>'
-        : (S.lastList ? '<div class="bm-empty"><div class="bm-empty-ic" aria-hidden="true">\u{1F4AC}</div><strong>No messages yet</strong><p>Start a conversation with someone from the community.</p><button type="button" class="bm-btn bm-primary" data-act="new">New message</button></div>'
+        : (S.lastList ? '<div class="bm-empty"><div class="bm-empty-ic" aria-hidden="true">\u{1F4AC}</div><strong>No messages yet</strong><p>Start a conversation with someone from the community.</p><button type="button" class="bm-btn bm-primary" data-act="new">New message</button><p class="bm-tip">Tip: use Share on any video to send it here, or ask the AI Companion for help.</p></div>'
                       : skelRows(6)));
       return;
     }
@@ -2346,39 +2346,10 @@
   /* Inbox shortcuts */
   function aiRailPaint() {
     if (!R.ai) return;
-    // Keep shortcuts and direct Companion access as native Inbox controls. The direct button
-    // must not depend on bmn-companion.js wrapping BMNRealInbox.open().
-    R.ai.innerHTML = '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aimenu" data-airail="menu" aria-haspopup="dialog" aria-label="AI shortcuts" title="AI shortcuts">' + IC.spark + '</button>'
-      + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aicompanion" data-airail="companion" aria-label="Chat with AI Companion" title="Chat with AI Companion">' + IC.user + '</button>';
-  }
-  function ensureAIRail() {
-    if (!R.root) return;
-    var target = D.getElementById('bmAi');
-    if (!target || !R.root.contains(target)) return;
-    R.ai = target;
-    if (!target.querySelector('[data-airail="menu"]')) aiRailPaint();
-    target.hidden = false;
-    target.style.display = 'flex';
+    R.ai.innerHTML = '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-aimenu" data-airail="menu" aria-haspopup="dialog" aria-label="AI shortcuts">' + IC.spark + '</button>';
   }
   function aiRailClick(e) { var b = e.target.closest('[data-airail]'); if (b) aiRailDo(b.dataset.airail); }
-  function openCompanionSafely() {
-    var attempts = 0;
-    function attempt() {
-      var companion = window.BMNCompanion;
-      if (companion && typeof companion.open === 'function') {
-        try { companion.open(); } catch (_) { toast('AI Companion could not be opened. Please try again.'); }
-        return;
-      }
-      if (++attempts < 25) setTimeout(attempt, 120);
-      else toast('AI Companion could not load. Please refresh BMN and try again.');
-    }
-    attempt();
-  }
   function aiRailDo(a) {
-    if (a === 'companion' || a === 'ask' || a === 'settings') {
-      openCompanionSafely();
-      return;
-    }
     if (a === 'menu') {
       sheet('AI shortcuts', [
         { label: 'Ask AI', icon: IC.spark, run: function () { aiRailDo('ask'); } },
@@ -2388,6 +2359,7 @@
       ]);
       return;
     }
+    if (a === 'ask' || a === 'settings') { if (window.BMNCompanion && window.BMNCompanion.open) { try { window.BMNCompanion.open(); } catch (_) {} } else toast('The AI Companion is not loaded yet.'); return; }
     if (a === 'unread') {
       var items = listItems().filter(function (it) { return it.unread > 0 && !(it.kind === 'dm' && it.id === meId()); }).sort(function (x, y) { return y.t - x.t; });
       if (!items.length) { toast('You have no unread conversations.'); return; }
@@ -2412,7 +2384,7 @@
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmSettings" aria-label="Messaging settings">' + IC.gear + '</button>'
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round" id="bmSelf" aria-label="Saved messages (message yourself)">' + IC.self + '</button>'
       + '<button type="button" class="bm-circle bm-glass lgtt-btn lgtt-round bm-accent" id="bmNew" aria-label="New message">' + IC.compose + '</button></header>'
-      + '<div class="bm-scroll" id="bmListScroll"><button type="button" class="bc-entry" data-bmn-companion-entry aria-label="Open AI Companion"><span class="bc-entry-ic">' + IC.spark + '</span><span class="bc-entry-t"><strong>AI Companion</strong><small>Chat with your AI companion</small></span></button><div class="bm-filter"><div class="bm-srow"><label class="bm-search bm-glass lgtt-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label><div class="bm-ai" id="bmAi" role="group" aria-label="AI shortcuts"></div></div>'
+      + '<div class="bm-scroll" id="bmListScroll"><div class="bm-filter"><div class="bm-srow"><label class="bm-search bm-glass lgtt-search">' + IC.search + '<input id="bmSearch" type="search" placeholder="Search messages or people" autocomplete="off" aria-label="Search messages or people"></label><div class="bm-ai" id="bmAi" role="group" aria-label="AI shortcuts"></div></div>'
       + '<div class="bm-chips bm-glass" id="bmChips" role="group" aria-label="Filter conversations"></div></div>'
       + '<div class="bm-rows" id="bmRows" role="list"></div><div id="bmPeople"></div></div></section>'
       + '<section class="bm-chat" id="bmChat" aria-label="Conversation" aria-hidden="true"><div class="bm-wall" id="bmWall" aria-hidden="true"></div>'
@@ -2491,13 +2463,7 @@
     R.aibtn.addEventListener('click', function () { AI.tray = !AI.tray; if (!AI.tray) AI.ask = false; aiCardPaint(); haptic('tap'); });
     R.aitray.addEventListener('click', aiTrayClick); R.aitray.addEventListener('submit', aiTrayForm);
     R.aitray.addEventListener('change', function (e) { if (e.target && e.target.dataset && e.target.dataset.ai === 'join') aiTrayClick(e); });
-    root.addEventListener('click', function (e) {
-      var entry = e.target.closest('[data-bmn-companion-entry]');
-      if (!entry) return;
-      e.preventDefault();
-      openCompanionSafely();
-    });
-    R.ai.addEventListener('click', aiRailClick); aiRailPaint(); ensureAIRail();
+    R.ai.addEventListener('click', aiRailClick); aiRailPaint();
     /* A picture that fails to load (expired link, deleted file) falls back to the clean initial, never a broken-image icon. */
     root.addEventListener('error', function (e) { var im = e.target; if (!im || im.tagName !== 'IMG' || !im.parentNode || !im.parentNode.classList || !im.parentNode.classList.contains('bm-av')) return; var av = im.parentNode, ini = av.dataset.ini || '?'; av.removeChild(im); av.insertBefore(D.createTextNode(ini), av.firstChild); }, true);
     R.msgs.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('failed')) { e.preventDefault(); retry(e.target.dataset.id); } });
@@ -2529,7 +2495,7 @@
   /* ---------- open / close (public) ---------- */
   function currentView() { var v = (D.getElementById('lgttStage') || {}).dataset; v = v && v.view || 'feed'; return v === 'discover' || v === 'profile' ? v : 'feed'; }
   function open(keepChat) {
-    build(); ensureAIRail();
+    build();
     var stage = D.getElementById('lgttStage');
     if (stage && R.root.parentNode !== stage) stage.appendChild(R.root);
     R.root.classList.add('open'); S.open = true; applyTheme();
@@ -2537,7 +2503,7 @@
     D.body.classList.add('bmn-real-inbox-open');
     try { window.LGTT && window.LGTT.resume && window.LGTT.resume(); } catch (_) {}
     if (!keepChat) { S.peer = null; S.gid = null; R.root.dataset.view = 'list'; R.chat.setAttribute('aria-hidden', 'true'); if (stage) stage.classList.remove('bmn-chat-open'); R.search.value = ''; S.query = ''; S.filter = 'all'; S.arch = false; R.people.innerHTML = ''; closeSheet(); closeCtx(); }
-    renderList(); ensureAIRail(); cacheShowList(); loadConversations(); setupRT(); paintNet();
+    renderList(); cacheShowList(); loadConversations(); setupRT(); paintNet();
   }
   function close(quiet) {
     var q = quiet === true;

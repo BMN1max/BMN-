@@ -532,3 +532,6 @@ html body #bmnMsg .bm-rows .bm-row:not(.bm-person) .bm-top time::after {
   transform: rotate(-45deg); opacity: .38;
 }
 html.bmn-reduced-motion body #bmnMsg .bm-rows .bm-row::before, html body #bmnMsg.bm-reduce .bm-rows .bm-row::before { transition: none; }
+
+/* getting-started tip in the empty inbox */
+#bmnMsg .bm-empty .bm-tip { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--bm-sub); max-width: 260px; opacity: .85; }

@@ -51,6 +51,17 @@ html.bmn-community-app body{overflow:hidden!important;background:#05070d!importa
 <link rel="apple-touch-icon" href="/bmn-icon-192.png">
 <meta name="description" content="BMN® — Nigerian digital creator, video editor and storyteller. Explore edits, creative work and official social links.">
 <meta name="color-scheme" content="dark light">
+<style id="bmn-early-splash-css">
+/* FIRST PAINT. This block and the splash element right below it sit before every stylesheet and script of the page, so the browser has a body
+   (and something to draw) after the first few KB instead of waiting for ~230 KB of CSS, three stylesheets and the synchronous scripts. Before this,
+   the first thing on an iPhone was a blank white page. The full splash styling further down is identical and simply takes over. */
+html,body{background:#070711}
+#bmnSplash{display:flex;position:fixed;inset:0;z-index:2147483647;align-items:center;justify-content:center;flex-direction:column;gap:22px;background:radial-gradient(80% 70% at 50% 38%,#17233f 0%,#090b16 60%,#03040a 100%)}
+#bmnSplash .sp-logo{position:relative;display:grid;place-items:center;width:112px;height:112px;border-radius:34px;background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 24px 80px rgba(65,125,255,.25)}
+#bmnSplash .sp-logo b{font:900 30px/1 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.08em;color:#fff}
+#bmnSplash .sp-tag{font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.78)}
+</style>
+<div id="bmnSplash" aria-hidden="true"><div class="sp-logo"><b>BMN</b></div><div class="sp-tag">BMN&reg; Community</div></div>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
 <link rel="preconnect" href="https://pjvaozadvtkvrrmjxcsa.supabase.co" crossorigin>
@@ -2137,6 +2148,9 @@ body.community-mode #bmnProfileV2.bmn-founder-profile .bmn-profile-menu{border-c
 <script src="/bmn-details.js" defer></script>
 <script src="/bmn-2fa.js" defer></script>
 <script src="/bmn-i18n.js"></script>
+<script src="/bmn-share.js" defer></script>
+<script src="/bmn-shop.js" defer></script>
+<script src="/bmn-lens.js" defer></script>
 <script src="/bmn-tour.js"></script>
 <link rel="stylesheet" href="/bmn-refract.css">
 <script src="/bmn-refract.js"></script>
@@ -2186,7 +2200,6 @@ html:root body #bmnSplash .sp-tag{position:relative;z-index:1}
 
 </head>
 <body>
-<div id="bmnSplash" aria-hidden="true"><div class="sp-logo"><b>BMN</b></div><div class="sp-tag">BMN&reg; Community</div></div>
 <canvas id="bmn-liquid-canvas" aria-hidden="true"></canvas>
 <div class="scene" aria-hidden="true"><div class="fluid f1"></div><div class="fluid f2"></div><div class="fluid f3"></div><div class="fluid f4"></div><div class="ribbon r1"></div><div class="ribbon r2"></div></div>
 <div class="scroll-progress" id="scrollProgress"></div>
@@ -5629,8 +5642,7 @@ async function downloadWatermarked(id){
   const base='bmn-'+handle.replace(/[^\w.-]/g,'')+'-'+String(id).slice(0,8);
   dlBusy=true;toast('Preparing download…',0);
   try{
-    const resp=await fetch(src,{mode:'cors'});if(!resp.ok)throw new Error('HTTP '+resp.status);
-    const blob=await resp.blob();
+    const blob=window.bmnFetchMediaBlob?await window.bmnFetchMediaBlob(src,base+(isVideo?'.mp4':'.jpg')):await (await fetch(src,{mode:'cors'})).blob();
     let out;
     if(isVideo)out=await watermarkVideo(blob,handle,p=>toast('Adding watermark… '+p+'%',0));
     else out=await watermarkImage(blob,handle);
@@ -5639,7 +5651,7 @@ async function downloadWatermarked(id){
   }catch(err){
     toastHide();
     try{ /* last resort: hand over the original file so the person is never left empty-handed */
-      const a=document.createElement('a');a.href=src;a.download=base+(isVideo?'.mp4':'.jpg');a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+      const a=document.createElement('a');a.href=(window.bmnMediaDownloadLink&&window.bmnMediaDownloadLink(src,base+(isVideo?'.mp4':'.jpg')))||src;a.target='_blank';a.download=base+(isVideo?'.mp4':'.jpg');a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
       toast('Saved the original — the watermark could not be added on this device.',3800);
     }catch(_){toast('Download failed. Check your connection and try again.',3600)}
   }finally{dlBusy=false}
@@ -5984,7 +5996,7 @@ html.lgtt-open body { overscroll-behavior: none; }
 .lgtt-wide { width: 100%; }
 .lgtt-primary { --bleed: 88,170,255; background: linear-gradient(135deg, rgba(70,150,255,.92), rgba(150,105,255,.92)); border-color: rgba(255,255,255,.42); }
 .lgtt-danger { --bleed: 255,59,92; background: linear-gradient(135deg, rgba(255,59,92,.9), rgba(255,92,138,.9)); border-color: rgba(255,255,255,.4); }
-.lgtt-is-like { --bleed: 255,45,111; } .lgtt-is-save { --bleed: 255,209,102; } .lgtt-is-cmt { --bleed: 89,241,230; } .lgtt-is-share { --bleed: 177,140,255; }
+.lgtt-is-like { --bleed: 255,45,111; } .lgtt-is-save { --bleed: 255,209,102; } .lgtt-is-cmt { --bleed: 89,241,230; } .lgtt-is-share { --bleed: 177,140,255; } .lgtt-is-sound { --bleed: 255,138,61; }
 .lgtt-is-like.on { color: #ff4d7d; background: linear-gradient(160deg, rgba(255,77,125,.3), rgba(255,77,125,.1)); border-color: rgba(255,120,160,.55); box-shadow: var(--lg-spec), 0 0 28px -2px rgba(255,45,111,.65), 0 2px 6px rgba(0,0,0,.28); }
 .lgtt-is-save.on { color: var(--lg-gold); background: linear-gradient(160deg, rgba(255,209,102,.3), rgba(255,209,102,.1)); border-color: rgba(255,220,140,.55); box-shadow: var(--lg-spec), 0 0 28px -2px rgba(255,209,102,.6); }
 .lgtt-pop .lgtt-ico { animation: lgttPop .55s var(--lg-spring); }
@@ -6147,7 +6159,7 @@ html.lgtt-open body { overscroll-behavior: none; }
 .lgtt-mute { position: absolute; right: 12px; top: calc(var(--lg-top-h, 130px) + 8px); z-index: 15; transition: top .55s var(--lg-spring-soft), transform .38s var(--lg-spring); }
 
 /* ---------- 1.9 Top bar: tabs + stories ---------- */
-.lgtt-top { position: absolute; left: 0; right: 0; top: 0; z-index: 20; padding: calc(var(--lg-safe-t) + 10px) 12px 6px; pointer-events: none; }
+.lgtt-top { position: absolute; left: 0; right: 0; top: 0; z-index: 20; padding: calc(var(--lg-safe-t) + 6px) 12px 6px; pointer-events: none; }
 .lgtt-top::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 150%; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,.28) 55%, transparent); pointer-events: none; }
 .lgtt-top > * { pointer-events: auto; }
 .lgtt-top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -6264,6 +6276,7 @@ html.lgtt-open body { overscroll-behavior: none; }
 .lgtt-share-people, .lgtt-share-channels { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; touch-action: pan-x; } .lgtt-share-people::-webkit-scrollbar, .lgtt-share-channels::-webkit-scrollbar { display: none; }
 .lgtt-person, .lgtt-chan { flex: none; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--lg-fg-2); text-align: center; transition: transform .4s var(--lg-spring); }
 .lgtt-person:active, .lgtt-chan:active { transform: scale(.88); }
+.lgtt-share-none { align-self: center; padding: 14px 4px; font-size: 13px; font-weight: 600; color: var(--lg-fg-2); opacity: .8; }
 .lgtt-person .lgtt-avatar { transition: box-shadow .3s, transform .4s var(--lg-spring); }
 .lgtt-person.sel .lgtt-avatar { box-shadow: 0 0 0 3px rgba(18,20,34,1), 0 0 0 5px var(--lg-cyan), 0 0 22px rgba(89,241,230,.6); transform: scale(1.06); }
 .lgtt-person.sel::after { content: "✓"; position: absolute; }
@@ -6536,6 +6549,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     <symbol id="lgi-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
     <symbol id="lgi-checks" viewBox="0 0 24 24"><polyline points="2 13 7 18 17 8"/><polyline points="12 17 13 18 22 8"/></symbol>
     <symbol id="lgi-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></symbol>
+    <symbol id="lgi-bag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
     <symbol id="lgi-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
     <symbol id="lgi-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
     <symbol id="lgi-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
@@ -7262,7 +7276,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
           act('comment', 'comment', countOf(p, 'comments'), 'lgtt-is-cmt', false, 'Comments') +
           act('save', 'bookmark', countOf(p, 'saves'), 'lgtt-is-save', saved, 'Save to favourites', true) +
           act('share', 'share', countOf(p, 'shares'), 'lgtt-is-share', false, 'Share') +
-          (u.me ? '' : act('repost', 'repeat', null, 'lgtt-is-repost', !!S.reposted[baseId(p.id)], 'Repost to your profile', true)) +
+          act('sound', 'music', null, 'lgtt-is-sound', false, 'Sound: use this video\u2019s original sound') +   /* Repost moved into the Share tray; Sound took its place */
           '<div class="lgtt-disc" aria-hidden="true">' + avatar(u) + '</div>' +
         '</div>' +
         '<div class="lgtt-prog" data-nodrag role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="lgtt-prog-track"><div class="lgtt-prog-fill"></div><div class="lgtt-prog-thumb"></div></div><span class="lgtt-prog-time">0:00</span></div>'; /* BMN front: real duration appears once the video reports it */
@@ -7276,7 +7290,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     function act(name, icon, count, cls, on, label, fillable) {
       return '<div class="lgtt-act"><button type="button" class="lgtt-btn lgtt-round lgtt-lg lgtt-act-btn ' + cls + (on ? ' on' : '') + '" data-act="' + name + '"' +
         (name === 'like' ? ' data-haptic="none"' : '') + ' aria-label="' + label + '"' + (fillable ? ' aria-pressed="' + (on ? 'true' : 'false') + '"' : '') + '>' + ico(icon) + '</button>' +
-        '<span class="lgtt-act-n' + (count == null ? ' is-word' : '') + '" data-n="' + name + '">' + (count == null ? ({ like: 'Like', comment: 'Comment', save: 'Save', share: 'Share', repost: 'Repost' }[name] || '') : fmt(count)) + '</span></div>'; /* BMN front: a word, not a dash, when no real counter exists */
+        '<span class="lgtt-act-n' + (count == null ? ' is-word' : '') + '" data-n="' + name + '">' + (count == null ? ({ like: 'Like', comment: 'Comment', save: 'Save', share: 'Share', sound: 'Sound', repost: 'Repost' }[name] || '') : fmt(count)) + '</span></div>'; /* BMN front: a word, not a dash, when no real counter exists */
     }
     /** Refresh counters/state of every slide that shows this post (clones share state). */
     function syncPost(b) {
@@ -7758,11 +7772,11 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
      --------------------------------------------------------------- */
   const postUrl = p => location.href.split('#')[0] + '#reel-' + baseId(p.id);
   const Share = (() => {
-    let post = null; const sel = new Set();
+    let post = null, people = [], peopleLoading = false; const sel = new Set();
     function render() {
       const u = userFor(post.u);
       R.ShareSub.textContent = '@' + u.handle + ' · ' + (post.cap || '').slice(0, 40);
-      R.SharePeople.innerHTML = Dm.chats().map(c => { const cu = userFor(c.u); return '<button type="button" class="lgtt-person' + (sel.has(c.id) ? ' sel' : '') + '" data-share-chat="' + c.id + '" aria-pressed="' + sel.has(c.id) + '">' + avatar(cu, 'lgtt-md') + '<span class="tick">' + ico('check') + '</span><span>' + esc(cu.name.split(' ')[0]) + '</span></button>'; }).join('');
+      R.SharePeople.innerHTML = people.length ? people.map(c => '<button type="button" class="lgtt-person' + (sel.has(c.id) ? ' sel' : '') + '" data-share-chat="' + esc(c.id) + '" aria-pressed="' + sel.has(c.id) + '"><span class="lgtt-avatar lgtt-md"><span class="lgtt-ini">' + esc((String(c.name).trim()[0] || 'B').toUpperCase()) + '</span>' + (c.avatar ? '<img class="lgtt-avatar-img" src="' + esc(c.avatar) + '" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.remove()">' : '') + '</span><span class="tick">' + ico('check') + '</span><span>' + esc(String(c.name).split(' ')[0]) + '</span></button>').join('') : '<span class="lgtt-share-none">' + (window.bmnSession ? (peopleLoading ? 'Loading friends\u2026' : 'Follow people to send them videos here') : 'Sign in to send videos to friends') + '</span>';
       const text = encodeURIComponent((post.cap || 'Check this out') + ' ' + postUrl(post));
       const ch = [
         ['link', 'Copy link', 'copy', '88,170,255'], ['wa', 'WhatsApp', 'comment', '61,220,132'], ['tg', 'Telegram', 'send', '88,170,255'], ['x', 'X', 'x', '255,255,255'], ['mail', 'Email', 'mail', '255,209,102']
@@ -7801,13 +7815,16 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         else if (a === 'report') { closeLayer(R.Share); Confirm.ask('Report this video?', 'We will review it against the community guidelines. You will not be identified.', 'Report', () => window.bmnReportReal(base), true); }
       });
     }
-    function send() {
-      const msg = $('#lgttShareMsg').value.trim(); let n = 0;
-      sel.forEach(id => { const c = Dm.chats().find(x => x.id === id); if (!c) return; c.msgs.push({ me: true, t: Date.now(), share: baseId(post.id), text: msg, seen: false }); n++; });
-      if (!n) return; S.sharedN[baseId(post.id)] = (S.sharedN[baseId(post.id)] || 0) + n; save(); Feed.syncPost(baseId(post.id));
-      haptic('success'); toast('Sent to ' + n + (n === 1 ? ' friend' : ' friends'), 'send'); closeLayer(R.Share); Dm.refresh();
+    async function send() {
+      const msg = $('#lgttShareMsg').value.trim(); const ids = Array.from(sel); if (!ids.length || !window.BMNShare) return;
+      const btn = R.ShareSend && R.ShareSend.querySelector('button'); if (btn) btn.disabled = true;
+      const r = await window.BMNShare.send(ids, { caption: post.cap, url: postUrl(post), note: msg });
+      if (btn) btn.disabled = false;
+      if (!r.sent) { toast('Could not send. Check your connection and try again.', 'info'); return; }
+      S.sharedN[baseId(post.id)] = (S.sharedN[baseId(post.id)] || 0) + r.sent; save(); Feed.syncPost(baseId(post.id));
+      haptic('success'); toast('Sent to ' + r.sent + (r.sent === 1 ? ' friend' : ' friends') + (r.failed ? ' · ' + r.failed + ' failed' : ''), 'send'); closeLayer(R.Share);
     }
-    return { bind, send, open(p) { post = p; sel.clear(); $('#lgttShareMsg').value = ''; render(); openLayer(R.Share, { kind: 'sheet' }); } };
+    return { bind, send, open(p) { post = p; sel.clear(); people = []; $('#lgttShareMsg').value = ''; peopleLoading = !!(window.bmnSession && window.BMNShare); render(); openLayer(R.Share, { kind: 'sheet' }); if (peopleLoading) window.BMNShare.people().then(r => { people = r.slice(0, 40); peopleLoading = false; if (post === p) render(); }).catch(() => { peopleLoading = false; if (post === p) render(); }); } };
   })();
 
   const Confirm = {
@@ -8204,7 +8221,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         (ownerProf ? '' : ('<div class="lgtt-stats bp-stats">' + [['Following', nFollowing], ['Followers', followers], ['Likes', nLikes]].map(st => '<button type="button" class="lgtt-stat" data-stat><b data-to="' + st[1] + '">' + (countAnim ? '0' : (Number.isFinite(Number(st[1])) && st[1] != null && Number(st[1]) >= 0 ? fmt(Number(st[1])) : '—')) + '</b><span>' + st[0] + '</span></button>').join('') + '</div>')) +
         '<div class="lgtt-prof-actions bp-actions">' + (u.me
           ? '<button type="button" class="lgtt-btn lgtt-pill bp-primary" data-act="edit-profile">' + ico('edit') + 'Edit profile</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="share-profile">' + ico('share') + 'Share profile</button>'
-          : '<button type="button" class="lgtt-btn lgtt-pill bp-primary' + (f ? '' : ' lgtt-primary') + '" data-act="follow" data-u="' + u.id + '">' + ico(f ? 'usercheck' : 'userplus') + (f ? 'Following' : 'Follow') + '</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="message" data-u="' + u.id + '">' + ico('mail') + 'Message</button>') +
+          : '<button type="button" class="lgtt-btn lgtt-pill bp-primary' + (f ? '' : ' lgtt-primary') + '" data-act="follow" data-u="' + u.id + '">' + ico(f ? 'usercheck' : 'userplus') + (f ? 'Following' : 'Follow') + '</button><button type="button" class="lgtt-btn lgtt-pill bp-secondary" data-act="message" data-u="' + u.id + '">' + ico('mail') + 'Message</button>')+ '<button type="button" class="lgtt-btn lgtt-pill bp-shop" data-act="open-shop" data-seller="' + (u.me ? '' : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(u.id || '')) ? u.id : '') + '" data-name="' + esc(u.name || u.handle || '') + '">' + ico('bag') + 'Shop</button>' +
           '<span class="bp-tools-label">Owner tools</span></div>';
       /* patch in place: the cover, the picture and every unchanged part keep their elements, so nothing flickers or reloads on a refresh */
       if (window.BMNMorph) window.BMNMorph.set(R.ProfHead, headHTML); else R.ProfHead.innerHTML = headHTML;
@@ -8557,6 +8574,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         case 'save': post && Feed.toggleSave(post); break;
         case 'share': post && Share.open(post); break;
         case 'repost': post && Feed.toggleRepost(post); break;
+        case 'sound': if (post && window.BMNShare) { const su = userFor(post.u); window.BMNShare.sound({ id: baseId(post.id), cap: post.cap, handle: su.handle, name: su.name, src: post.src }); } break;
         case 'follow': Feed.follow(a.dataset.u); break;
         case 'open-profile': Views.set('profile', a.dataset.u); break;
         case 'tag': Views.set('discover'); Discover.search('#' + a.dataset.tag); break;
@@ -8779,7 +8797,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       if(b.id==='bmnRefreshReports'){await loadReports();return}
       const reportId=b.dataset.reportStatus,action=b.dataset.removeReportedPost;
       if(reportId){const next=b.dataset.nextStatus;if(!['reviewing','action_taken','dismissed','pending'].includes(next))return;b.disabled=true;try{const {error}=await sb.from('content_reports').update({status:next}).eq('id',reportId);if(error)throw error;setStatus('Report status updated.');await loadReports()}catch(err){setStatus('Could not update report: '+(err.message||'permission error.'),true);b.disabled=false}return}
-      if(action){const reason=prompt('Enter a clear reason for removing this post:','Community guidelines violation');if(reason===null)return;if(!reason.trim()){setStatus('A removal reason is required.',true);return}b.disabled=true;try{const {data,error}=await sb.rpc('bmn_remove_post',{p_post_id:action,p_reason:reason.trim().slice(0,1000)});if(error)throw error;/* bmn_remove_post returns void; absence of an RPC error is the success confirmation. */setStatus('Post removed. Refreshing community feed.');await loadReports();if(typeof window.loadCommunityPosts==='function')await window.loadCommunityPosts()}catch(err){setStatus('Post removal was not completed: '+(err.message||'check owner permission and post-removal trigger.'),true);b.disabled=false}}
+      if(action){const reason=prompt('Enter a clear reason for removing this post:','Community guidelines violation');if(reason===null)return;if(!reason.trim()){setStatus('A removal reason is required.',true);return}b.disabled=true;try{const {data,error}=await sb.rpc('bmn_remove_post',{p_post_id:action,p_reason:reason.trim().slice(0,1000)});if(error)throw error;if(data!==true)throw new Error('The database did not confirm post removal.');setStatus('Post removed. Refreshing community feed.');await loadReports();if(typeof window.loadCommunityPosts==='function')await window.loadCommunityPosts()}catch(err){setStatus('Post removal was not completed: '+(err.message||'check owner permission and post-removal trigger.'),true);b.disabled=false}}
     });
     loadReports();
   }
@@ -10603,16 +10621,8 @@ async function tabReports(box){
 }
 window.bmnOwnerRemovePost=async function(postId,reason){
   if(!st.owner){toast('Owner only','lock');throw new Error('not owner')}
-  const c=sbc();if(!c)throw new Error('Not connected');
-  if(!postId)throw new Error('No post was selected.');
-  try{
-    const {error}=await c.rpc('bmn_remove_post',{p_post_id:String(postId),p_reason:String(reason||'').trim()||'Removed by BMN owner'});
-    if(error)throw error;
-    toast('Post removed','check');
-    try{window.loadCommunityPosts&&await window.loadCommunityPosts()}catch(_){}
-    try{if(typeof loadReports==='function')await loadReports()}catch(_){}
-    return true;
-  }catch(err){toast('Could not remove post: '+String(err&&err.message||err),'lock');throw err}
+  try{await callRpc('bmn_remove_post',{id:postId,text:reason||''});toast('Post removed','check');try{window.loadCommunityPosts&&window.loadCommunityPosts()}catch(_){}}
+  catch(err){toast('Backend refused: '+String(err&&err.message||err),'lock');throw err}
 };
 async function tabHistory(box){
   box.innerHTML='<p>Loading\u2026</p>';
@@ -10972,6 +10982,9 @@ window.bmnReportReal=function(postId){
 <style id="bmn-install-css">
 #bmnInstallChip{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 72px);z-index:26;padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(10,14,26,.45);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);color:#fff;font:600 12px/1 system-ui,-apple-system,sans-serif;box-shadow:inset 0 1px 0 rgba(255,255,255,.2);cursor:pointer;touch-action:manipulation}
 #bmnInstallChip:active{scale:.94}html.bmn-standalone #bmnInstallChip{display:none}
+/* only on the video feed: over the profile cover, Discover and other pages it covered their buttons */
+#lgttStage:has(.lgtt-v-feed[hidden]) #bmnInstallChip{display:none!important}
+html[data-bmn-theme="light"] #bmnInstallChip{background:rgba(255,255,255,.9);color:#10131c;border-color:rgba(20,30,60,.12);box-shadow:0 6px 18px -8px rgba(20,30,60,.35)}
 .bmn-sh ol.bmn-steps{margin:0 0 12px;padding:0;list-style:none;counter-reset:s}
 .bmn-sh ol.bmn-steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:10px 0;font-size:15px;line-height:1.35;border-bottom:1px solid rgba(255,255,255,.1)}
 .bmn-sh ol.bmn-steps li:last-child{border-bottom:0}
@@ -11347,88 +11360,32 @@ function enhanceCreate(){
 let encRaf=0;new MutationObserver(()=>{if(encRaf)return;encRaf=requestAnimationFrame(()=>{encRaf=0;if(document.getElementById('lgttCreateBody'))enhanceCreate()})}).observe(document.documentElement,{childList:true,subtree:true});
 
 /* ---- Save video to Photos/Gallery ---- */
+/* Videos are stored behind <api>/api/media/play?key=… (a redirect to a signed R2 URL). Reading that as a Blob needs CORS on the R2 bucket,
+   which is a storage setting. These helpers try the direct read first, then the API's own /file route (same app CORS as every other call),
+   and finally a plain /download link (no CORS needed; the browser saves the attachment). */
+window.bmnMediaParts=function(src){try{const u=new URL(src,location.href),k=u.searchParams.get('key');if(!/^uploads\//.test(k||'')||!/\/play$/.test(u.pathname))return null;return{key:k,prefix:u.origin+u.pathname.replace(/\/play$/,'')}}catch(_){return null}};
+window.bmnFetchMediaBlob=async function(src,name){
+  const get=async u=>{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw new Error('http '+r.status);return await r.blob()};
+  try{return await get(src)}catch(e1){const m=window.bmnMediaParts(src);if(!m)throw e1;return await get(m.prefix+'/file?key='+encodeURIComponent(m.key)+'&name='+encodeURIComponent(name||''))}
+};
+window.bmnMediaDownloadLink=function(src,name){const m=window.bmnMediaParts(src);return m?m.prefix+'/download?key='+encodeURIComponent(m.key)+'&name='+encodeURIComponent(name||''):null};
 let busy=false;
 window.bmnSaveVideo=async function(src,id){
   if(busy)return;busy=true;
   const name='bmn-video-'+String(id||'video').replace(/[^a-z0-9_-]/gi,'')+'.mp4';
-  toast('Preparing your video…','download');
-  try{
-    const raw=String(src||'');
-    if(!raw)throw new Error('No video source is available.');
-    const parsed=new URL(raw,location.href);
-    let key=parsed.searchParams.get('key')||'';
-    if(!key){
-      const match=parsed.pathname.match(/uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)/i);
-      if(match)key=match[0];
-    }
-    if(!/^uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)$/i.test(key))throw new Error('This post does not contain a downloadable BMN video file.');
-    const sessionResult=await window.bmnSupabase.auth.getSession();
-    const token=sessionResult?.data?.session?.access_token||window.bmnSession?.access_token;
-    if(!token)throw new Error('Sign in again to download this video.');
-    const downloadApiBase=String(window.BMN_API_BASE_URL||window.BMN_R2_API_URL||'').replace(/\/+$/,'');
-    if(!downloadApiBase)throw new Error('BMN video download service is not configured.');
-    const response=await fetch(downloadApiBase+'/api/media/download?key='+encodeURIComponent(key)+'&name='+encodeURIComponent(name),{headers:{Authorization:'Bearer '+token}});
-    if(!response.ok){let detail='Video download is temporarily unavailable.';try{const payload=await response.json();detail=payload.error||detail}catch(_){}throw new Error(detail)}
-    const blob=await response.blob();
-    if(!blob.size)throw new Error('The downloaded video file was empty.');
-    const file=new File([blob],name,{type:blob.type||'video/mp4'});
-    const canShare=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}));
-    if(canShare){
-      window.bmnSheet('<h2>Save video</h2><p>Your video is ready. Tap below, then choose <b>Save Video</b> to add it to your Photos.</p><div class="row"><button class="pri" data-s type="button">Save to Photos</button><button data-close type="button">Cancel</button></div><div class="note" id="bmnSaveNote" role="status" aria-live="polite"></div>',box=>{
-        box.querySelector('[data-s]').addEventListener('click',async()=>{try{await navigator.share({files:[file],title:'BMN video'});window.bmnCloseSheet()}catch(e){if(e&&e.name==='AbortError')return;const n=box.querySelector('#bmnSaveNote');if(n)n.textContent='Could not open the share sheet: '+(e.message||'')}})
-      });
-    }else{
-      const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-      toast('Video download started.','download');
-    }
-  }catch(e){toast(String(e&&e.message||'Video download failed.'),'info')}
-  finally{busy=false}
-};
-})();
-</script>
-<script id="bmn-video-download-standalone">
-(()=>{'use strict';
-/* Independent download registration: this must survive errors in the large Create enhancement script. */
-let downloading=false;
-window.bmnSaveVideo=async function(src,id){
- if(downloading)return;downloading=true;
- const tell=(message)=>{try{window.LGTT&&window.LGTT.toast&&window.LGTT.toast(message,'download')}catch(_){}};
- try{
-  const source=String(src||'').trim();if(!source)throw new Error('This post has no video URL.');
-  const parsed=new URL(source,location.href);
-  const name='bmn-video-'+String(id||'video').replace(/[^a-z0-9_-]/gi,'')+( /\.(mov|webm)$/i.test(parsed.pathname)?parsed.pathname.match(/\.(mov|webm)$/i)[0]:'.mp4');
-  tell('Preparing your video…');
-  let blob;
-  const match=parsed.pathname.match(/uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)/i);
-  const key=parsed.searchParams.get('key')||(match&&match[0])||'';
-  if(/^uploads\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:mp4|mov|webm)$/i.test(key)){
-   const client=window.bmnSupabase;if(!client)throw new Error('BMN sign-in is still connecting. Please retry in a moment.');
-   const {data,error}=await client.auth.getSession();if(error)throw error;
-   const token=data&&data.session&&data.session.access_token||window.bmnSession&&window.bmnSession.access_token;
-   if(!token)throw new Error('Sign in again to download this video.');
-   const api=String(window.BMN_API_BASE_URL||window.BMN_R2_API_URL||'https://bmn-r2-api-2026.onrender.com').replace(/\/+$/,'');
-   const response=await fetch(api+'/api/media/download?key='+encodeURIComponent(key)+'&name='+encodeURIComponent(name),{headers:{Authorization:'Bearer '+token}});
-   if(!response.ok){let message='The BMN video service could not retrieve this video.';try{const body=await response.json();message=body.error||message}catch(_){}throw new Error(message)}
-   blob=await response.blob();
-  }else{
-   const response=await fetch(source,{mode:'cors',credentials:'omit'});
-   if(!response.ok)throw new Error('The original video could not be retrieved. Please try again.');
-   blob=await response.blob();
-  }
-  if(!blob||!blob.size)throw new Error('The video file was empty.');
-  const file=new File([blob],name,{type:blob.type||'video/mp4'});
-  if(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]})){
-   await navigator.share({files:[file],title:'BMN video'});
-   tell('Video ready to save.');
-  }else{
-   const objectUrl=URL.createObjectURL(file),link=document.createElement('a');
-   link.href=objectUrl;link.download=name;link.style.display='none';document.body.appendChild(link);link.click();link.remove();
-   setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);tell('Video download started.');
-  }
- }catch(error){
-  if(error&&error.name==='AbortError')return;
-  tell(error&&error.message||'Video download failed. Please try again.');
- }finally{downloading=false}
+  toast('Preparing your video\u2026','download');
+  let file=null;
+  try{const b=await window.bmnFetchMediaBlob(src,name);file=new File([b],name,{type:b.type||'video/mp4'})}
+  catch(e){
+    /* the file could not be read here (the storage bucket may not allow this site to read it): let the browser save it from a download link instead */
+    busy=false;const dl=window.bmnMediaDownloadLink(src,name);
+    if(dl){const a=document.createElement('a');a.href=dl;a.target='_blank';a.rel='noopener';a.download=name;document.body.appendChild(a);a.click();a.remove();toast('Starting your download\u2026','download');return}
+    toast('This video can\u2019t be saved from here right now. Try again on a stronger connection.','info');return}
+  busy=false;
+  const canShare=!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[file]}));
+  if(!canShare||!window.bmnSheet){const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast('Video saved to your Downloads.','download');return}
+  window.bmnSheet('<h2>Save video</h2><p>Your video is ready. Tap below, then choose <b>Save Video</b> to add it to your Photos.</p><div class="row"><button class="pri" data-s type="button">Save to Photos</button><button data-close type="button">Cancel</button></div><div class="note" id="bmnSaveNote" role="status" aria-live="polite"></div>',box=>{
+    box.querySelector('[data-s]').addEventListener('click',async()=>{try{await navigator.share({files:[file],title:'BMN video'});window.bmnCloseSheet()}catch(e){if(e&&e.name==='AbortError')return;const n=box.querySelector('#bmnSaveNote');if(n)n.textContent='Could not open the share sheet: '+(e.message||'')}})});
 };
 })();
 </script>
@@ -11663,7 +11620,7 @@ html.bmn-ios body #lgtt .lgtt-dock-lens{border-radius:999px!important;border:.5p
 /* ---- Toolbar buttons: 44pt hit area, circular glass, springy press ---- */
 html.bmn-ios body #lgtt .lgtt-top .lgtt-btn,html.bmn-ios body #lgtt .lgtt-btn.lgtt-round{min-width:44px;min-height:44px;border:.5px solid var(--ios-stroke)!important;transition:transform .45s var(--ios-spring),background .2s}
 html.bmn-ios body #lgtt .lgtt-top .lgtt-btn:active,html.bmn-ios body #lgtt .lgtt-btn.lgtt-round:active{transform:scale(.92)}
-html.bmn-ios body #lgtt .lgtt-top{padding-top:max(env(safe-area-inset-top,0px),12px)}
+html.bmn-ios body #lgtt .lgtt-top{padding-top:max(calc(env(safe-area-inset-top,0px) - 4px),8px)}
 
 /* ---- Sheets: large radius, grabber, spring entrance, content-aware blur ---- */
 html.bmn-ios body #lgtt .lgtt-sheet,html.bmn-ios body .bmn-sh{border-radius:36px 36px 0 0!important;border:.5px solid var(--ios-stroke)!important;border-bottom:0!important;
@@ -12545,7 +12502,6 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
   },true);
 })();
 </script>
-<script src="/bmn-welcome.js" defer></script>
 <script src="/bmn-spotlight.js" defer></script>
 <!-- BMN front page, Spotlight and Settings layer (Dec 2026). Each file can be removed on its own to roll back. -->
 <link rel="stylesheet" href="/bmn-front.css">
