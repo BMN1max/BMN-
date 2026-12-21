@@ -1,6 +1,6 @@
 'use strict';
-/* Entry used by server.js. Safe by default: without RESEND_API_KEY, MAIL_FROM and TWO_FACTOR_SECRET the routes answer "not configured" and the guard lets everything through.
-   Env (Render):  TWO_FACTOR_SECRET (a long random string, 32+ characters), RESEND_API_KEY, MAIL_FROM   (see two-factor/README.md) */
+/* Entry used by server.js. Safe by default: without a mail key (BREVO_API_KEY or RESEND_API_KEY), MAIL_FROM and TWO_FACTOR_SECRET the routes answer "not configured" and the guard lets everything through.
+   Env (Render):  TWO_FACTOR_SECRET (a long random string, 32+ characters), BREVO_API_KEY or RESEND_API_KEY, MAIL_FROM   (see two-factor/README.md) */
 const { createMailer } = require('./mailer');
 const { createStore } = require('./store');
 const { createRouter, securityOf } = require('./router');
@@ -22,7 +22,7 @@ function createTwoFactor({ express, supabaseAdmin, requireUser, rateLimit, env =
       return res.status(403).json({ error: 'Enter your email code to continue.', code: 'two_factor_required' });
     });
   }
-  log.log?.(enabled ? '[2fa] two-step verification is available' : '[2fa] not configured (needs TWO_FACTOR_SECRET, RESEND_API_KEY, MAIL_FROM); it is OFF');
+  log.log?.(enabled ? '[2fa] two-step verification is available' : '[2fa] not configured (needs TWO_FACTOR_SECRET, MAIL_FROM and BREVO_API_KEY (or RESEND_API_KEY)); it is OFF');
   return { router, guard, enabled };
 }
 module.exports = { createTwoFactor };

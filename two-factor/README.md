@@ -16,11 +16,14 @@ Settings are stored in the person's Supabase **app_metadata.bmn_security** throu
 ## To switch it on (needs your approval; nothing here has been done for you)
 Render environment variable NAMES to add on the API service(s) (values are yours; never paste them in chat or into the repo):
 - `TWO_FACTOR_SECRET` – a long random string, 32+ characters
-- `RESEND_API_KEY` – API key of the email provider (Resend by default)
-- `MAIL_FROM` – a sender address on a domain you verified with that provider
-- optional `MAIL_API_URL` – only for another Resend-compatible provider
+- `BREVO_API_KEY` – API key from Brevo (brevo.com, free plan about 300 emails a day). **Works without owning a domain**: in Brevo add and verify ONE sender address (e.g. your Gmail) and use it as `MAIL_FROM`.
+- `MAIL_FROM` – the sender address (optionally `BMN <you@gmail.com>`): for Brevo the address you verified there
+- Alternative: `RESEND_API_KEY` instead of Brevo (Resend only delivers to other people once you own and verify a domain; without one it only emails the account owner)
+- optional `MAIL_PROVIDER` (`brevo` or `resend`, to force one when both keys exist) and `MAIL_API_URL` (only for tests or another compatible endpoint)
 
-Without all three the routes answer "not configured", the guard lets everything through, and the app shows "Not available yet".
+Render's free web services block SMTP ports, which is why this uses the providers' HTTPS APIs. Free-mail senders (Gmail) can land in spam folders at some providers: the code email says so on screen ("check spam"), and a real domain later removes the problem. Nothing here was tested against the real Brevo service (no key was available); the request format follows Brevo's published API and is covered by the tests with a fake mailbox.
+
+Without a mail key, `MAIL_FROM` and `TWO_FACTOR_SECRET` the routes answer "not configured", the guard lets everything through, and the app shows "Not available yet".
 Deploy order: API first (it must allow the `X-BMN-2FA` header), then the website files.
 
 ## What is and is NOT protected (please read)
