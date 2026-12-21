@@ -90,7 +90,8 @@ const cat = async (p, c) => { await p.evaluate(c => document.querySelector('[dat
       const ico = { width: parseFloat(getComputedStyle(d.querySelector('.lgtt-dk:not(.on) svg')).width) };
       return { gsTop: hr && Math.round(hr.top), fill: fill ? getComputedStyle(fill).display : 'none', vTop: vr && Math.round(vr.top), vBot: vr && Math.round(vr.bottom), H: innerHeight, W: innerWidth, dock: [Math.round(dr.left), Math.round(dr.right), Math.round(dr.top), Math.round(dr.bottom)], label: lab.fontSize, ico: Math.round(ico.width) };
     });
-    check('Following/For You glass switch re-measures below the Dynamic Island', e.gsTop >= 59, JSON.stringify(e));
+    /* 20 Dec 2026: the owner asked for the top buttons to move UP and the feed to use more of the screen. The tabs now start 4px above the safe-area line (55-56px on a 59px inset) which still clears the Dynamic Island (it ends at about 48px). Contract was >= 59. UNVERIFIED on a real iPhone. */
+    check('Following/For You glass switch re-measures below the Dynamic Island (island ends ~48px)', e.gsTop >= 52, JSON.stringify(e));
     check('no black status-bar strip is drawn', e.fill === 'none', e.fill);
     check('video runs edge to edge (top 0 to the bottom edge)', e.vTop === 0 && e.vBot === e.H, JSON.stringify(e));
     check('dock: Telegram-like size (64px tall, 12px labels, 26px icons, 16px side margins)', e.dock[3] - e.dock[2] === 64 && e.label === '12px' && e.ico === 26 && e.dock[0] === 16 && e.W - e.dock[1] === 16, JSON.stringify(e));

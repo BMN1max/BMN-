@@ -49,12 +49,12 @@ const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
 
   // T7: a step whose target is missing is skipped, not faked: hide the share button and walk
   await p.evaluate(() => BMNTour.reset()); await p.evaluate(() => BMNTour.start()); await sleep(600);
-  await p.evaluate(() => { document.querySelectorAll('#lgtt .lgtt-slide.is-active [data-act="repost"]').forEach(b => b.style.display = 'none'); });
+  await p.evaluate(() => { document.querySelectorAll('#lgtt .lgtt-slide.is-active [data-act="sound"]').forEach(b => b.style.display = 'none'); });
   const titles = [];
   for (let i = 0; i < 12; i++) { const b = await state(); if (!b) break; titles.push(b.title); if (!b.btns.includes('next')) break; await tap('next'); await sleep(500); }
-  check(T + 'T7: a hidden Repost button is skipped, not pointed at', !titles.includes('Repost to your profile') && titles.includes('Share and download'), titles.join(' > '));
+  check(T + 'T7: a hidden Sound button is skipped, not pointed at', !titles.includes('Use a video\u2019s sound') && titles.includes('Share and download'), titles.join(' > '));
   await tap('skip'); await sleep(400);
-  await p.evaluate(() => { document.querySelectorAll('#lgtt .lgtt-slide.is-active [data-act="repost"]').forEach(b => b.style.display = ''); });
+  await p.evaluate(() => { document.querySelectorAll('#lgtt .lgtt-slide.is-active [data-act="sound"]').forEach(b => b.style.display = ''); });
 
   // T8: translated: Spanish text appears in the card, and a spotlight step shows an arrow towards the dock
   await p.evaluate(() => { BMNI18n.set('es'); BMNTour.start(); }); await sleep(800);
