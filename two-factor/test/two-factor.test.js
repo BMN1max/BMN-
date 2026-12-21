@@ -24,7 +24,7 @@ function world({ user = {}, mailOn = true, mailFail = false, nowRef = { v: 1_800
     const req = { method, headers: { ...(auth ? { authorization: 'Bearer ' + jwt(sid) } : {}), 'user-agent': ua, ...headers }, body, ip: '203.0.113.9' }, res = fakeRes();
     await run(route.h, req, res); return res;
   }
-  const tf = createTwoFactor({ express: null, supabaseAdmin: null, requireUser, rateLimit: passthru, env: mailOn ? { TWO_FACTOR_SECRET: SECRET, RESEND_API_KEY: 'k', MAIL_FROM: 'a@b.c' } : {}, log: quiet, mailer, store, now });
+  const tf = createTwoFactor({ express: null, supabaseAdmin: null, requireUser, rateLimit: passthru, env: mailOn ? { TWO_FACTOR_SECRET: SECRET, BREVO_API_KEY: 'k', MAIL_FROM: 'a@b.c' } : {}, log: quiet, mailer, store, now });
   async function guarded(method, headers) { const res = fakeRes(); let reached = false; await run([tf.guard, (_q, _s) => { reached = true; res.json({ ok: true }); }], { method, headers: { authorization: 'Bearer ' + jwt('s1'), ...headers } }, res); return { res, reached }; }
   const lastCode = () => { const m = /Your code: (\d{6})/.exec(sent[sent.length - 1].text); return m && m[1]; };
   return { call, sent, state, nowRef, lastCode, guarded, tf };
@@ -71,6 +71,21 @@ async function turnOn(w) { const s = await w.call('POST', '/enable/start'); cons
     const e = codeEmail('login', '123456'); assert.match(e.subject, /123456/); assert.match(e.text, /Your code: 123456/); assert.match(e.html, /123456/);
     const a = alertEmail({ when: 'Sat', device: '<img onerror=1>', ip: '1.2.3.4' }); assert.ok(!a.html.includes('<img')); assert.match(a.text, /1\.2\.3\.4/);
     assert.equal(deviceLabel('Mozilla/5.0 (iPhone; CPU iPhone OS 17) AppleWebKit Safari/604'), 'iPhone or iPad · Safari');
+  });
+  await t('mailer (Brevo, no domain needed): api-key header, sender/to/textContent fields, parses "Name <addr>", beats Resend when both keys exist', async () => {
+    let seen; const f = async (u, o) => { seen = { u, o, b: JSON.parse(o.body) }; return { ok: true }; };
+    const m = createMailer({ env: { BREVO_API_KEY: 'BK', MAIL_FROM: 'BMN Security <me@gmail.com>' }, fetchImpl: f });
+    assert.equal(m.enabled, true); assert.equal(m.provider, 'brevo');
+    await m.send({ to: 'u@x.y', subject: 'S', text: 'T', html: '<b>H</b>' });
+    assert.equal(seen.u, 'https://api.brevo.com/v3/smtp/email'); assert.equal(seen.o.headers['api-key'], 'BK'); assert.equal(seen.o.headers.Authorization, undefined);
+    assert.deepEqual(seen.b.sender, { name: 'BMN Security', email: 'me@gmail.com' }); assert.deepEqual(seen.b.to, [{ email: 'u@x.y' }]);
+    assert.equal(seen.b.subject, 'S'); assert.equal(seen.b.textContent, 'T'); assert.equal(seen.b.htmlContent, '<b>H</b>');
+    const both = createMailer({ env: { BREVO_API_KEY: 'BK', RESEND_API_KEY: 'RK', MAIL_FROM: 'me@gmail.com' }, fetchImpl: f }); assert.equal(both.provider, 'brevo');
+    const forced = createMailer({ env: { BREVO_API_KEY: 'BK', RESEND_API_KEY: 'RK', MAIL_FROM: 'me@gmail.com', MAIL_PROVIDER: 'resend' }, fetchImpl: f }); assert.equal(forced.provider, 'resend');
+    assert.equal(createMailer({ env: { BREVO_API_KEY: 'BK', MAIL_FROM: 'not an address' }, fetchImpl: f }).enabled, false);
+    assert.equal(createMailer({ env: { MAIL_FROM: 'me@gmail.com' }, fetchImpl: f }).enabled, false);
+    const bad = createMailer({ env: { BREVO_API_KEY: 'BK', MAIL_FROM: 'me@gmail.com' }, fetchImpl: async () => ({ ok: false, status: 400, text: async () => 'sender not valid' }) });
+    await assert.rejects(bad.send({ to: 'u@x.y', subject: 's', text: 't' }), (e) => e.code === 'mail_failed' && /400/.test(e.message) && !/BK/.test(e.message));
   });
   await t('mailer: disabled without settings; posts JSON with a bearer key when configured; surfaces provider errors', async () => {
     assert.equal(createMailer({ env: {}, fetchImpl: async () => ({}) }).enabled, false);
