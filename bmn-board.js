@@ -598,7 +598,7 @@
 
   async function postMenu(pid) {
     var p = S.posts.get(pid); if (!p) return; var me = meId(), own = p.author_id === me, owner = false, items = [];
-    if (!own && me) { try { owner = (await rpc('pi_is_owner', { p_user: me })) === true; } catch (_) {} }
+    if (!own && me) { try { owner = (await rpc('bmn_board_is_owner', {})) === true; } catch (_) {} }
     if (own || owner) {
       if (own && Date.now() - new Date(p.created_at).getTime() < EDIT_MS && !p.deleted_at) items.push({ label: 'Edit post', icon: IC.pen, fn: function () { openComposer({ mode: 'edit', target: pid }); } });
       items.push({ label: 'Delete post', icon: IC.close, danger: true, fn: function () { confirmSheet('Delete this post?', 'It will be removed for everyone. Replies stay in the thread.', 'Delete', function () { removePost(pid); }); } });
