@@ -35,6 +35,48 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
 
   router.use(noStore);
 
+  async function isOwner(userId) {
+    const { data, error } = await supabaseAdmin.rpc('pi_is_owner', { p_user: userId });
+    if (error) throw error;
+    return data === true;
+  }
+
+  router.get('/features/manage', requireUser, readLimit, async (req, res) => {
+    try {
+      if (!await isOwner(me(req))) return res.status(403).json({ error: 'Owner access required.' });
+      const { data, error } = await supabaseAdmin.from('bmn_remote_features')
+        .select('feature_key,title,description,enabled,rollout_percent,config,updated_at')
+        .order('feature_key');
+      if (error) throw error;
+      return res.json({ features: data || [] });
+    } catch (e) { return fail(res, e, log, 'manage feature registry'); }
+  });
+
+  router.patch('/features/:key', requireUser, writeLimit, async (req, res) => {
+    const key = String(req.params.key || '');
+    if (!/^[a-z][a-z0-9_]{1,63}$/.test(key)) return res.status(400).json({ error: 'Invalid feature key.' });
+    const body = req.body || {}, patch = { updated_by: me(req), updated_at: new Date().toISOString() };
+    if (typeof body.enabled === 'boolean') patch.enabled = body.enabled;
+    if (body.rollout_percent !== undefined) {
+      const n = Number(body.rollout_percent);
+      if (!Number.isInteger(n) || n < 0 || n > 100) return res.status(400).json({ error: 'Rollout must be between 0 and 100.' });
+      patch.rollout_percent = n;
+    }
+    if (body.config !== undefined) {
+      if (!body.config || typeof body.config !== 'object' || Array.isArray(body.config)) return res.status(400).json({ error: 'Config must be an object.' });
+      patch.config = body.config;
+    }
+    if (Object.keys(patch).length === 2) return res.status(400).json({ error: 'Provide enabled, rollout_percent or config.' });
+    try {
+      if (!await isOwner(me(req))) return res.status(403).json({ error: 'Owner access required.' });
+      const { data, error } = await supabaseAdmin.from('bmn_remote_features')
+        .update(patch).eq('feature_key', key)
+        .select('feature_key,title,description,enabled,rollout_percent,config,updated_at').maybeSingle();
+      if (error) throw error;
+      return data ? res.json({ feature: data }) : res.status(404).json({ error: 'Feature not found.' });
+    } catch (e) { return fail(res, e, log, 'update feature flag'); }
+  });
+
   router.get('/features', requireUser, readLimit, async (req, res) => {
     try {
       const { data, error } = await supabaseAdmin.from('bmn_remote_features')
