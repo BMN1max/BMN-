@@ -49,26 +49,11 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
   });
 
   async function loadPoll(pollId, viewerId) {
-    const { data: poll, error: pollError } = await supabaseAdmin.from('bmn_polls')
-      .select('id,creator_id,post_id,question,allow_multiple,status,closes_at,created_at')
-      .eq('id', pollId).maybeSingle();
-    if (pollError) throw pollError;
-    if (!poll || (poll.status !== 'active' && poll.creator_id !== viewerId)) return null;
-    const [{ data: options, error: optionError }, { data: votes, error: voteError }] = await Promise.all([
-      supabaseAdmin.from('bmn_poll_options').select('id,label,position').eq('poll_id', pollId).order('position'),
-      supabaseAdmin.from('bmn_poll_votes').select('option_id,user_id').eq('poll_id', pollId)
-    ]);
-    if (optionError) throw optionError;
-    if (voteError) throw voteError;
-    const totals = new Map();
-    const voters = new Set();
-    const mine = [];
-    for (const v of votes || []) {
-      totals.set(v.option_id, (totals.get(v.option_id) || 0) + 1);
-      voters.add(v.user_id);
-      if (v.user_id === viewerId) mine.push(v.option_id);
-    }
-    return { ...poll, options: (options || []).map(o => ({ ...o, votes: totals.get(o.id) || 0 })), total_votes: voters.size, my_votes: mine };
+    const { data, error } = await supabaseAdmin.rpc('bmn_poll_summary', {
+      p_poll_id: pollId, p_viewer_id: viewerId
+    });
+    if (error) throw error;
+    return data || null;
   }
 
   router.post('/polls', requireUser, writeLimit, async (req, res) => {
