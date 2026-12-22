@@ -179,13 +179,21 @@
     need = Array.from(new Set(need));
     if (!need.length) return;
     await Promise.all(need.map(async function (key) {
-      try {
-        // New Board posts store storage: paths. Older posts may contain the
-        // same path without the prefix; normalize those for the shared resolver.
-        var ref = /^storage:/i.test(key) ? key : 'storage:' + key;
-        var url = window.resolveStorageUrl ? await window.resolveStorageUrl(ref) : '';
-        if (url) S.urls.set(key, url);
-      } catch (_) {}
+      var path = String(key).replace(/^storage:/i, '');
+      var url = '';
+      // Board records keep plain storage keys. Sign through the shared resolver,
+      // then fall back to the Supabase client directly if that helper is absent.
+      try { if (window.resolveStorageUrl) url = await window.resolveStorageUrl('storage:' + path); } catch (_) {}
+      if (!url) {
+        try {
+          var client = sb();
+          if (client && client.storage) {
+            var signed = await client.storage.from('community-media').createSignedUrl(path, 3600);
+            if (!signed.error && signed.data && signed.data.signedUrl) url = signed.data.signedUrl;
+          }
+        } catch (_) {}
+      }
+      if (url) S.urls.set(key, url);
     }));
   }
   // Load posts (plus what they quote or reply to) and everything needed to draw them.
@@ -646,6 +654,20 @@
   }
 
   /* ---------- composer (post, reply, quote, edit) ---------- */
+  var POST_PROMPTS = [
+    { title: 'New post', placeholder: "What's happening?" },
+    { title: 'Create a Buzz', placeholder: "What's the latest buzz?" },
+    { title: 'Make a Drop', placeholder: 'Got a quick drop? Share it.' },
+    { title: 'Start a Wave', placeholder: "What's the wave today?" },
+    { title: 'Share a Note', placeholder: 'Jot down a thought…' },
+    { title: 'Share a Take', placeholder: 'Got a hot take?' },
+    { title: 'Drop the Scoop', placeholder: 'Spill the good stuff…' },
+    { title: 'Start a Conversation', placeholder: "What's on your mind?" },
+    { title: 'Share an Update', placeholder: 'What should people know?' },
+    { title: 'Make Some Noise', placeholder: "What's making noise today?" },
+    { title: 'Say What's Up', placeholder: "What's new with you?" }
+  ];
+  var postPromptCursor = 0;
   function draftKey() { return 'bmn-board-draft:' + (meId() || 'anon'); }
   function getDraft() { try { return localStorage.getItem(draftKey()) || ''; } catch (_) { return ''; } }
   function setDraft(t) { try { if (t) localStorage.setItem(draftKey(), t); else localStorage.removeItem(draftKey()); } catch (_) {} }
@@ -654,12 +676,13 @@
     var target = o.target ? S.posts.get(o.target) : null; var c = S.comp = { mode: o.mode || 'post', target: o.target || null, files: [], busy: false, text: '' };
     if (c.mode === 'edit' && target) c.text = target.body; else if (c.mode === 'post') c.text = getDraft();
     var label = { post: 'Post', reply: 'Reply', quote: 'Post', edit: 'Save' }[c.mode];
+    var prompt = c.mode === 'post' ? POST_PROMPTS[postPromptCursor++ % POST_PROMPTS.length] : null;
     var ctx = '';
     if (c.mode === 'reply' && target) ctx = '<div class="bd-cx">Replying to <b>' + esc(handleOf(target.author_id) || nameOf(target.author_id)) + '</b></div><div class="bd-cxq">' + esc((target.body || 'Attachment').slice(0, 140)) + '</div>';
     if (c.mode === 'quote' && target) ctx = '<div class="bd-cxqq">' + quoteHTML(target.id) + '</div>';
     if (c.mode === 'edit') ctx = '<div class="bd-cx">Editing your post. You can edit for 24 hours after posting.</div>';
-    R.comp.innerHTML = '<div class="bd-ch"><button type="button" class="bd-ib" id="bdCX" aria-label="Close">' + IC.close + '</button><span class="bd-ct">' + ({ post: 'New post', reply: 'Reply', quote: 'Quote post', edit: 'Edit post' }[c.mode]) + '</span><button type="button" class="bd-btn" id="bdCS" disabled>' + label + '</button></div>'
-      + '<div class="bd-cb">' + ctx + '<div class="bd-cin">' + avatarHTML(meId(), 'sm').replace('<button', '<span').replace('</button>', '</span>') + '<textarea id="bdCT" rows="3" maxlength="' + MAX + '" placeholder="' + (c.mode === 'reply' ? 'Post your reply' : c.mode === 'quote' ? 'Add a comment' : 'What\'s happening?') + '" aria-label="Post text" enterkeyhint="enter"></textarea></div><div id="bdCF" class="bd-cf"></div><div id="bdCE" class="bd-ce" role="alert"></div></div>'
+    R.comp.innerHTML = '<div class="bd-ch"><button type="button" class="bd-ib" id="bdCX" aria-label="Close">' + IC.close + '</button><span class="bd-ct">' + (prompt ? prompt.title : ({ post: 'New post', reply: 'Reply', quote: 'Quote post', edit: 'Edit post' }[c.mode])) + '</span><button type="button" class="bd-btn" id="bdCS" disabled>' + label + '</button></div>'
+      + '<div class="bd-cb">' + ctx + '<div class="bd-cin">' + avatarHTML(meId(), 'sm').replace('<button', '<span').replace('</button>', '</span>') + '<textarea id="bdCT" rows="3" maxlength="' + MAX + '" placeholder="' + (c.mode === 'reply' ? 'Post your reply' : c.mode === 'quote' ? 'Add a comment' : 'What\'s happening?') + '" aria-label="Post text" enterkeyhint="enter"></textarea></div><div class="bd-prompt-row">' + (c.mode === 'post' ? '<button type="button" class="bd-prompt-next" id="bdPN">↻ Try another prompt</button>' : '') + '</div><div id="bdCF" class="bd-cf"></div><div id="bdCE" class="bd-ce" role="alert"></div></div>'
       + '<div class="bd-cbar">' + (c.mode === 'edit' ? '<span></span>' : '<button type="button" class="bd-ib" id="bdCP" aria-label="Add photos">' + IC.photo + '</button><button type="button" class="bd-ib" id="bdCV" aria-label="Add a video">' + IC.video + '</button>') + '<span class="bd-cc" id="bdCC"></span></div>'
       + '<input type="file" id="bdFI" accept="image/*" multiple hidden><input type="file" id="bdFV" accept="video/mp4,video/quicktime,video/webm" hidden>';
     R.comp.hidden = false; requestAnimationFrame(function () { R.comp.classList.add('show'); });
@@ -667,6 +690,11 @@
     ta.addEventListener('input', function () { c.text = ta.value; if (c.mode === 'post') setDraft(c.text); compUpdate(); autosize(ta); }); autosize(ta);
     setTimeout(function () { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (_) {} }, 260);
     $('#bdCX', R.comp).onclick = closeComposer; $('#bdCS', R.comp).onclick = submitComposer;
+    if ($('#bdPN', R.comp)) $('#bdPN', R.comp).onclick = function () {
+      prompt = POST_PROMPTS[postPromptCursor++ % POST_PROMPTS.length];
+      ta.placeholder = prompt.placeholder;
+      var title = $('.bd-ct', R.comp); if (title) title.textContent = prompt.title;
+    };
     if ($('#bdCP', R.comp)) { $('#bdCP', R.comp).onclick = function () { $('#bdFI', R.comp).click(); }; $('#bdCV', R.comp).onclick = function () { $('#bdFV', R.comp).click(); }; $('#bdFI', R.comp).onchange = function (e) { addFiles(e.target.files, 'image'); e.target.value = ''; }; $('#bdFV', R.comp).onchange = function (e) { addFiles(e.target.files, 'video'); e.target.value = ''; }; }
   }
   function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; }
@@ -728,7 +756,7 @@
           var ref = await window.uploadCommunityFile(up, f.type === 'video' ? 'posts' : 'board', function (pct) { f.state = (typeof pct === 'number' ? Math.round(pct) + '%' : 'Uploading…'); var st = $$('.bd-cfi .st', R.comp)[i]; if (st) st.textContent = f.state; });
           if (!ref) throw new Error('Upload failed. Please try again.'); f.ref = String(ref); f.w = w; f.h = h; f.state = 'Uploaded'; renderFiles();
         }
-        var it = { type: f.type, url: f.ref }; if (f.w && f.h) { it.w = f.w; it.h = f.h; } media.push(it);
+        var it = { type: f.type, url: String(f.ref).replace(/^storage:/i, '') }; if (f.w && f.h) { it.w = f.w; it.h = f.h; } media.push(it);
       }
       var args = { p_body: c.text.trim(), p_media: media }; if (c.mode === 'reply') args.p_parent = c.target; if (c.mode === 'quote') args.p_quote = c.target;
       var id = await rpc('board_create_post', args); if (c.mode === 'post') setDraft('');
