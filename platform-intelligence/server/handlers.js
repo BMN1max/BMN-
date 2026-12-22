@@ -8,7 +8,7 @@ const { activeRules } = require('./rules/defaults');
 const { isUuid, PiError } = require('./lib/util');
 
 const flagOn = (rt, k) => !rt.halted && !!rt.flags?.[k]?.enabled;
-const SUBJECTS = ['post', 'comment', 'message', 'profile'];
+const SUBJECTS = ['post', 'comment', 'message', 'profile', 'board_post'];
 
 function createHandlers({ store, provider = null, now = () => Date.now(), log = () => {} }) {
   let namesCache = { at: 0, list: [] };
@@ -22,7 +22,7 @@ function createHandlers({ store, provider = null, now = () => Date.now(), log = 
     const p = job.payload || {};
     if (!SUBJECTS.includes(p.subject_type) || !isUuid(p.subject_id)) throw new PiError('bad analyze_content payload', { status: 400, code: 'invalid' });
     if (p.subject_type === 'message' && !flagOn(rt, 'moderation_message_scanning')) return { skipped: 'message scanning is off' };
-    const subj = await store.rpc('pi_fetch_subject', { p_type: p.subject_type, p_id: p.subject_id });
+    const subj = p.subject_type === 'board_post'\n      ? await store.rpc('pi_fetch_board_subject', { p_id: p.subject_id })\n      : await store.rpc('pi_fetch_subject', { p_type: p.subject_type, p_id: p.subject_id });
     if (!subj || !subj.found) return { skipped: subj?.reason || 'subject not found' };
     const rules = activeRules(rt, 'moderation_rules');
     const source = p.source === 'user_report' ? 'user_report' : 'automated';
