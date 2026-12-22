@@ -38,13 +38,6 @@ BEGIN
 END;
 $$;
 
-CREATE TABLE IF NOT EXISTS public.bmn_board_ai_replies (
-  source_post_id uuid PRIMARY KEY REFERENCES public.board_posts(id) ON DELETE CASCADE,
-  reply_post_id uuid NOT NULL UNIQUE REFERENCES public.board_posts(id) ON DELETE CASCADE,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-ALTER TABLE public.bmn_board_ai_replies ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.bmn_board_ai_replies FROM anon, authenticated;
 REVOKE ALL ON FUNCTION public.bmn_board_ai_reply(uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.bmn_board_ai_reply(uuid,uuid,uuid,text) TO service_role;
 
