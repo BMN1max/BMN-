@@ -20,7 +20,7 @@ const { runProviderTest } = require('./provider-check');
 const { StorageError } = require('./errors');
 const { publicConfig } = require('./config');
 
-function createHandlers({ service, cfg, eligibility, store, getProvider, log = console }) {
+function createHandlers({ service, cfg, eligibility, store, getProvider, boardAi = null, log = console }) {
   const lastTest = { at: 0 };
   const storageFail = (e) => {
     if (e instanceof StorageError) {
@@ -65,6 +65,20 @@ function createHandlers({ service, cfg, eligibility, store, getProvider, log = c
         return { status: 200, body: { user_id: target, status } };
       } catch (e) { if (e instanceof CompanionError) throw e; throw storageFail(e); }
     },
+    async boardMention(userId, rawBody) {
+      if (!boardAi) throw new CompanionError('not_ready', 503, 'BMN Board AI is not available yet.');
+      const id = rawBody && String(rawBody.post_id || '');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) throw new CompanionError('invalid_request', 400, 'A valid Board post is required.');
+      try { return { status: 200, body: await boardAi.mention(userId, id) }; }
+      catch (e) { throw new CompanionError('board_ai_error', 400, e.message || 'BMN AI could not reply.'); }
+    },
+    async boardPublish(userId, rawBody) {
+      if (!boardAi) throw new CompanionError('not_ready', 503, 'BMN Board AI is not available yet.');
+      const body = String(rawBody && rawBody.body || '').trim();
+      if (!body || body.length > 500) throw new CompanionError('invalid_request', 400, 'Write a Board post of 1–500 characters.');
+      try { return { status: 200, body: await boardAi.publish(userId, body) }; }
+      catch (e) { throw new CompanionError('board_ai_error', 400, e.message || 'BMN AI could not publish.'); }
+    },
     async chat(userId, rawBody) {
       const input = parseChatBody(rawBody, cfg);
       const r = await service.reply(userId, input);
@@ -94,9 +108,9 @@ function createHandlers({ service, cfg, eligibility, store, getProvider, log = c
   };
 }
 
-function createRouter({ express, requireUser, rateLimit, service, cfg, eligibility, store, getProvider, log = console }) {
+function createRouter({ express, requireUser, rateLimit, service, cfg, eligibility, store, getProvider, boardAi = null, log = console }) {
   const router = express.Router();
-  const handlers = createHandlers({ service, cfg, eligibility, store, getProvider, log });
+  const handlers = createHandlers({ service, cfg, eligibility, store, getProvider, boardAi, log });
   // A broad per-address ceiling in front of the per-member limits (the per-member limits live in the conversation service).
   if (rateLimit) router.use(rateLimit({ windowMs: 60000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited', message: 'Too many requests. Slow down.' } }));
   router.use(requireUser);
@@ -130,6 +144,8 @@ function createRouter({ express, requireUser, rateLimit, service, cfg, eligibili
   router.get('/owner/eligibility', run((id) => handlers.listEligibility(id), 'owner'));
   router.post('/owner/eligibility', run((id, req) => handlers.setEligibility(id, req.body), 'owner'));
   router.get('/history', run((id, req) => handlers.history(id, req.query)));
+  router.post('/board/mention', rateLimit ? rateLimit({ windowMs: 60000, limit: 12, standardHeaders: true, legacyHeaders: false }) : (_q,_s,n)=>n(), run((id, req) => handlers.boardMention(id, req.body)));
+  router.post('/owner/board/post', run((id, req) => handlers.boardPublish(id, req.body), 'owner'));
   router.post('/chat', run((id, req) => handlers.chat(id, req.body)));
   router.get('/conversations', run((id, req) => handlers.conversations(id, req.query)));
   router.delete('/conversations/:id', run((id, req) => handlers.removeConversation(id, req.params.id)));
