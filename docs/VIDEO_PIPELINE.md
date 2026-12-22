@@ -30,7 +30,7 @@ is only offered to the uploader; it is signed, 5 minutes, `attachment`.
 1. **Supabase** → SQL Editor → run `supabase/migrations/20261109090000_media_assets.sql`.
 2. **R2 bucket CORS** (required for HLS in Chromium/hls.js; without it the player just falls back to MP4):
    ```json
-   [{"AllowedOrigins":["https://bmnng.vercel.app"],
+   [{"AllowedOrigins":["https://bmn.us.mw","https://bmnng.vercel.app"],
      "AllowedMethods":["GET","HEAD","PUT"],
      "AllowedHeaders":["*"],
      "ExposeHeaders":["Content-Length","Content-Range","Accept-Ranges","ETag"],
