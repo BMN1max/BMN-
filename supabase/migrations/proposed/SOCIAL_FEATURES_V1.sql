@@ -89,6 +89,65 @@ create unique index if not exists bmn_collab_pending_unique
 create index if not exists bmn_collab_invitee_idx on public.bmn_collaboration_invites(invitee_id, status, created_at desc);
 create index if not exists bmn_collab_inviter_idx on public.bmn_collaboration_invites(inviter_id, status, created_at desc);
 
+-- Atomic voting: serializes votes per poll, validates options, and replaces a member's previous choice.
+create or replace function public.bmn_cast_poll_vote(
+  p_poll_id uuid,
+  p_user_id uuid,
+  p_option_ids uuid[]
+) returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $
+declare
+  v_poll public.bmn_polls%rowtype;
+  v_count integer;
+  v_unique_count integer;
+begin
+  if p_user_id is null or p_poll_id is null or p_option_ids is null
+     or cardinality(p_option_ids) < 1 or cardinality(p_option_ids) > 10 then
+    raise exception 'Invalid vote.' using errcode = '22023';
+  end if;
+
+  select * into v_poll
+  from public.bmn_polls
+  where id = p_poll_id
+  for update;
+
+  if not found or v_poll.status <> 'active'
+     or (v_poll.closes_at is not null and v_poll.closes_at <= now()) then
+    raise exception 'Poll is closed.' using errcode = 'P0001';
+  end if;
+
+  select count(distinct x), count(*)
+    into v_unique_count, v_count
+  from unnest(p_option_ids) as x;
+
+  if v_unique_count <> v_count then
+    raise exception 'Duplicate options are not allowed.' using errcode = '22023';
+  end if;
+  if not v_poll.allow_multiple and v_count <> 1 then
+    raise exception 'Choose one option for this poll.' using errcode = '22023';
+  end if;
+
+  select count(*) into v_count
+  from public.bmn_poll_options
+  where poll_id = p_poll_id and id = any(p_option_ids);
+
+  if v_count <> cardinality(p_option_ids) then
+    raise exception 'An option does not belong to this poll.' using errcode = '22023';
+  end if;
+
+  delete from public.bmn_poll_votes
+  where poll_id = p_poll_id and user_id = p_user_id;
+
+  insert into public.bmn_poll_votes (poll_id, option_id, user_id)
+  select p_poll_id, x, p_user_id from unnest(p_option_ids) as x;
+
+  return jsonb_build_object('ok', true);
+end;
+$;
+
 -- Exposed tables always have RLS. Sensitive writes are performed only by the authenticated
 -- Render API using its server-only service key; the browser receives no direct write grants.
 alter table public.bmn_remote_features enable row level security;
@@ -106,6 +165,8 @@ grant select on public.bmn_polls, public.bmn_poll_options, public.bmn_close_frie
 grant select on public.bmn_polls, public.bmn_poll_options to anon;
 grant all on public.bmn_remote_features, public.bmn_polls, public.bmn_poll_options,
   public.bmn_poll_votes, public.bmn_close_friends, public.bmn_collaboration_invites to service_role;
+revoke all on function public.bmn_cast_poll_vote(uuid, uuid, uuid[]) from public, anon, authenticated;
+grant execute on function public.bmn_cast_poll_vote(uuid, uuid, uuid[]) to service_role;
 
 drop policy if exists bmn_polls_read_active_or_own on public.bmn_polls;
 create policy bmn_polls_read_active_or_own on public.bmn_polls
