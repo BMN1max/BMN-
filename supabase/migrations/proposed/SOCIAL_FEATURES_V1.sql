@@ -17,6 +17,13 @@ create table if not exists public.bmn_remote_features (
   updated_at timestamptz not null default now()
 );
 
+insert into public.bmn_remote_features (feature_key, title, description, enabled)
+values
+  ('polls', 'Community Polls', 'Create polls and let members vote.', false),
+  ('close_friends', 'Close Friends', 'Share stories with a private circle.', false),
+  ('creator_collaborations', 'Creator Collaborations', 'Invite another creator to collaborate.', false)
+on conflict (feature_key) do nothing;
+
 create table if not exists public.bmn_polls (
   id uuid primary key default gen_random_uuid(),
   creator_id uuid not null references auth.users(id) on delete cascade,
@@ -117,6 +124,11 @@ drop policy if exists bmn_close_friends_read_participants on public.bmn_close_fr
 create policy bmn_close_friends_read_participants on public.bmn_close_friends
   for select to authenticated
   using (owner_id = (select auth.uid()) or friend_id = (select auth.uid()));
+
+-- Extend the allowed story audiences without changing existing rows.
+alter table public.bmn_stories drop constraint if exists bmn_stories_audience_check;
+alter table public.bmn_stories add constraint bmn_stories_audience_check
+  check (audience = any (array['public'::text, 'followers'::text, 'private'::text, 'close_friends'::text]));
 
 -- Extend existing story privacy so Close Friends audience is enforceable by the database.
 drop policy if exists stories_select on public.bmn_stories;
