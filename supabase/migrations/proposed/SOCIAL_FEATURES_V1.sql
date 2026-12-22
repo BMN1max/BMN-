@@ -98,7 +98,7 @@ create or replace function public.bmn_cast_poll_vote(
 language plpgsql
 security invoker
 set search_path = pg_catalog, public
-as $
+as $$
 declare
   v_poll public.bmn_polls%rowtype;
   v_count integer;
@@ -146,7 +146,7 @@ begin
 
   return jsonb_build_object('ok', true);
 end;
-$;
+$$;
 
 -- Efficient poll summary: aggregate vote counts in Postgres rather than transferring every vote row.
 create or replace function public.bmn_poll_summary(
@@ -156,7 +156,7 @@ create or replace function public.bmn_poll_summary(
 language sql
 security invoker
 set search_path = pg_catalog, public
-as $
+as $$
   with poll_row as (
     select id, creator_id, post_id, question, allow_multiple, status, closes_at, created_at
     from public.bmn_polls
@@ -189,7 +189,7 @@ as $
     'my_votes', coalesce((select jsonb_agg(v.option_id) from vote_rows v where v.user_id = p_viewer_id), '[]'::jsonb)
   )
   from poll_row p;
-$;
+$$;
 
 -- Exposed tables always have RLS. Sensitive writes are performed only by the authenticated
 -- Render API using its server-only service key; the browser receives no direct write grants.
