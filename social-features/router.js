@@ -153,7 +153,7 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
       if (targetError) throw targetError;
       if (!target) return res.status(404).json({ error: 'Member not found.' });
       const { data: blocked, error: blockError } = await supabaseAdmin.from('user_blocks')
-        .select('user_id').or('and(user_id.eq.' + ownerId + ',target_id.eq.' + friendId + '),and(user_id.eq.' + friendId + ',target_id.eq.' + ownerId + ')').limit(1);
+        .select('user_id').or('and(user_id.eq.' + ownerId + ',target_id.eq.' + friendId + '),and(user_id.eq.' + friendId + ',target_id.eq.' + ownerId + ')').eq('kind', 'block').limit(1);
       if (blockError) throw blockError;
       if (blocked?.length) return res.status(409).json({ error: 'Close Friends cannot include a blocked member.' });
       const { error } = await supabaseAdmin.from('bmn_close_friends').upsert({ owner_id: ownerId, friend_id: friendId }, { onConflict: 'owner_id,friend_id', ignoreDuplicates: true });
