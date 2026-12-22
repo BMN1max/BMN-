@@ -287,8 +287,14 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
   router.patch('/profile-visits/settings', requireUser, writeLimit, async (req,res) => {
     const show = req.body?.show_visitors, record = req.body?.allow_visit_recording;
     if (typeof show !== 'boolean' || typeof record !== 'boolean') return res.status(400).json({ error:'Both privacy settings must be boolean.' });
-    try { const { data,error } = await supabaseAdmin.from('bmn_profile_visit_settings').upsert({ user_id:me(req),show_visitors:show,allow_visit_recording:record,updated_at:new Date().toISOString() }).select('show_visitors,allow_visit_recording').single();
-      if (error) throw error; return res.json({ settings:data });
+    try {
+      const { data,error } = await supabaseAdmin.from('bmn_profile_visit_settings').upsert({ user_id:me(req),show_visitors:show,allow_visit_recording:record,updated_at:new Date().toISOString() }).select('show_visitors,allow_visit_recording').single();
+      if (error) throw error;
+      if (!record) {
+        const { error: cleanupError } = await supabaseAdmin.from('bmn_profile_visits').delete().eq('visitor_id',me(req));
+        if (cleanupError) throw cleanupError;
+      }
+      return res.json({ settings:data });
     } catch(e) { return fail(res,e,log,'update profile visit settings'); }
   });
   router.post('/profile-visits/:profileId', requireUser, writeLimit, async (req,res) => {
