@@ -40,3 +40,5 @@ The main index has not been changed. The API and schema make these features avai
 2. Apply it to the BMN Supabase project and verify RLS/advisors.
 3. Merge this branch and deploy the Render API.
 4. Integrate the existing BMN interfaces with these endpoints; do not claim the features are live before this step.
+
+Feature config is returned to signed-in members, so store only public, non-secret presentation settings in config. Never store API keys, credentials, private moderation rules, or personal data in the remote feature registry.
