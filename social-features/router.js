@@ -256,6 +256,104 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
     } catch (e) { return fail(res, e, log, 'respond to collaboration invitation'); }
   });
 
+  // Anonymous Questions: sender identity is stored privately for abuse handling but never returned to the recipient API.
+  router.post('/questions/:recipientId', requireUser, writeLimit, async (req, res) => {
+    const recipientId = req.params.recipientId, senderId = me(req), question = cleanText(req.body?.question, 1000);
+    if (!validId(recipientId) || recipientId === senderId || question.length < 1) return res.status(400).json({ error: 'Write a question for a valid member.' });
+    try {
+      const { data: recipient, error: profileError } = await supabaseAdmin.from('profiles').select('id').eq('id', recipientId).maybeSingle();
+      if (profileError) throw profileError; if (!recipient) return res.status(404).json({ error: 'Member not found.' });
+      const { data: blocked, error: blockError } = await supabaseAdmin.from('user_blocks').select('user_id')
+        .or('and(user_id.eq.' + senderId + ',target_id.eq.' + recipientId + '),and(user_id.eq.' + recipientId + ',target_id.eq.' + senderId + ')').eq('kind','block').limit(1);
+      if (blockError) throw blockError; if (blocked?.length) return res.status(403).json({ error: 'You cannot send a question to this member.' });
+      const { data, error } = await supabaseAdmin.from('bmn_anonymous_questions').insert({ recipient_id: recipientId, sender_id: senderId, question }).select('id,question,status,created_at').single();
+      if (error) throw error; return res.status(201).json({ question: data });
+    } catch (e) { return fail(res, e, log, 'send anonymous question'); }
+  });
+  router.get('/questions/inbox', requireUser, readLimit, async (req, res) => {
+    try { const { data, error } = await supabaseAdmin.from('bmn_anonymous_questions').select('id,question,answer,status,answered_at,created_at').eq('recipient_id',me(req)).neq('status','deleted').order('created_at',{ascending:false}).limit(100);
+      if (error) throw error; return res.json({ questions: data || [] });
+    } catch (e) { return fail(res, e, log, 'read anonymous question inbox'); }
+  });
+  router.patch('/questions/:id/answer', requireUser, writeLimit, async (req, res) => {
+    if (!validId(req.params.id)) return res.status(400).json({ error: 'Invalid question.' });
+    const answer = cleanText(req.body?.answer,3000); if (!answer) return res.status(400).json({ error: 'Write an answer first.' });
+    try { const { data, error } = await supabaseAdmin.from('bmn_anonymous_questions').update({ answer,status:'answered',answered_at:new Date().toISOString() }).eq('id',req.params.id).eq('recipient_id',me(req)).eq('status','open').select('id,question,answer,status,answered_at').maybeSingle();
+      if (error) throw error; return data ? res.json({ question:data }) : res.status(404).json({ error:'Open question not found.' });
+    } catch (e) { return fail(res, e, log, 'answer anonymous question'); }
+  });
+
+  // Profile visit tracking is strictly opt-in on both sides.
+  router.patch('/profile-visits/settings', requireUser, writeLimit, async (req,res) => {
+    const show = req.body?.show_visitors, record = req.body?.allow_visit_recording;
+    if (typeof show !== 'boolean' || typeof record !== 'boolean') return res.status(400).json({ error:'Both privacy settings must be boolean.' });
+    try { const { data,error } = await supabaseAdmin.from('bmn_profile_visit_settings').upsert({ user_id:me(req),show_visitors:show,allow_visit_recording:record,updated_at:new Date().toISOString() }).select('show_visitors,allow_visit_recording').single();
+      if (error) throw error; return res.json({ settings:data });
+    } catch(e) { return fail(res,e,log,'update profile visit settings'); }
+  });
+  router.post('/profile-visits/:profileId', requireUser, writeLimit, async (req,res) => {
+    const profileId=req.params.profileId, visitorId=me(req); if(!validId(profileId)) return res.status(400).json({error:'Invalid profile.'});
+    if(profileId===visitorId) return res.json({recorded:false});
+    try {
+      const [{data:ownerSettings,error:ownerError},{data:visitorSettings,error:visitorError}] = await Promise.all([
+        supabaseAdmin.from('bmn_profile_visit_settings').select('allow_visit_recording').eq('user_id',profileId).maybeSingle(),
+        supabaseAdmin.from('bmn_profile_visit_settings').select('allow_visit_recording').eq('user_id',visitorId).maybeSingle()
+      ]); if(ownerError) throw ownerError; if(visitorError) throw visitorError;
+      if(ownerSettings?.allow_visit_recording===true && visitorSettings?.allow_visit_recording===true) {
+        const {error}=await supabaseAdmin.from('bmn_profile_visits').upsert({profile_id:profileId,visitor_id:visitorId,last_visited_at:new Date().toISOString(),visit_count:1},{onConflict:'profile_id,visitor_id',ignoreDuplicates:true});
+        if(error && error.code!=='23505') throw error;
+        const {data:old,error:oldError}=await supabaseAdmin.from('bmn_profile_visits').select('visit_count').eq('profile_id',profileId).eq('visitor_id',visitorId).maybeSingle();
+        if(oldError) throw oldError; if(old) { const {error:updateError}=await supabaseAdmin.from('bmn_profile_visits').update({last_visited_at:new Date().toISOString(),visit_count:old.visit_count+1}).eq('profile_id',profileId).eq('visitor_id',visitorId); if(updateError) throw updateError; }
+        return res.json({recorded:true});
+      } return res.json({recorded:false});
+    } catch(e) { return fail(res,e,log,'record profile visit'); }
+  });
+  router.get('/profile-visits', requireUser, readLimit, async (req,res) => {
+    try { const {data:settings,error:settingsError}=await supabaseAdmin.from('bmn_profile_visit_settings').select('show_visitors').eq('user_id',me(req)).maybeSingle();
+      if(settingsError) throw settingsError; if(settings?.show_visitors!==true) return res.json({visitors:[],enabled:false});
+      const {data:visits,error}=await supabaseAdmin.from('bmn_profile_visits').select('visitor_id,last_visited_at,visit_count').eq('profile_id',me(req)).order('last_visited_at',{ascending:false}).limit(100);
+      if(error) throw error; const ids=(visits||[]).map(v=>v.visitor_id); let profiles=[];
+      if(ids.length){const result=await supabaseAdmin.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);if(result.error)throw result.error;profiles=result.data||[];}
+      const byId=new Map(profiles.map(p=>[p.id,p])); return res.json({visitors:(visits||[]).map(v=>({...byId.get(v.visitor_id),last_visited_at:v.last_visited_at,visit_count:v.visit_count})).filter(v=>v.id),enabled:true});
+    } catch(e) { return fail(res,e,log,'read profile visitors'); }
+  });
+
+  // Profile highlights: only pin posts owned by the profile owner, with six slots.
+  router.get('/highlights/:userId', requireUser, readLimit, async (req,res) => {
+    if(!validId(req.params.userId)) return res.status(400).json({error:'Invalid profile.'});
+    try { const {data,error}=await supabaseAdmin.from('bmn_profile_highlights').select('post_id,position,created_at').eq('user_id',req.params.userId).order('position');
+      if(error) throw error; return res.json({highlights:data||[]});
+    } catch(e) { return fail(res,e,log,'read profile highlights'); }
+  });
+  router.put('/highlights/:postId', requireUser, writeLimit, async (req,res) => {
+    const postId=req.params.postId, userId=me(req), position=Number(req.body?.position);
+    if(!validId(postId)||!Number.isInteger(position)||position<0||position>5) return res.status(400).json({error:'Choose a valid post and highlight position (0–5).'});
+    try { const {data:post,error:postError}=await supabaseAdmin.from('posts').select('id,user_id').eq('id',postId).maybeSingle();
+      if(postError) throw postError; if(!post||post.user_id!==userId) return res.status(403).json({error:'You can only highlight your own posts.'});
+      const {error:deleteError}=await supabaseAdmin.from('bmn_profile_highlights').delete().eq('user_id',userId).eq('position',position); if(deleteError) throw deleteError;
+      const {data,error}=await supabaseAdmin.from('bmn_profile_highlights').upsert({user_id:userId,post_id:postId,position},{onConflict:'user_id,post_id'}).select('post_id,position').single();
+      if(error) throw error; return res.json({highlight:data});
+    } catch(e) { return fail(res,e,log,'add profile highlight'); }
+  });
+  router.delete('/highlights/:postId', requireUser, writeLimit, async (req,res) => {
+    if(!validId(req.params.postId)) return res.status(400).json({error:'Invalid post.'});
+    try { const {error}=await supabaseAdmin.from('bmn_profile_highlights').delete().eq('user_id',me(req)).eq('post_id',req.params.postId);
+      if(error) throw error; return res.json({ok:true});
+    } catch(e) { return fail(res,e,log,'remove profile highlight'); }
+  });
+
+  // Mutual follows are derived from the existing follows table; no duplicate social graph is stored.
+  router.get('/mutual-friends/:userId', requireUser, readLimit, async (req,res) => {
+    const targetId=req.params.userId, viewerId=me(req); if(!validId(targetId)) return res.status(400).json({error:'Invalid member.'});
+    try { const [{data:a,error:ea},{data:b,error:eb}]=await Promise.all([
+      supabaseAdmin.from('follows').select('following_id').eq('follower_id',viewerId),
+      supabaseAdmin.from('follows').select('following_id').eq('follower_id',targetId)
+    ]); if(ea) throw ea; if(eb) throw eb;
+      const set=new Set((a||[]).map(x=>x.following_id)); const ids=(b||[]).map(x=>x.following_id).filter(id=>set.has(id)).slice(0,100);
+      let profiles=[]; if(ids.length){const result=await supabaseAdmin.from('profiles').select('id,username,display_name,avatar_url').in('id',ids);if(result.error)throw result.error;profiles=result.data||[];}
+      return res.json({mutual_friends:profiles,total:ids.length});
+    } catch(e) { return fail(res,e,log,'list mutual friends'); }
+  });
   return router;
 }
 module.exports = { createRouter, validatePollInput, rolloutBucket, validId };
