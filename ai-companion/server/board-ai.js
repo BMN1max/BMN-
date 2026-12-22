@@ -39,7 +39,14 @@ function createBoardAi({ supabaseAdmin, provider, cfg, botUsername = 'bmnteam', 
       .select('body,created_at,author_id')
       .or('id.eq.' + rootId + ',root_id.eq.' + rootId).is('deleted_at', null).order('created_at', { ascending: true }).limit(15);
     if (threadError) throw threadError;
-    const context = (thread || []).map(p => '@' + (p.profiles?.username || 'member') + ': ' + (p.body || '')).join('\n');
+    const authors = Array.from(new Set((thread || []).map(p => p.author_id).filter(Boolean)));
+    const handles = {};
+    if (authors.length) {
+      const { data: people, error: peopleError } = await supabaseAdmin.from('profiles').select('id,username,display_name').in('id', authors);
+      if (peopleError) throw peopleError;
+      (people || []).forEach(p => { handles[p.id] = p.username || p.display_name || 'member'; });
+    }
+    const context = (thread || []).map(p => '@' + (handles[p.author_id] || 'member') + ': ' + (p.body || '')).join('\n');
     const body = await generate(source.body, context);
     const { data: replyId, error: saveError } = await supabaseAdmin.rpc('bmn_board_ai_reply', {
       p_requester: actorId, p_source: source.id, p_bot: await profileId(), p_body: body
