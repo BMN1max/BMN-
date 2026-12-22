@@ -354,6 +354,66 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
       return res.json({mutual_friends:profiles,total:ids.length});
     } catch(e) { return fail(res,e,log,'list mutual friends'); }
   });
+  // Scheduled posts are queued here; publishing requires the separate Render worker.
+  router.post('/scheduled-posts', requireUser, writeLimit, async (req,res) => {
+    const caption=cleanText(req.body?.caption,5000), mediaRef=cleanText(req.body?.media_ref,1000), mediaType=req.body?.media_type|| (mediaRef?'video':'text'), publishAt=Date.parse(req.body?.publish_at||'');
+    if(!Number.isFinite(publishAt)||publishAt<=Date.now()) return res.status(400).json({error:'Choose a future publishing time.'});
+    if(!['image','video','text'].includes(mediaType)||(!caption&&!mediaRef)) return res.status(400).json({error:'Add a caption or valid media reference.'});
+    try { const {data,error}=await supabaseAdmin.from('bmn_scheduled_posts').insert({creator_id:me(req),caption,media_ref:mediaRef||null,media_type:mediaType,publish_at:new Date(publishAt).toISOString()}).select('id,caption,media_ref,media_type,publish_at,status,created_at').single();
+      if(error) throw error; return res.status(201).json({scheduled_post:data});
+    } catch(e) { return fail(res,e,log,'schedule post'); }
+  });
+  router.get('/scheduled-posts', requireUser, readLimit, async (req,res) => {
+    try { const {data,error}=await supabaseAdmin.from('bmn_scheduled_posts').select('id,caption,media_ref,media_type,publish_at,status,last_error,created_at').eq('creator_id',me(req)).order('publish_at').limit(100);
+      if(error) throw error; return res.json({scheduled_posts:data||[]});
+    } catch(e) { return fail(res,e,log,'list scheduled posts'); }
+  });
+  router.delete('/scheduled-posts/:id', requireUser, writeLimit, async (req,res) => {
+    if(!validId(req.params.id)) return res.status(400).json({error:'Invalid scheduled post.'});
+    try { const {data,error}=await supabaseAdmin.from('bmn_scheduled_posts').update({status:'cancelled',updated_at:new Date().toISOString()}).eq('id',req.params.id).eq('creator_id',me(req)).eq('status','scheduled').select('id,status').maybeSingle();
+      if(error) throw error; return data?res.json({scheduled_post:data}):res.status(404).json({error:'Scheduled post not found or already processing.'});
+    } catch(e) { return fail(res,e,log,'cancel scheduled post'); }
+  });
+
+  // Community challenges: creator-owned challenge creation and member joining.
+  router.post('/challenges', requireUser, writeLimit, async (req,res) => {
+    const title=cleanText(req.body?.title,100), description=cleanText(req.body?.description,2000), starts=Date.parse(req.body?.starts_at||''), ends=Date.parse(req.body?.ends_at||'');
+    if(title.length<3||!Number.isFinite(starts)||!Number.isFinite(ends)||ends<=starts||ends<=Date.now()) return res.status(400).json({error:'Provide a title and valid future challenge dates.'});
+    try { const {data,error}=await supabaseAdmin.from('bmn_challenges').insert({creator_id:me(req),title,description,starts_at:new Date(starts).toISOString(),ends_at:new Date(ends).toISOString(),status:'draft'}).select('id,title,description,starts_at,ends_at,status,created_at').single();
+      if(error) throw error; return res.status(201).json({challenge:data});
+    } catch(e) { return fail(res,e,log,'create challenge'); }
+  });
+  router.get('/challenges', requireUser, readLimit, async (_req,res) => {
+    try { const {data,error}=await supabaseAdmin.from('bmn_challenges').select('id,creator_id,title,description,starts_at,ends_at,status,created_at').in('status',['active','completed']).order('starts_at',{ascending:false}).limit(100);
+      if(error) throw error; return res.json({challenges:data||[]});
+    } catch(e) { return fail(res,e,log,'list challenges'); }
+  });
+  router.post('/challenges/:id/join', requireUser, writeLimit, async (req,res) => {
+    if(!validId(req.params.id)) return res.status(400).json({error:'Invalid challenge.'});
+    try { const {data:challenge,error:challengeError}=await supabaseAdmin.from('bmn_challenges').select('id,status,starts_at,ends_at').eq('id',req.params.id).maybeSingle();
+      if(challengeError) throw challengeError; if(!challenge||challenge.status!=='active'||Date.parse(challenge.ends_at)<=Date.now()) return res.status(409).json({error:'This challenge is not accepting entries.'});
+      const {data,error}=await supabaseAdmin.from('bmn_challenge_entries').upsert({challenge_id:req.params.id,user_id:me(req)},{onConflict:'challenge_id,user_id',ignoreDuplicates:true}).select('challenge_id,user_id,status,joined_at').maybeSingle();
+      if(error) throw error; return res.status(201).json({entry:data||{challenge_id:req.params.id,status:'joined'}});
+    } catch(e) { return fail(res,e,log,'join challenge'); }
+  });
+
+  router.get('/achievements', requireUser, readLimit, async (req,res) => {
+    try { const {data,error}=await supabaseAdmin.from('bmn_user_achievements').select('achievement_key,awarded_at,source,bmn_achievement_catalog(title,description,icon_key,points)').eq('user_id',me(req)).order('awarded_at',{ascending:false}).limit(100);
+      if(error) throw error; return res.json({achievements:data||[]});
+    } catch(e) { return fail(res,e,log,'list achievements'); }
+  });
+  router.get('/creator-tiers/:creatorId', requireUser, readLimit, async (req,res) => {
+    if(!validId(req.params.creatorId)) return res.status(400).json({error:'Invalid creator.'});
+    try { const {data,error}=await supabaseAdmin.from('bmn_creator_subscription_tiers').select('id,creator_id,name,description,price_minor,currency,interval').eq('creator_id',req.params.creatorId).eq('active',true).order('price_minor');
+      if(error) throw error; return res.json({tiers:data||[]});
+    } catch(e) { return fail(res,e,log,'list creator subscription tiers'); }
+  });
+  router.get('/posts/:postId/translations', requireUser, readLimit, async (req,res) => {
+    if(!validId(req.params.postId)) return res.status(400).json({error:'Invalid post.'});
+    try { const {data,error}=await supabaseAdmin.from('bmn_post_translations').select('target_language,translated_caption,source_language,created_at').eq('post_id',req.params.postId).order('target_language');
+      if(error) throw error; return res.json({translations:data||[]});
+    } catch(e) { return fail(res,e,log,'read post translations'); }
+  });
   return router;
 }
 module.exports = { createRouter, validatePollInput, rolloutBucket, validId };
