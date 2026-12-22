@@ -1,46 +1,40 @@
-# BMN Social Features API (proposed)
+# BMN Social Features — development package
 
-This branch adds backend foundations for four member-facing capabilities:
+Development-only backend work. Do not merge or apply migrations until reviewed and approved.
 
-- Community Polls — create polls attached to a member's own post or standalone, support single/multiple choice, change a vote, and read aggregate results.
-- Close Friends — manage a private list and use it as a story audience. The proposed database migration adds the close_friends story audience and enforces membership in the story SELECT policy.
-- Creator Collaboration Invitations — invite another member to a post and accept or decline. This is the invitation workflow foundation; shared-author publishing still requires a later posts-schema and frontend integration.
-- Remote Feature Registry — server-managed feature switches and percentage rollouts. New feature rows are inserted disabled by default.
+## V1 foundations
+- Community polls and aggregate voting.
+- Close Friends list and story-audience policy.
+- Creator collaboration invitations (not shared-author publishing).
+- Owner-controlled remote feature flags and percentage rollouts.
 
-## API
+## V2 foundations
+- Anonymous Questions: sender ID is stored for abuse controls but omitted from recipient-facing API responses.
+- Profile Visitors: tracking requires both profile owner and visitor to opt in; opting out deletes the visitor's stored visit records.
+- Scheduled Posts: API creates, lists and cancels scheduled records. A Render worker is still required to publish them.
+- Community Challenges: create, list and join challenge records. Submission review and challenge ranking are not yet implemented.
+- Post Translation: storage and read API only; translation generation/provider integration is not implemented.
+- Creator Milestones: storage only; trusted metric collection and awarding rules are not implemented.
+- Mutual Friends: derived from existing follows data; no duplicate social graph is created.
+- Creator Subscriptions: tier and entitlement records only; payment checkout, provider webhooks, refunds and entitlement enforcement are not implemented.
+- BMN Achievements: catalog and awarded-achievement records/read API; automatic award rules are not implemented.
+- Profile Highlights: add, list and remove a member's own posts from six profile slots.
 
-Mounted at /api/social on the Render Community API:
+## API base
+All endpoints are mounted under /api/social and use the existing authenticated API plus two-factor guard.
 
-- GET /features (enabled features for the signed-in member)
-- GET /features/manage (owner only)
-- PATCH /features/:key (owner only; remote enable/disable and rollout controls)
-- POST /polls
-- GET /polls/:id
-- POST /polls/:id/vote
-- GET /close-friends
-- PUT /close-friends/:userId
-- DELETE /close-friends/:userId
-- GET /collaborations
-- POST /collaborations
-- POST /collaborations/:id/respond
+## Feature registry
+Feature rows are disabled by default. The main website currently does not contain a generic remote-feature loader, so adding a registry row does not automatically render a button or screen. A frontend script must load and render the feature UI. This branch intentionally has not changed index.html.
 
-All routes require a valid BMN session. Writes are behind the existing two-factor guard and API rate limits. Database access uses the server-only Supabase service client; the service-role key is never sent to the browser.
-
-## Database migration
-
-supabase/migrations/proposed/SOCIAL_FEATURES_V1.sql is a proposal only. It has not been applied to Supabase. It creates the feature registry, poll tables, Close Friends membership, collaboration invitations, RLS policies, and a server-only atomic vote RPC.
-
-Polls and options are publicly readable only while active; poll votes, collaboration invitations, and feature configuration are not directly readable or writable by browser roles. Close Friends membership is visible only to the list owner and the included member. The API caps lists at 500 members and blocks adding accounts involved in a block relationship. Story audience enforcement is performed by RLS.
-
-## Important frontend limitation
-
-The main index has not been changed. The API and schema make these features available to the app, but members will not see new buttons, poll composers, Close Friends selectors, or collaboration screens until the frontend is connected. The feature registry can remotely enable compatible UI once the app has a feature loader.
+## Database
+- SOCIAL_FEATURES_V1.sql and SOCIAL_FEATURES_V2.sql are proposed migrations only; neither has been applied to Supabase.
+- Matching .down.sql files are rollback proposals.
+- Browser roles receive no direct grants on the new V2 tables; the authenticated Render API uses its server-only service role.
 
 ## Activation checklist
-
-1. Review and approve the proposed SQL migration.
-2. Apply it to the BMN Supabase project and verify RLS/advisors.
-3. Merge this branch and deploy the Render API.
-4. Integrate the existing BMN interfaces with these endpoints; do not claim the features are live before this step.
-
-Feature config is returned to signed-in members, so store only public, non-secret presentation settings in config. Never store API keys, credentials, private moderation rules, or personal data in the remote feature registry.
+1. Review the SQL migrations and rollback scripts.
+2. Apply approved migrations to Supabase.
+3. Merge the API branch and deploy the Render API.
+4. Add/enable the frontend loader and feature-specific UI.
+5. Add the scheduled publishing worker, payment-provider integration, translation provider, and trusted achievement/milestone jobs before enabling those features.
+6. Test with separate member accounts, including privacy and block cases.
