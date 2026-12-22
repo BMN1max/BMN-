@@ -22,7 +22,7 @@ const corsOrigin = (origin, callback) => {
 
 app.set('trust proxy', 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'POST', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'Stripe-Signature', 'X-BMN-Device', 'X-BMN-2FA'] }));
+app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization', 'Stripe-Signature', 'X-BMN-Device', 'X-BMN-2FA'] }));
 
 // Stripe webhook must receive the exact raw body for signature verification.
 app.post('/api/stripe/webhook', express.raw({ type: 'application/json', limit: '1mb' }), async (req, res) => {
@@ -148,7 +148,7 @@ try {
 // and the remote feature registry. Database migration remains proposed until explicitly approved.
 try {
   const socialFeatures = createSocialFeatures({ express, supabaseAdmin, requireUser, rateLimit });
-  app.use('/api/social', socialFeatures.router);
+  app.use('/api/social', twoFactorGuard, socialFeatures.router);
 } catch (error) {
   console.error('Social Features were not mounted:', error.message);
 }
