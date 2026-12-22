@@ -26,7 +26,8 @@ function createCompanion({ express, supabaseAdmin, requireUser, rateLimit, env =
   // Built only when the owner runs the connectivity test (never at startup), so the test also works while COMPANION_ENABLED is off.
   let testProvider = null;
   const getProvider = () => (Array.isArray(provider) ? provider[0] : provider) || testProvider || (testProvider = createProvider(cfg, { fetchImpl }));   // the owner test checks the primary provider only
-  const router = express ? createRouter({ express, requireUser, rateLimit, service, cfg, eligibility, store, getProvider, log }) : null;
+  const boardAi = supabaseAdmin && provider ? require('./board-ai').createBoardAi({ supabaseAdmin, provider, cfg }) : null;
+  const router = express ? createRouter({ express, requireUser, rateLimit, service, cfg, eligibility, store, getProvider, boardAi, log }) : null;
 
   if (!cfg.enabled) log.log?.('[companion] OFF (set COMPANION_ENABLED=true to turn it on)');
   else if (!cfg.configured) log.log?.('[companion] enabled but NOT configured: ' + cfg.problems.join('; '));
