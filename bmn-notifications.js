@@ -15,7 +15,7 @@
   var reduceMotion = function () { return safe(function () { return matchMedia('(prefers-reduced-motion: reduce)').matches; }, false); };
   var PAGE = 40;
 
-  var st = { uid: null, rows: [], ids: {}, actors: {}, unread: 0, loaded: false, loading: false, more: false, error: null, channel: null, poll: 0, panel: null, prefs: null, started: false, banner: null, bannerT: 0, lastSync: 0 };
+  var st = { uid: null, rows: [], ids: {}, actors: {}, unread: 0, loaded: false, loading: false, more: false, error: null, channel: null, poll: 0, panel: null, prefs: null, started: false, banner: null, bannerT: 0, lastSync: 0, entryReminderPending: false, entryReminderChecking: false };
 
   /* ------------------------------------------------------------------ copy and visuals */
   var VERB = { like: 'liked your post', repost: 'reposted your post', comment: 'commented on your post', follow: 'started following you', message: 'sent you a private message' };
@@ -152,13 +152,13 @@
   }
 
   /* ------------------------------------------------------------------ in-app banner (one at a time, never stacked) */
-  function banner(row) {
+  function banner(row, reminder) {
     if (document.hidden || (st.panel && st.panel.isConnected)) return;
     var inbox = $('#bmnMsg.open, #bmnRealInbox.open'); if (row.type === 'message' && inbox) return;   // the thread itself is already on screen
     hideBanner(true);
     var b = document.createElement('div'); b.setAttribute('role', 'button'); b.tabIndex = 0; b.className = 'bmnn-banner bmn-glassy'; b.setAttribute('aria-live', 'polite');
     var g = { type: row.type, rows: [row], actors: row.actor_id ? [row.actor_id] : [] };
-    b.innerHTML = '<i class="bmnn-b-sheen" aria-hidden="true"></i>' + avatarHTML(row.actor_id, row.type) + '<span class="bmnn-b-txt">' + groupText(g) + '</span><span class="bmnn-b-time">now</span>';
+    b.innerHTML = '<i class="bmnn-b-sheen" aria-hidden="true"></i>' + avatarHTML(row.actor_id, row.type) + '<span class="bmnn-b-txt">' + groupText(g) + '</span><span class="bmnn-b-time">' + (reminder ? 'unread' : 'now') + '</span>';
     // same material as every other BMN glass card on iPhone (the shared engine picks these attributes up); Android keeps the light CSS glass
     if (window.__bmnGlassTier && window.__bmnGlassTier !== 'lite') { b.classList.add('bmn-surface'); b.setAttribute('data-bmn-material', 'card'); b.setAttribute('data-bmn-tone', document.documentElement.getAttribute('data-bmn-theme') === 'light' ? 'light' : 'dark'); }
     (document.getElementById('lgtt') || document.body).appendChild(b); st.banner = b;   // in the community app only #lgtt is displayed, so a body-level banner would be invisible
@@ -429,17 +429,32 @@
   }
 
   /* ------------------------------------------------------------------ lifecycle */
+  async function remindUnread() {
+    var uid = st.uid, c = sb();
+    if (!st.entryReminderPending || !uid || !c || document.hidden || st.entryReminderChecking) return;
+    st.entryReminderChecking = true;
+    try {
+      var r = await c.from('notifications').select('id,user_id,actor_id,type,post_id,comment_id,message,data,read,created_at')
+        .eq('user_id', uid).eq('read', false).order('created_at', { ascending: false }).limit(1);
+      if (r.error) throw r.error;
+      if (st.uid !== uid || document.hidden) return;
+      st.entryReminderPending = false;
+      var row = r.data && r.data[0];
+      if (row) { await fetchActors([row.actor_id]); if (st.uid === uid && !document.hidden) banner(row, true); }
+    } catch (_) { /* keep the reminder pending; the next app return can retry */ }
+    finally { st.entryReminderChecking = false; }
+  }
   function start() {
     var uid = uidNow(); if (!uid || !sb()) return;
     if (st.uid === uid && st.started) return;
-    reset(); st.uid = uid; st.started = true;
-    refreshCount(); loadPrefs().then(syncPush).then(scheduleAsk); subscribe();
+    reset(); st.uid = uid; st.started = true; st.entryReminderPending = true;
+    refreshCount(); remindUnread(); loadPrefs().then(syncPush).then(scheduleAsk); subscribe();
     var pend = location.hash; if (/^#(notifications|profile-)/.test(pend)) setTimeout(function () { route('/' + pend); }, 600);
   }
   function reset() {
     stopPolling(); hideBanner(true); closePanel();
     if (st.channel) { safe(function () { sb().removeChannel(st.channel); }); st.channel = null; }
-    st.rows = []; st.ids = {}; st.loaded = false; st.more = false; st.error = null; st.prefs = null; st.started = false; st.uid = null; groups = [];
+    st.rows = []; st.ids = {}; st.loaded = false; st.more = false; st.error = null; st.prefs = null; st.started = false; st.uid = null; st.entryReminderPending = false; st.entryReminderChecking = false; groups = [];
     setUnread(0);
   }
   var hooked = false;
@@ -454,7 +469,9 @@
     start(); return true;
   }
   var tries = 0, boot = setInterval(function () { if (hookAuth() || ++tries > 120) clearInterval(boot); }, 500);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && st.uid) refreshCount(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && st.uid) { st.entryReminderPending = true; refreshCount(); remindUnread(); }
+  });
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {};
     if (d.type === 'bmn-notification-click') { if (d.id && /^[0-9a-f-]{36}$/i.test(d.id)) markRead([d.id]); route(d.url); }
