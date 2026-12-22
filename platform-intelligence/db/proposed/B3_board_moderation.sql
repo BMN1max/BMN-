@@ -4,7 +4,7 @@ BEGIN;
 
 ALTER TABLE public.pi_scan_cursors DROP CONSTRAINT IF EXISTS pi_scan_cursors_source_check;
 ALTER TABLE public.pi_scan_cursors ADD CONSTRAINT pi_scan_cursors_source_check
-  CHECK (source IN ('posts','comments','content_reports','profiles','messages','board_posts'));
+  CHECK (source IN ('posts','comments','content_reports','profiles','messages','board_posts','board_reports'));
 
 ALTER TABLE public.pi_content_analyses DROP CONSTRAINT IF EXISTS pi_content_analyses_subject_type_check;
 ALTER TABLE public.pi_content_analyses ADD CONSTRAINT pi_content_analyses_subject_type_check
@@ -64,6 +64,22 @@ BEGIN
     v_total := v_total + 1; v_ts := r.created_at; v_id := r.id;
   END LOOP;
   IF v_ts IS NOT NULL THEN UPDATE public.pi_scan_cursors SET last_created_at=v_ts,last_id=v_id,updated_at=now() WHERE source='board_posts'; END IF;
+
+  -- User reports of Board posts enter the same human-review path as reports of feed posts.
+  INSERT INTO public.pi_scan_cursors(source,last_created_at) VALUES ('board_reports',now()) ON CONFLICT(source) DO NOTHING;
+  SELECT * INTO cur FROM public.pi_scan_cursors WHERE source='board_reports' FOR UPDATE;
+  v_ts := NULL;
+  FOR r IN SELECT id,board_post_id,reason,created_at FROM public.content_reports
+    WHERE board_post_id IS NOT NULL AND created_at <= now() - interval '2 seconds'
+      AND (created_at,id) > (cur.last_created_at,coalesce(cur.last_id,v_zero))
+    ORDER BY created_at,id LIMIT p_limit
+  LOOP
+    PERFORM public.pi_enqueue_job('analyze_content',
+      jsonb_build_object('subject_type','board_post','subject_id',r.board_post_id,'report_id',r.id,'source','user_report','report_reason',r.reason),
+      2::smallint,'analyze:board-report:'||r.id);
+    v_total := v_total + 1; v_ts := r.created_at; v_id := r.id;
+  END LOOP;
+  IF v_ts IS NOT NULL THEN UPDATE public.pi_scan_cursors SET last_created_at=v_ts,last_id=v_id,updated_at=now() WHERE source='board_reports'; END IF;
   RETURN v_total;
 END $$;
 
