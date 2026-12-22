@@ -120,10 +120,10 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
         .select('id').eq('poll_id', poll.id).in('id', optionIds);
       if (optionsError) throw optionsError;
       if ((options || []).length !== optionIds.length) return res.status(400).json({ error: 'One or more options do not belong to this poll.' });
-      const { error: deleteError } = await supabaseAdmin.from('bmn_poll_votes').delete().eq('poll_id', poll.id).eq('user_id', userId);
-      if (deleteError) throw deleteError;
-      const { error: insertError } = await supabaseAdmin.from('bmn_poll_votes').insert(optionIds.map(option_id => ({ poll_id: poll.id, option_id, user_id: userId })));
-      if (insertError) throw insertError;
+      const { error: voteError } = await supabaseAdmin.rpc('bmn_cast_poll_vote', {
+        p_poll_id: poll.id, p_user_id: userId, p_option_ids: optionIds
+      });
+      if (voteError) throw voteError;
       return res.json({ poll: await loadPoll(poll.id, userId) });
     } catch (e) { return fail(res, e, log, 'cast poll vote'); }
   });
