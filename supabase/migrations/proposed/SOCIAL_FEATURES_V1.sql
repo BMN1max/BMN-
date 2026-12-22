@@ -148,6 +148,49 @@ begin
 end;
 $;
 
+-- Efficient poll summary: aggregate vote counts in Postgres rather than transferring every vote row.
+create or replace function public.bmn_poll_summary(
+  p_poll_id uuid,
+  p_viewer_id uuid
+) returns jsonb
+language sql
+security invoker
+set search_path = pg_catalog, public
+as $
+  with poll_row as (
+    select id, creator_id, post_id, question, allow_multiple, status, closes_at, created_at
+    from public.bmn_polls
+    where id = p_poll_id and (status = 'active' or creator_id = p_viewer_id)
+  ),
+  option_rows as (
+    select o.id, o.label, o.position, count(v.id)::bigint as votes
+    from public.bmn_poll_options o
+    left join public.bmn_poll_votes v on v.poll_id = o.poll_id and v.option_id = o.id
+    where o.poll_id = p_poll_id
+    group by o.id, o.label, o.position
+  ),
+  vote_rows as (
+    select user_id, option_id from public.bmn_poll_votes where poll_id = p_poll_id
+  )
+  select jsonb_build_object(
+    'id', p.id,
+    'creator_id', p.creator_id,
+    'post_id', p.post_id,
+    'question', p.question,
+    'allow_multiple', p.allow_multiple,
+    'status', p.status,
+    'closes_at', p.closes_at,
+    'created_at', p.created_at,
+    'options', coalesce((
+      select jsonb_agg(jsonb_build_object('id', o.id, 'label', o.label, 'position', o.position, 'votes', o.votes) order by o.position)
+      from option_rows o
+    ), '[]'::jsonb),
+    'total_votes', (select count(distinct v.user_id) from vote_rows v),
+    'my_votes', coalesce((select jsonb_agg(v.option_id) from vote_rows v where v.user_id = p_viewer_id), '[]'::jsonb)
+  )
+  from poll_row p;
+$;
+
 -- Exposed tables always have RLS. Sensitive writes are performed only by the authenticated
 -- Render API using its server-only service key; the browser receives no direct write grants.
 alter table public.bmn_remote_features enable row level security;
@@ -167,6 +210,8 @@ grant all on public.bmn_remote_features, public.bmn_polls, public.bmn_poll_optio
   public.bmn_poll_votes, public.bmn_close_friends, public.bmn_collaboration_invites to service_role;
 revoke all on function public.bmn_cast_poll_vote(uuid, uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.bmn_cast_poll_vote(uuid, uuid, uuid[]) to service_role;
+revoke all on function public.bmn_poll_summary(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.bmn_poll_summary(uuid, uuid) to service_role;
 
 drop policy if exists bmn_polls_read_active_or_own on public.bmn_polls;
 create policy bmn_polls_read_active_or_own on public.bmn_polls
