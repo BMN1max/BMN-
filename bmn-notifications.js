@@ -442,10 +442,7 @@
       var row = r.data && r.data[0];
       if (row) { await fetchActors([row.actor_id]); if (st.uid === uid && !document.hidden) banner(row); }
     } catch (_) { /* keep the reminder pending; the next app return can retry */ }
-    finally {
-      st.entryReminderChecking = false;
-      if (st.entryReminderPending && st.uid === uid && !document.hidden) setTimeout(remindUnread, 200);
-    }
+    finally { st.entryReminderChecking = false; }
   }
   function start() {
     var uid = uidNow(); if (!uid || !sb()) return;
@@ -457,7 +454,7 @@
   function reset() {
     stopPolling(); hideBanner(true); closePanel();
     if (st.channel) { safe(function () { sb().removeChannel(st.channel); }); st.channel = null; }
-    st.rows = []; st.ids = {}; st.loaded = false; st.more = false; st.error = null; st.prefs = null; st.started = false; st.uid = null; groups = [];
+    st.rows = []; st.ids = {}; st.loaded = false; st.more = false; st.error = null; st.prefs = null; st.started = false; st.uid = null; st.entryReminderPending = false; st.entryReminderChecking = false; groups = [];
     setUnread(0);
   }
   var hooked = false;
