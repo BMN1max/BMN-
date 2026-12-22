@@ -15,7 +15,7 @@
   var reduceMotion = function () { return safe(function () { return matchMedia('(prefers-reduced-motion: reduce)').matches; }, false); };
   var PAGE = 40;
 
-  var st = { uid: null, rows: [], ids: {}, actors: {}, unread: 0, loaded: false, loading: false, more: false, error: null, channel: null, poll: 0, panel: null, prefs: null, started: false, banner: null, bannerT: 0, lastSync: 0 };
+  var st = { uid: null, rows: [], ids: {}, actors: {}, unread: 0, loaded: false, loading: false, more: false, error: null, channel: null, poll: 0, panel: null, prefs: null, started: false, banner: null, bannerT: 0, lastSync: 0, entryReminderPending: false, entryReminderChecking: false };
 
   /* ------------------------------------------------------------------ copy and visuals */
   var VERB = { like: 'liked your post', repost: 'reposted your post', comment: 'commented on your post', follow: 'started following you', message: 'sent you a private message' };
@@ -429,11 +429,29 @@
   }
 
   /* ------------------------------------------------------------------ lifecycle */
+  async function remindUnread() {
+    var uid = st.uid, c = sb();
+    if (!st.entryReminderPending || !uid || !c || document.hidden || st.entryReminderChecking) return;
+    st.entryReminderChecking = true;
+    try {
+      var r = await c.from('notifications').select('id,user_id,actor_id,type,post_id,comment_id,message,data,read,created_at')
+        .eq('user_id', uid).eq('read', false).order('created_at', { ascending: false }).limit(1);
+      if (r.error) throw r.error;
+      if (st.uid !== uid || document.hidden) return;
+      st.entryReminderPending = false;
+      var row = r.data && r.data[0];
+      if (row) { await fetchActors([row.actor_id]); if (st.uid === uid && !document.hidden) banner(row); }
+    } catch (_) { /* keep the reminder pending; the next app return can retry */ }
+    finally {
+      st.entryReminderChecking = false;
+      if (st.entryReminderPending && st.uid === uid && !document.hidden) setTimeout(remindUnread, 200);
+    }
+  }
   function start() {
     var uid = uidNow(); if (!uid || !sb()) return;
     if (st.uid === uid && st.started) return;
-    reset(); st.uid = uid; st.started = true;
-    refreshCount(); loadPrefs().then(syncPush).then(scheduleAsk); subscribe();
+    reset(); st.uid = uid; st.started = true; st.entryReminderPending = true;
+    refreshCount(); remindUnread(); loadPrefs().then(syncPush).then(scheduleAsk); subscribe();
     var pend = location.hash; if (/^#(notifications|profile-)/.test(pend)) setTimeout(function () { route('/' + pend); }, 600);
   }
   function reset() {
@@ -454,7 +472,9 @@
     start(); return true;
   }
   var tries = 0, boot = setInterval(function () { if (hookAuth() || ++tries > 120) clearInterval(boot); }, 500);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && st.uid) refreshCount(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && st.uid) { st.entryReminderPending = true; refreshCount(); remindUnread(); }
+  });
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {};
     if (d.type === 'bmn-notification-click') { if (d.id && /^[0-9a-f-]{36}$/i.test(d.id)) markRead([d.id]); route(d.url); }
