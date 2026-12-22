@@ -10,6 +10,7 @@ const Stripe = require('stripe');
 const { supabaseAdmin, verifyAccessToken, requireUser } = require('./supabase');
 const mediaRouter = require('./routes/media');
 const tipsRouter = require('./routes/tips');
+const { createSocialFeatures } = require('./social-features');
 
 const app = express();
 const server = http.createServer(app);
@@ -142,6 +143,14 @@ try {
   app.use('/api/companion', companion.router);
 } catch (error) {
   console.error('AI Companion was not mounted:', error.message);
+}
+// Social Features (/api/social/*): polls, Close Friends, creator collaboration invitations,
+// and the remote feature registry. Database migration remains proposed until explicitly approved.
+try {
+  const socialFeatures = createSocialFeatures({ express, supabaseAdmin, requireUser, rateLimit });
+  app.use('/api/social', socialFeatures.router);
+} catch (error) {
+  console.error('Social Features were not mounted:', error.message);
 }
 app.use((error, _req, res, _next) => {
   if (error.message?.includes('CORS policy')) return res.status(403).json({ error: 'This origin is not allowed.' });
