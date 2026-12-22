@@ -768,6 +768,20 @@
   async function afterPost(id, mode, target) {
     try {
       await hydrate([id]); var p = S.posts.get(id); if (!p) return;
+      // Public @AI mention: request one contextual reply from the API. The server verifies the author,
+      // checks the mention, rate-limits it, and publishes idempotently as @bmnteam.
+      if ((mode === 'post' || mode === 'reply') && /(^|[^\\w])@ai\\b/i.test(String(p.body || ''))) {
+        try {
+          var authClient = sb(), sessionResult = authClient && authClient.auth && await authClient.auth.getSession();
+          var accessToken = sessionResult && sessionResult.data && sessionResult.data.session && sessionResult.data.session.access_token;
+          if (accessToken) {
+            var apiBase = String(window.BMN_API_URL || window.BMN_API_BASE || 'https://bmn-r2-api-2026.onrender.com').replace(/\\/+$/, '');
+            var aiResponse = await fetch(apiBase + '/api/companion/board/mention', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken }, body: JSON.stringify({ post_id: id }) });
+            if (aiResponse.ok) { var aiResult = await aiResponse.json(); if (aiResult && aiResult.reply_id) { await hydrate([aiResult.reply_id]); note('BMN Team replied to your mention'); } }
+            else { var aiError = await aiResponse.json().catch(function () { return {}; }); note(aiError.message || 'BMN AI could not reply right now.', true); }
+          }
+        } catch (_) { note('BMN AI could not reply right now.', true); }
+      }
       if (mode === 'reply') { var t = S.posts.get(target); if (t) { bump(t, 'reply_count', 1); repaint(target); }
         if (S.view.type === 'thread') { var box = $('#bdReplies', R.main); if (box) { var nr = $('.bd-none.c', R.main); if (nr) nr.remove(); drawItems(box, [{ id: id }]); } } return; }
       if (mode === 'quote') { var q = S.posts.get(target); if (q) { bump(q, 'quote_count', 1); repaint(target); } }
