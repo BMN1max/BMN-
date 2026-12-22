@@ -32,7 +32,7 @@ function createWorker({ store, handlers, workerId, version = 'pi-2.0', log = con
       // sweepers (each is a no-op in SQL when its flag is off)
       const sweep = async (fn, args) => { try { await store.rpc(fn, args); } catch (e) { stats.lastError = `${fn}: ${e.message}`; log.error?.('[pi]', stats.lastError); } };
       await sweep('pi_expire_automated');
-      if (on('moderation_analysis')) await sweep('pi_enqueue_new_content', { p_limit: Math.min(Number(ws.scan_batch) || 100, 1000) });
+      if (on('moderation_analysis')) {\n        const scanLimit = Math.min(Number(ws.scan_batch) || 100, 1000);\n        await sweep('pi_enqueue_new_content', { p_limit: scanLimit });\n        await sweep('pi_enqueue_board_content', { p_limit: scanLimit });\n      }
       if (on('account_risk_scoring')) await sweep('pi_enqueue_account_assessments', { p_limit: 100 });
       if (on('verification_evaluation')) await sweep('pi_enqueue_verification_evaluations', { p_limit: 50 });
       if (now() - stats.lastHealthAt > 60000) { stats.lastHealthAt = now(); await sweep('pi_system_health'); }
