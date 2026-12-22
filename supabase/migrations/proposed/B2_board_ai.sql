@@ -1,5 +1,13 @@
 -- BMN Board AI identity and secure publishing.
 -- Apply only after reviewing. These RPCs are service-role-only; the API verifies the caller's access token first.
+CREATE TABLE IF NOT EXISTS public.bmn_board_ai_replies (
+  source_post_id uuid PRIMARY KEY REFERENCES public.board_posts(id) ON DELETE CASCADE,
+  reply_post_id uuid NOT NULL UNIQUE REFERENCES public.board_posts(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.bmn_board_ai_replies ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.bmn_board_ai_replies FROM anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.bmn_board_ai_reply(p_requester uuid, p_source uuid, p_bot uuid, p_body text)
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
