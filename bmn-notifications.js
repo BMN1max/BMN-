@@ -158,7 +158,7 @@
     hideBanner(true);
     var b = document.createElement('div'); b.setAttribute('role', 'button'); b.tabIndex = 0; b.className = 'bmnn-banner bmn-glassy'; b.setAttribute('aria-live', 'polite');
     var g = { type: row.type, rows: [row], actors: row.actor_id ? [row.actor_id] : [] };
-    b.innerHTML = '<i class="bmnn-b-sheen" aria-hidden="true"></i>' + avatarHTML(row.actor_id, row.type) + '<span class="bmnn-b-txt">' + groupText(g) + '</span><span class="bmnn-b-time">now</span>';
+    b.innerHTML = '<i class="bmnn-b-sheen" aria-hidden="true"></i>' + avatarHTML(row.actor_id, row.type) + '<span class="bmnn-b-txt">' + groupText(g) + '</span><span class="bmnn-b-time">' + (reminder ? 'unread' : 'now') + '</span>';
     // same material as every other BMN glass card on iPhone (the shared engine picks these attributes up); Android keeps the light CSS glass
     if (window.__bmnGlassTier && window.__bmnGlassTier !== 'lite') { b.classList.add('bmn-surface'); b.setAttribute('data-bmn-material', 'card'); b.setAttribute('data-bmn-tone', document.documentElement.getAttribute('data-bmn-theme') === 'light' ? 'light' : 'dark'); }
     (document.getElementById('lgtt') || document.body).appendChild(b); st.banner = b;   // in the community app only #lgtt is displayed, so a body-level banner would be invisible
