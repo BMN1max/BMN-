@@ -128,24 +128,25 @@
       st.channel = c.channel('bmn-notifications-' + uid)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + uid }, function (p) { onInsert(p.new); })
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + uid }, function (p) { onUpdate(p.new); })
-        .subscribe(function (status) { if (status === 'SUBSCRIBED') stopPolling(); else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startPolling(); });
+        .subscribe(function (status) { if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') startPolling(); });
     } catch (_) { startPolling(); }
   }
-  // Realtime may be off for the table or blocked on a network. Then every minute (only while the page is visible) we ask for the count
-  // and, if it grew, load the newest rows. Cheap and silent.
+  // Realtime is the fast path; this lightweight visible-page watchdog is the safety net.
+  // It also catches missed Realtime events after a brief iPhone network sleep, without waiting for a channel failure.
   function startPolling() {
     if (st.poll) return;
     st.poll = setInterval(async function () {
       if (document.hidden || !st.uid) return;
-      var before = st.unread; await refreshCount(); if (st.unread > before || !st.loaded) { var newest = st.rows[0] && st.rows[0].created_at; await silentTop(newest); }
-    }, 60000);
+      await refreshCount();
+      await silentTop(st.rows[0] && st.rows[0].created_at);
+    }, 15000);
   }
   function stopPolling() { if (st.poll) clearInterval(st.poll); st.poll = 0; }
   async function silentTop(since) {
     var c = sb(), uid = st.uid; if (!c || !uid) return;
     try {
       var q = c.from('notifications').select('id,user_id,actor_id,type,post_id,comment_id,message,data,read,created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(10); if (since) q = q.gt('created_at', since);
-      var r = await q; if (r.error) return; var rows = (r.data || []).filter(function (x) { return !st.ids[x.id]; }).reverse();
+      var r = await q; if (r.error) return; var rows = (r.data || []).filter(function (x) { return !st.ids[x.id] && !x.read; }).reverse();
       for (var i = 0; i < rows.length; i++) { var x = rows[i]; await fetchActors([x.actor_id]); st.ids[x.id] = 1; st.rows.unshift(x); }
       if (rows.length) { render(); banner(rows[rows.length - 1]); }
     } catch (_) { /* next poll */ }
@@ -440,7 +441,7 @@
       if (st.uid !== uid || document.hidden) return;
       st.entryReminderPending = false;
       var row = r.data && r.data[0];
-      if (row) { await fetchActors([row.actor_id]); if (st.uid === uid && !document.hidden) banner(row, true); }
+      if (row) { st.ids[row.id] = 1; await fetchActors([row.actor_id]); if (st.uid === uid && !document.hidden) banner(row, true); }
     } catch (_) { /* keep the reminder pending; the next app return can retry */ }
     finally { st.entryReminderChecking = false; }
   }
@@ -448,7 +449,7 @@
     var uid = uidNow(); if (!uid || !sb()) return;
     if (st.uid === uid && st.started) return;
     reset(); st.uid = uid; st.started = true; st.entryReminderPending = true;
-    refreshCount(); remindUnread(); loadPrefs().then(syncPush).then(scheduleAsk); subscribe();
+    refreshCount(); remindUnread(); loadPrefs().then(syncPush).then(scheduleAsk); subscribe(); startPolling();
     var pend = location.hash; if (/^#(notifications|profile-)/.test(pend)) setTimeout(function () { route('/' + pend); }, 600);
   }
   function reset() {
