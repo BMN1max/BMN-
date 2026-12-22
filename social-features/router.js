@@ -183,6 +183,10 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
         .select('user_id').or('and(user_id.eq.' + ownerId + ',target_id.eq.' + friendId + '),and(user_id.eq.' + friendId + ',target_id.eq.' + ownerId + ')').eq('kind', 'block').limit(1);
       if (blockError) throw blockError;
       if (blocked?.length) return res.status(409).json({ error: 'Close Friends cannot include a blocked member.' });
+      const { count, error: countError } = await supabaseAdmin.from('bmn_close_friends')
+        .select('friend_id', { count: 'exact', head: true }).eq('owner_id', ownerId);
+      if (countError) throw countError;
+      if (Number(count || 0) >= 500) return res.status(409).json({ error: 'Your Close Friends list is full (500 members).' });
       const { error } = await supabaseAdmin.from('bmn_close_friends').upsert({ owner_id: ownerId, friend_id: friendId }, { onConflict: 'owner_id,friend_id', ignoreDuplicates: true });
       if (error) throw error;
       return res.json({ ok: true });
@@ -220,6 +224,10 @@ function createRouter({ express, supabaseAdmin, requireUser, rateLimit, log = co
       const { data: invitee, error: inviteeError } = await supabaseAdmin.from('profiles').select('id').eq('id', inviteeId).maybeSingle();
       if (inviteeError) throw inviteeError;
       if (!invitee) return res.status(404).json({ error: 'Member not found.' });
+      const { data: blocked, error: blockError } = await supabaseAdmin.from('user_blocks')
+        .select('user_id').or('and(user_id.eq.' + inviterId + ',target_id.eq.' + inviteeId + '),and(user_id.eq.' + inviteeId + ',target_id.eq.' + inviterId + ')').eq('kind', 'block').limit(1);
+      if (blockError) throw blockError;
+      if (blocked?.length) return res.status(409).json({ error: 'You cannot invite a member who has blocked you or whom you have blocked.' });
       if (postId) {
         const { data: post, error } = await supabaseAdmin.from('posts').select('id,user_id').eq('id', postId).maybeSingle();
         if (error) throw error;
