@@ -66,3 +66,11 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.bmn_board_ai_publish(uuid,uuid,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.bmn_board_ai_publish(uuid,uuid,text) TO service_role;
+
+-- Client-safe owner capability check. It reveals only the caller's own owner status.
+CREATE OR REPLACE FUNCTION public.bmn_board_is_owner()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT auth.uid() IS NOT NULL AND public.is_bmn_owner();
+$$;
+REVOKE ALL ON FUNCTION public.bmn_board_is_owner() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.bmn_board_is_owner() TO authenticated;
