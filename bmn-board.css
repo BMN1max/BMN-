@@ -298,3 +298,8 @@ html.bmn-android #bmnBoard[data-bd-theme="light"] .bd-sh { background: #fafbfd; 
 @media (prefers-reduced-motion: reduce) { #bmnBoard .bd-lens { transition: none; } }
 @media (min-width: 700px) { #bmnBoard .bd-nav { left: 50%; width: 380px; margin-left: -190px; transform: none; } }
 html body #bmnBoard .bd-nav button, html body #bmnBoard .bd-nav button:active { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; outline: 0; }
+
+/* Rotating post starters: optional inspiration, never required to publish. */
+#bmnBoard .bd-prompt-row { display: flex; justify-content: flex-end; padding: 0 0 8px 46px; }
+#bmnBoard .bd-prompt-next { border: 0; background: transparent; color: var(--bd-acc); font: 650 12px/1.3 inherit; padding: 7px 4px; cursor: pointer; }
+#bmnBoard .bd-prompt-next:active { opacity: .65; }
