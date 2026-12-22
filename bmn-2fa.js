@@ -181,9 +181,10 @@
   function hook(c) {
     try { c.auth.onAuthStateChange(function (ev, sess) {
       if (!sess || !sess.user) { if (ev === 'SIGNED_OUT') { gatedFor = ''; state.loaded = false; state.enabled = false; blocking = false; close(); } return; }
-      if (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') { if (!window.bmnSession || !window.bmnSession.user || window.bmnSession.user.id !== sess.user.id) { window.bmnSession = sess; } setTimeout(function () { gate(false); }, 300); }
+      if (ev === 'INITIAL_SESSION') { if (!window.bmnSession || !window.bmnSession.user || window.bmnSession.user.id !== sess.user.id) { window.bmnSession = sess; } return; }
+      if (ev === 'SIGNED_IN') { if (!window.bmnSession || !window.bmnSession.user || window.bmnSession.user.id !== sess.user.id) { window.bmnSession = sess; } setTimeout(function () { gate(false); }, 300); }
     }); } catch (_) {}
-    try { c.auth.getSession().then(function (r) { if (r && r.data && r.data.session) { if (!window.bmnSession) window.bmnSession = r.data.session; gate(false); } }); } catch (_) {}
+    try { c.auth.getSession().then(function (r) { if (r && r.data && r.data.session && !window.bmnSession) window.bmnSession = r.data.session; }); } catch (_) {}
   }
   var n = 0, tm = setInterval(function () { if (sb()) { clearInterval(tm); hook(sb()); } else if (++n > 120) clearInterval(tm); }, 125);
 
