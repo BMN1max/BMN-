@@ -18,7 +18,7 @@ BEGIN
   END IF;
   SELECT * INTO src FROM public.board_posts WHERE id = p_source FOR UPDATE;
   IF NOT FOUND OR src.author_id <> p_requester OR src.deleted_at IS NOT NULL OR src.status <> 'published'
-     OR src.body !~* '(^|[^A-Za-z0-9_])@ai([[:space:][:punct:]]|$)' THEN
+     OR src.body !~* '(^|[^A-Za-z0-9_])@ai([[:space:][:punct:]]|$)' OR NOT public.board_can_view(src.author_id) THEN
     RAISE EXCEPTION 'The source post is not an eligible @AI mention';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = p_bot AND lower(username) = 'bmnteam') THEN
