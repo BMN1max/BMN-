@@ -301,5 +301,5 @@ html body #bmnBoard .bd-nav button, html body #bmnBoard .bd-nav button:active { 
 
 /* Rotating post starters: optional inspiration, never required to publish. */
 #bmnBoard .bd-prompt-row { display: flex; justify-content: flex-end; padding: 0 0 8px 46px; }
-#bmnBoard .bd-prompt-next { border: 0; background: transparent; color: var(--bd-acc); font: 650 12px/1.3 inherit; padding: 7px 4px; cursor: pointer; }
+#bmnBoard .bd-prompt-next { border: 0; background: transparent; color: var(--bd-acc); font-family: inherit; font-size: 12px; font-weight: 650; line-height: 1.3; padding: 7px 4px; cursor: pointer; }
 #bmnBoard .bd-prompt-next:active { opacity: .65; }
