@@ -422,6 +422,31 @@
       }, function (er) { save.disabled = false; save.textContent = 'Save settings'; msg.textContent = er.message; msg.classList.add('bad'); });
     });
     p.appendChild(form);
+
+    // Owner-only public BMN Team publishing. The server re-checks owner status
+    // and writes through the existing @bmnteam profile; this UI is not a trust boundary.
+    if (S.status && S.status.owner === true) {
+      var team = el('section', 'bc-set');
+      team.appendChild(el('h3', null, 'BMN Team · @bmnteam'));
+      team.appendChild(el('p', 'bc-note', 'Publish an official public update as the BMN Team backup account. The server verifies owner access before publishing.'));
+      var teamInput = el('textarea', null, null, { rows: '3', maxlength: '500', placeholder: 'Write a public BMN Board update…', 'aria-label': 'BMN Team Board post' });
+      var teamStatus = el('p', 'bc-savemsg', null, { role: 'status', 'aria-live': 'polite' });
+      var teamButton = el('button', 'bc-btn bc-primary', 'Publish as @bmnteam', { type: 'button' });
+      teamButton.addEventListener('click', function () {
+        var body = teamInput.value.trim();
+        if (!body || body.length > 500) { teamStatus.textContent = 'Write 1–500 characters first.'; teamStatus.className = 'bc-savemsg bad'; return; }
+        teamButton.disabled = true; teamButton.textContent = 'Publishing…'; teamStatus.textContent = ''; teamStatus.className = 'bc-savemsg';
+        api('POST', '/owner/board/post', { body: body }).then(function () {
+          teamInput.value = ''; teamButton.disabled = false; teamButton.textContent = 'Publish as @bmnteam';
+          teamStatus.textContent = 'Published as @bmnteam.'; teamStatus.classList.add('ok');
+          if (window.BMNBoard && typeof window.BMNBoard.refresh === 'function') window.BMNBoard.refresh();
+        }, function (er) {
+          teamButton.disabled = false; teamButton.textContent = 'Publish as @bmnteam';
+          teamStatus.textContent = er.message || 'Could not publish the Board post.'; teamStatus.classList.add('bad');
+        });
+      });
+      team.append(teamInput, teamStatus, teamButton); p.appendChild(team);
+    }
   }
 
   /* ---------------------------------------------------------------- entry point in Messages */
