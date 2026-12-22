@@ -152,7 +152,7 @@
   }
 
   /* ------------------------------------------------------------------ in-app banner (one at a time, never stacked) */
-  function banner(row) {
+  function banner(row, reminder) {
     if (document.hidden || (st.panel && st.panel.isConnected)) return;
     var inbox = $('#bmnMsg.open, #bmnRealInbox.open'); if (row.type === 'message' && inbox) return;   // the thread itself is already on screen
     hideBanner(true);
@@ -440,7 +440,7 @@
       if (st.uid !== uid || document.hidden) return;
       st.entryReminderPending = false;
       var row = r.data && r.data[0];
-      if (row) { await fetchActors([row.actor_id]); if (st.uid === uid && !document.hidden) banner(row); }
+      if (row) { await fetchActors([row.actor_id]); if (st.uid === uid && !document.hidden) banner(row, true); }
     } catch (_) { /* keep the reminder pending; the next app return can retry */ }
     finally { st.entryReminderChecking = false; }
   }
