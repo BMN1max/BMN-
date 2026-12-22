@@ -7,8 +7,8 @@ begin
   if exists (select 1 from public.bmn_stories where audience = 'close_friends') then
     raise exception 'Cannot roll back: Close Friends stories exist. Reassign or remove them first.';
   end if;
-end
-$$;
+end;
+$;
 
 drop policy if exists stories_select on public.bmn_stories;
 alter table public.bmn_stories drop constraint if exists bmn_stories_audience_check;
