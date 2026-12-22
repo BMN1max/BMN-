@@ -165,11 +165,28 @@
       ids.forEach(function (id) { S.mineLoaded.add(id); });
     } catch (_) {}
   }
-  function mediaUrl(v) { if (!v) return ''; if (/^https:\/\//i.test(v)) return v; return S.urls.get(v) || ''; }
+  function mediaUrl(v) { if (!v) return ''; if (/^(https?:|blob:|data:)/i.test(v)) return v; return S.urls.get(v) || ''; }
   async function resolveMedia(posts) {
-    var need = []; posts.forEach(function (p) { (Array.isArray(p.media) ? p.media : []).forEach(function (m) { [m.url, m.thumb].forEach(function (v) { if (v && !/^https:\/\//i.test(v) && !S.urls.has(v)) need.push(v); }); }); });
-    need = Array.from(new Set(need)); if (!need.length) return;
-    await Promise.all(need.map(async function (k) { try { var u = window.resolveStorageUrl ? await window.resolveStorageUrl(k) : ''; if (u) S.urls.set(k, u); } catch (_) {} }));
+    var need = [];
+    posts.forEach(function (p) {
+      (Array.isArray(p.media) ? p.media : []).forEach(function (m) {
+        [m.url, m.thumb].forEach(function (v) {
+          if (!v || /^(https?:|blob:|data:)/i.test(v) || S.urls.has(v)) return;
+          need.push(v);
+        });
+      });
+    });
+    need = Array.from(new Set(need));
+    if (!need.length) return;
+    await Promise.all(need.map(async function (key) {
+      try {
+        // New Board posts store storage: paths. Older posts may contain the
+        // same path without the prefix; normalize those for the shared resolver.
+        var ref = /^storage:/i.test(key) ? key : 'storage:' + key;
+        var url = window.resolveStorageUrl ? await window.resolveStorageUrl(ref) : '';
+        if (url) S.urls.set(key, url);
+      } catch (_) {}
+    }));
   }
   // Load posts (plus what they quote or reply to) and everything needed to draw them.
   async function hydrate(ids) {
@@ -709,7 +726,7 @@
           f.state = 'Uploading…'; renderFiles(); if (!window.uploadCommunityFile) throw new Error('Media upload is not available right now.');
           var up = f.file, w = 0, h = 0; if (f.type === 'image') { var s1 = await shrink(f.file, 1600, 0.85); up = s1.file; w = s1.w; h = s1.h; }
           var ref = await window.uploadCommunityFile(up, f.type === 'video' ? 'posts' : 'board', function (pct) { f.state = (typeof pct === 'number' ? Math.round(pct) + '%' : 'Uploading…'); var st = $$('.bd-cfi .st', R.comp)[i]; if (st) st.textContent = f.state; });
-          if (!ref) throw new Error('Upload failed. Please try again.'); f.ref = String(ref).replace(/^storage:/, ''); f.w = w; f.h = h; f.state = 'Uploaded'; renderFiles();
+          if (!ref) throw new Error('Upload failed. Please try again.'); f.ref = String(ref); f.w = w; f.h = h; f.state = 'Uploaded'; renderFiles();
         }
         var it = { type: f.type, url: f.ref }; if (f.w && f.h) { it.w = f.w; it.h = f.h; } media.push(it);
       }
