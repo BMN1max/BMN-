@@ -36,7 +36,7 @@ function createBoardAi({ supabaseAdmin, provider, cfg, botUsername = 'bmnteam', 
     }
     const rootId = source.root_id || source.id;
     const { data: thread, error: threadError } = await supabaseAdmin.from('board_posts')
-      .select('body,created_at,author_id,profiles:author_id(username,display_name)')
+      .select('body,created_at,author_id')
       .or('id.eq.' + rootId + ',root_id.eq.' + rootId).is('deleted_at', null).order('created_at', { ascending: true }).limit(15);
     if (threadError) throw threadError;
     const context = (thread || []).map(p => '@' + (p.profiles?.username || 'member') + ': ' + (p.body || '')).join('\n');
