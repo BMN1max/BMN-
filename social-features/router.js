@@ -5,7 +5,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const cleanText = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
 const validId = v => typeof v === 'string' && UUID.test(v);
 const fail = (res, error, log, label) => {
-  if (error && (error.code === '42P01' || error.code === 'PGRST205')) {
+  if (error && (error.code === '42P01' || error.code === 'PGRST205' || error.code === 'PGRST202')) {
     return res.status(503).json({ error: 'This BMN feature is being prepared.', code: 'feature_not_ready' });
   }
   log.error?.('[social-features] ' + label + ': ' + (error?.message || 'unknown error'));
