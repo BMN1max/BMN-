@@ -26,7 +26,7 @@
     var tk = await token(); if (!tk) return { ok: false, status: 401, data: { error: 'Sign in first.' } };
     var ctl = typeof AbortController === 'function' ? new AbortController() : null, tm = ctl && setTimeout(function () { ctl.abort(); }, o.timeout || 25000);
     try {
-      var h = { Authorization: 'Bearer ' + tk }; if (o.body) h['Content-Type'] = 'application/json'; if (o.headers) for (var k in o.headers) h[k] = o.headers[k];
+      var h = { Authorization: 'Bearer ' + tk }; if (o.body) h['Content-Type'] = 'application/json'; if (hinted()) { var pass = ls.get(passKey()); if (pass) h['X-BMN-2FA'] = pass; } if (o.headers) for (var k in o.headers) h[k] = o.headers[k];
       var r = await fetch(b + '/api/2fa' + path, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined, signal: ctl ? ctl.signal : undefined });
       var d = await r.json().catch(function () { return {}; }); return { ok: r.ok, status: r.status, data: d };
     } catch (e) { return { ok: false, status: 0, data: { error: 'network' } }; } finally { if (tm) clearTimeout(tm); }
@@ -75,7 +75,7 @@
     + '#bmn2fa .tf-link{display:block;margin:10px auto 0;background:none;border:0;color:inherit;opacity:.72;font:inherit;text-decoration:underline;cursor:pointer;min-height:40px}#bmn2fa .tf-link:disabled{opacity:.4;text-decoration:none}'
     + '#bmn2fa .tf-note{margin:12px 4px 0;font-size:12px;opacity:.6;text-align:center}'
     + '@media (prefers-reduced-motion:reduce){#bmn2fa .tf-sw,#bmn2fa .tf-sw::after,#bmn2fa .tf-go{transition:none}}';
-  var loadFailed = false, root = null, lastFocus = null, tick = null, mode = '', challenge = '', busy = false, blocking = false;
+  var loadFailed = false, root = null, lastFocus = null, tick = null, mode = '', challenge = '', busy = false, blocking = false, pendingAlert = null;
   function ensureRoot() {
     if (root) return root;
     var st = document.createElement('style'); st.id = 'bmn-2fa-css'; st.textContent = CSS; document.head.appendChild(st);
@@ -132,7 +132,7 @@
     var kind = mode, path = '/' + kind + (kind === 'login' ? '/verify' : '/confirm');
     var r = await api(path, { method: 'POST', body: { challenge: challenge, code: code } }); busy = false; if (btn) btn.disabled = false;
     if (!r.ok) { setErr(offline(r) ? 'No connection. Check your internet and try again.' : (r.data && r.data.error) || 'That code did not work.'); if (inp) { inp.value = ''; inp.focus(); } return; }
-    if (kind === 'login') { ls.set(passKey(), r.data.pass); ls.set(hintKey(), '1'); blocking = false; state.enabled = true; close(); await afterGate(); return; }
+    if (kind === 'login') { ls.set(passKey(), r.data.pass); ls.set(hintKey(), '1'); blocking = false; state.enabled = true; close(); if (pendingAlert !== null) { var wantAlert = pendingAlert; pendingAlert = null; var saved = await api('/alerts', { method: 'POST', body: { enabled: wantAlert } }); manageView(); if (saved.ok) { state.alerts = wantAlert; try { window.dispatchEvent(new CustomEvent('bmn:2fa', { detail: state })); } catch (_) {} toast(wantAlert ? 'Login alerts on' : 'Login alerts off', 'check'); manageView(); } else setErr((saved.data && saved.data.error) || 'Could not save this setting. Please try again.'); } await afterGate(); return; }
     if (kind === 'enable') { ls.set(passKey(), r.data.pass); ls.set(hintKey(), '1'); state.enabled = true; toast('Two-step verification is on', 'check'); }
     if (kind === 'disable') { ls.del(passKey()); ls.del(hintKey()); state.enabled = false; toast('Two-step verification is off', 'check'); }
     try { window.dispatchEvent(new CustomEvent('bmn:2fa', { detail: state })); } catch (_) {}
@@ -146,6 +146,7 @@
     if (t.id === 'tfAlerts') {
       if (t.disabled) return; t.disabled = true; var want = t.getAttribute('aria-checked') !== 'true', r = await api('/alerts', { method: 'POST', body: { enabled: want } }); t.disabled = false;
       if (r.ok) { state.alerts = want; t.setAttribute('aria-checked', want ? 'true' : 'false'); toast(want ? 'Login alerts on' : 'Login alerts off', 'check'); try { window.dispatchEvent(new CustomEvent('bmn:2fa', { detail: state })); } catch (_) {} }
+      else if (r.status === 403 && r.data && r.data.code === 'two_factor_required' && state.enabled) { pendingAlert = want; var started = await begin('login', { keep: true }); if (!started) pendingAlert = null; }
       else setErr(offline(r) ? 'No connection. Check your internet and try again.' : (r.data && r.data.error) || 'Could not save this setting.');
       return;
     }
