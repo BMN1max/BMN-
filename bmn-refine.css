@@ -239,3 +239,106 @@ html[data-bmn-theme="light"] body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-
   box-shadow: 0 6px 16px -8px rgba(20, 30, 60, 0.35) !important;
 }
 html[data-bmn-theme="light"] body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-primary:not(.bp-shop):not(.lgtt-primary) .lgtt-ico { color: #10131c !important; }
+
+
+/* ===== Create button: the same red "+" button on Android / low-power as on iPhone (no cyan + rose offset layers) ===== */
+html:not(.bmn-glass-on) body #lgtt .lgtt-dk-plus { flex-direction: column; gap: 2px; }
+html:not(.bmn-glass-on) body #lgtt .lgtt-dk-plus .lgtt-plus-pill,
+html.bmn-lq:not(.bmn-glass-on) body #lgtt .lgtt-dk-plus .lgtt-plus-pill {
+  width: 56px !important; height: 32px !important; border-radius: 12px !important; color: #fff !important; margin-top: -2px;
+  background: linear-gradient(135deg, #ff383c 0%, #ff5a3a 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 -1px 0 rgba(0,0,0,.12), 0 4px 12px rgba(255,56,60,.34) !important;
+}
+html:not(.bmn-glass-on) body #lgtt .lgtt-dk-plus .lgtt-plus-pill::before,
+html:not(.bmn-glass-on) body #lgtt .lgtt-dk-plus .lgtt-plus-pill::after { display: none !important; }
+html:not(.bmn-glass-on) body #lgtt .lgtt-dk-plus .lgtt-plus-pill .lgtt-ico,
+html.bmn-lq.bmn-glass-lite body #lgtt .lgtt-dk-plus .lgtt-plus-pill .lgtt-ico { color: #fff !important; stroke: #fff !important; width: 20px; height: 20px; stroke-width: 3; }
+html:not(.bmn-glass-on) body #lgtt .lgtt-dk-plus .lgtt-dk-l { display: block; font: inherit; font-weight: 700; font-size: inherit; line-height: 1; margin-top: -1px; color: inherit; }
+html.bmn-glass-on body #lgtt .lgtt-dk-plus .lgtt-dk-l { display: none; }
+
+/* ======================================================================
+   OLED black dark mode (Delivery 6)
+   Only two looks exist: light, and true-black OLED dark. Every settings / overlay / page surface that was a navy or
+   blue-tinted night fill is pure black in dark; cards are neutral grey-white glass, never blue.
+   ====================================================================== */
+html:not([data-theme="light"]) body:not(.light) #lgtt .lgtt-over,
+html:not([data-theme="light"]) body:not(.light) #lgtt .lgtt-settings,
+html:not([data-theme="light"]) body:not(.light) #lgtt .lgtt-chat {
+  background: #000 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html:not([data-theme="light"]) body:not(.light) #lgtt .lgtt-scroll,
+html:not([data-theme="light"]) body:not(.light) #lgtt #lgttDiscScroll,
+html:not([data-theme="light"]) body:not(.light) #lgtt #lgttProfScroll { background: #000 !important; }
+html:not([data-theme="light"]) body:not(.light) #lgtt .lgtt-over .lgtt-scroll { background: transparent !important; }
+html.bmn-front:not([data-theme="light"]) body:not(.light) #lgtt #lgttProfScroll #lgttProfBar::before { background: linear-gradient(180deg, rgba(0,0,0,.86), rgba(0,0,0,.55)) !important; }
+html:not([data-theme="light"]) body:not(.light) #lgtt .lgtt-set-card,
+html:not([data-theme="light"]) body:not(.light) #lgtt .lgtt-set-group .lgtt-set-prof { background: rgba(255,255,255,.065) !important; }
+html:not([data-theme="light"]) body:not(.light) #lgtt .bs-tag { border-color: rgba(255,255,255,.22) !important; color: rgba(255,255,255,.62) !important; background: transparent !important; }
+
+/* ======================================================================
+   Switch: clean glass thumb on a calm track (iOS-style press stretch)
+   ====================================================================== */
+html body #lgtt .lgtt-switch {
+  width: 52px !important; height: 32px !important; border-radius: 999px !important;
+  background: rgba(120,120,128,.34) !important; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.14) !important;
+  transition: background .28s ease !important; -webkit-tap-highlight-color: transparent;
+}
+html body.light #lgtt .lgtt-switch { background: rgba(120,120,128,.26) !important; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.10) !important; }
+html body #lgtt .lgtt-switch[aria-checked="true"] { background: linear-gradient(135deg, #ff383c, #ff5a3a) !important; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.25) !important; }
+html body #lgtt .lgtt-switch::after, html body #lgttSettings .lgtt-switch::after {
+  left: 2px !important; top: 2px !important; width: 28px !important; height: 28px !important; border-radius: 999px !important;
+  background: #fff !important; box-shadow: 0 2px 6px rgba(0,0,0,.30), 0 0 0 .5px rgba(0,0,0,.06) !important;
+  transition: left .34s cubic-bezier(.3,1.5,.5,1), width .22s cubic-bezier(.3,1.5,.5,1) !important;
+}
+html body #lgtt .lgtt-switch:active::after { width: 36px !important; }
+html body #lgtt .lgtt-switch[aria-checked="true"]::after { left: calc(100% - 30px) !important; }
+html body #lgtt .lgtt-switch[aria-checked="true"]:active::after { left: calc(100% - 38px) !important; }
+
+/* Profile links + the links sheet (bmn-settings-sync.js) */
+#lgtt .bmn-plinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; justify-content: inherit; }
+#lgtt .bmn-plinks a { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 7px 12px; border-radius: 999px; font: 600 13px/1 inherit; color: inherit; text-decoration: none; background: rgba(255,255,255,.10); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); transition: transform .25s cubic-bezier(.3,1.5,.5,1), background .2s; }
+body.light #lgtt .bmn-plinks a { background: rgba(0,0,0,.06); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.12); }
+#lgtt .bmn-plinks a:active { transform: scale(.94); }
+#lgtt .bmn-plinks a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bmn-plk-f { display: grid; gap: 10px; margin: 12px 0; }
+.bmn-plk-r { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+.bmn-plk-r input { min-width: 0; padding: 11px 12px; border-radius: 12px; border: 0; font: 500 16px/1.2 inherit; background: rgba(120,120,128,.18); color: inherit; }
+.bmn-plk-save { width: 100%; padding: 13px; border: 0; border-radius: 999px; font: 700 16px/1 inherit; color: #fff; background: linear-gradient(135deg, #ff383c, #ff5a3a); }
+.bmn-plk-save:disabled { opacity: .6; }
+
+/* Profile grid skeleton: calm shimmer tiles while the posts load (index.html renderGrid) */
+#lgttProfGrid.bmn-sk .bmn-sk-tile { aspect-ratio: 3 / 4.3; border-radius: 20px; background: linear-gradient(110deg, rgba(255,255,255,.06) 30%, rgba(255,255,255,.13) 50%, rgba(255,255,255,.06) 70%) 0 0 / 220% 100%; animation: bmnSk 1.3s linear infinite; }
+body.light #lgttProfGrid.bmn-sk .bmn-sk-tile { background: linear-gradient(110deg, rgba(0,0,0,.05) 30%, rgba(0,0,0,.10) 50%, rgba(0,0,0,.05) 70%) 0 0 / 220% 100%; }
+@keyframes bmnSk { to { background-position: -220% 0; } }
+@media (prefers-reduced-motion: reduce) { #lgttProfGrid.bmn-sk .bmn-sk-tile { animation: none; } }
+#lgttProfGrid .lgtt-tile { animation: bmnTileIn .38s ease both; }
+@keyframes bmnTileIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Press "draw" (bmn-draw.js): light spreads from the finger, then fades */
+.bmn-ink { position: absolute; z-index: 0; width: 0; height: 0; margin: 0; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255,255,255,.42) 0%, rgba(255,255,255,.18) 45%, rgba(255,255,255,0) 70%); mix-blend-mode: soft-light;
+  animation: bmnInkOut .55s cubic-bezier(.2,.7,.2,1) forwards; }
+.bmn-ink.out { opacity: 0; transition: opacity .4s ease; }
+body.light .bmn-ink { background: radial-gradient(circle, rgba(255,255,255,.7) 0%, rgba(255,255,255,.3) 45%, rgba(255,255,255,0) 70%); mix-blend-mode: normal; }
+@keyframes bmnInkOut { from { width: 0; height: 0; } to { width: var(--s); height: var(--s); } }
+#lgtt .lgtt-btn, #lgtt .lgtt-pill { overflow: hidden; }
+
+/* ======================================================================
+   Clear glass (Delivery 6) - tuned from the owner's refraction file (blur 0, tint 0, bezel thickness 20, refraction 1.4, dispersion 7).
+   Dark = dark see-through glass, Light = light see-through glass. Not frosted: only a hair of blur, the video stays readable through it.
+   The bevel (bright rim + dark inner edge) is what carries the glass look; the lens bezel keeps bending what is behind it.
+   ====================================================================== */
+html.bmn-glass-on.bmn-glass-on .bmn-gn, html.bmn-glass-on.bmn-glass-on .bmn-gn .lg-track--tabbar, html.bmn-glass-on.bmn-glass-on .bmn-gs, html.bmn-glass-on.bmn-glass-on .bmn-gs .lg-track {
+  --lg-navigation-fill: rgb(10 10 12 / 0.24);
+  --lg-saturate: 1.25;
+  --lg-shadow: 0 12px 30px rgb(0 0 0 / 0.30), 0 1px 2px rgb(0 0 0 / 0.22), inset 0 1px 0 rgb(255 255 255 / 0.30), inset 0 -1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 .5px rgb(255 255 255 / .16), inset 0 10px 14px -10px rgb(255 255 255 / .22);
+  --lg-edge: rgb(255 255 255 / 0.14);
+}
+html.bmn-glass-on.bmn-glass-on .bmn-gn[data-theme='light'], html.bmn-glass-on.bmn-glass-on .bmn-gn[data-theme='light'] .lg-track--tabbar, html.bmn-glass-on.bmn-glass-on .bmn-gs[data-theme='light'], html.bmn-glass-on.bmn-glass-on .bmn-gs[data-theme='light'] .lg-track {
+  --lg-navigation-fill: rgb(255 255 255 / 0.20);
+  --lg-saturate: 1.35;
+  --lg-shadow: 0 10px 26px rgb(30 40 60 / 0.14), 0 1px 2px rgb(30 40 60 / 0.10), inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(255 255 255 / 0.5), inset 0 0 0 .5px rgb(255 255 255 / .7), inset 0 -10px 14px -10px rgb(30 40 60 / .10);
+  --lg-edge: rgb(255 255 255 / 0.6);
+}
+html.bmn-glass-on.bmn-glass-on .bmn-gn .lg-track__glass, html.bmn-glass-on.bmn-glass-on .bmn-gs .lg-track__glass { --lg-glass-blur: 5px; }
+/* The lite tier (Android) keeps its own real SVG refraction untouched. */

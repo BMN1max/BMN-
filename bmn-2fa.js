@@ -16,7 +16,7 @@
   var passKey = function () { var u = user(); return u ? 'bmn-2fa-pass:' + u.id : null; };
   var hintKey = function () { var u = user(); return u ? 'bmn-2fa-on:' + u.id : null; };
   var hinted = function () { var k = hintKey(); return !!(k && ls.get(k) === '1'); };
-  var state = { loaded: false, available: false, enabled: false, alerts: false, email: '' };
+  var state = { loaded: false, available: false, enabled: false, alerts: false, email: '', missing: [] };
   function deviceId() { var d = ls.get('bmn-device-id'); if (!d) { d = 'd' + Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('bmn-device-id', d); } return d; }
 
   /* ---------- API ---------- */
@@ -48,7 +48,7 @@
 
   async function refresh() {
     var r = await api('/status');
-    if (r.ok) { state.loaded = true; state.available = !!r.data.available; state.enabled = !!r.data.enabled; state.alerts = !!r.data.alerts; state.email = r.data.email || ''; var k = hintKey(); if (k) { if (state.enabled) ls.set(k, '1'); else ls.del(k); } try { window.dispatchEvent(new CustomEvent('bmn:2fa', { detail: state })); } catch (_) {} }
+    if (r.ok) { state.loaded = true; state.available = !!r.data.available; state.missing = Array.isArray(r.data.missing) ? r.data.missing.slice(0, 4) : []; state.enabled = !!r.data.enabled; state.alerts = !!r.data.alerts; state.email = r.data.email || ''; var k = hintKey(); if (k) { if (state.enabled) ls.set(k, '1'); else ls.del(k); } try { window.dispatchEvent(new CustomEvent('bmn:2fa', { detail: state })); } catch (_) {} }
     else if (!offline(r)) { state.loaded = true; state.available = false; }   /* an older server without /api/2fa: feature is simply not available */
     return r;
   }
@@ -90,7 +90,7 @@
 
   function manageView() {
     mode = 'manage'; clearInterval(tick); show();
-    var off = !state.loaded ? (loadFailed ? 'No connection. Check your internet and try again.' : 'Loading\u2026') : (!state.available ? 'Not available yet. The server needs its email settings first.' : '');
+    var off = !state.loaded ? (loadFailed ? 'No connection. Check your internet and try again.' : 'Loading\u2026') : (!state.available ? ('Not switched on yet. The app owner still has to finish a one-time email setup on the server' + (state.missing && state.missing.length ? ' (still missing: ' + state.missing.join(', ') + ')' : '') + '. Nothing is wrong with your account.') : '');
     root.innerHTML = '<div class="tf-wrap"><button class="tf-x" type="button" data-tf="close" aria-label="Close">\u2715</button><h1>Security</h1><p class="tf-lead">Protect your account with a code sent to your email each time you sign in on a new device.</p>'
       + '<div class="tf-card"><div class="tf-row"><div><strong>Two-step verification</strong><small>' + (state.email ? 'Codes go to ' + esc(state.email) : 'A code is emailed when you sign in') + '</small></div><button type="button" class="tf-sw" role="switch" id="tfTwo" aria-label="Two-step verification" aria-checked="' + (state.enabled ? 'true' : 'false') + '"' + (state.available ? '' : ' disabled') + '></button></div></div>'
       + '<div class="tf-card"><div class="tf-row"><div><strong>Login alerts</strong><small>Email me when my account is opened on a new device</small></div><button type="button" class="tf-sw" role="switch" id="tfAlerts" aria-label="Login alerts" aria-checked="' + (state.alerts ? 'true' : 'false') + '"' + (state.available ? '' : ' disabled') + '></button></div></div>'

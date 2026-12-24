@@ -94,6 +94,7 @@ try {
   twoFactor = createTwoFactor({ express, supabaseAdmin, requireUser, rateLimit });
   twoFactorGuard = twoFactor.guard;
   app.use('/api/2fa', twoFactor.router);
+  if (twoFactor.signupRouter) app.use('/api/signup', twoFactor.signupRouter);
 } catch (error) {
   console.error('Two-step verification was not mounted:', error.message);
 }

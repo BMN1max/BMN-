@@ -128,8 +128,8 @@
 @media (prefers-reduced-motion: reduce) { #bmnStudio *, #bmnStudio *::before, #bmnStudio *::after { animation: none !important; transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { #bmnStudio .st-glass, #bmnStudio .st-ib, #bmnStudio .st-playbtn { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1a2036; } }
 html.bmn-android #bmnStudio .st-glass, html.bmn-android #bmnStudio .st-ib, html.bmn-android #bmnStudio .st-playbtn { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1a2036; }
-#bmnStudio .st-media { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; left: 0; top: 0; }
-#bmnStudio .st-media video, #bmnStudio .st-media audio { width: 1px; height: 1px; }
+#bmnStudio .st-media { position: absolute; width: 96px; height: 96px; overflow: hidden; opacity: .02; pointer-events: none; left: 0; top: 0; z-index: -1; clip-path: inset(0); contain: strict; }
+#bmnStudio .st-media video, #bmnStudio .st-media audio { width: 96px; height: 96px; object-fit: cover; }
 
 /* ---------------------------------------------------------------- Create hub (select step) */
 #bmnStudio .st-lead h3 { margin: 6px 0 2px; font-size: 26px; line-height: 1.15; letter-spacing: -.02em; font-weight: 750; }

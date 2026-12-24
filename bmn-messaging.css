@@ -535,3 +535,29 @@ html.bmn-reduced-motion body #bmnMsg .bm-rows .bm-row::before, html body #bmnMsg
 
 /* getting-started tip in the empty inbox */
 #bmnMsg .bm-empty .bm-tip { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--bm-sub); max-width: 260px; opacity: .85; }
+
+/* ===== Voice messages ===== */
+/* mic where the send arrow sits while the box is empty; the arrow takes over once you type */
+#bmnMsg .bm-composer:not(.has-text) .bm-send { display: none; }
+#bmnMsg .bm-composer.has-text .bm-mic { display: none; }
+#bmnMsg .bm-mic { color: var(--bm-ink, currentColor); }
+/* while recording: the normal row gives way to a recorder bar */
+#bmnMsg .bm-composer.vn-rec .bm-cbar { display: none; }
+#bmnMsg .bm-vnbar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 6px; border-radius: 26px; min-height: 52px; }
+#bmnMsg .bm-vnbar[hidden] { display: none; }
+#bmnMsg .bm-vn-del { color: #ff6b6b; background: transparent; border: 0; }
+#bmnMsg .bm-vn-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff3b30; flex: 0 0 10px; animation: bmVnPulse 1.1s ease-in-out infinite; }
+#bmnMsg .bm-vnbar time { font-variant-numeric: tabular-nums; font-weight: 650; min-width: 40px; }
+#bmnMsg .bm-vn-lv { flex: 1; height: 28px; display: flex; align-items: center; gap: 2px; overflow: hidden; }
+#bmnMsg .bm-vn-lv b { flex: 1 1 0; max-width: 4px; min-width: 2px; height: 4px; border-radius: 2px; background: currentColor; opacity: .7; transition: height .12s linear; }
+#bmnMsg .bm-vn-go { flex: 0 0 44px; }
+@keyframes bmVnPulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
+/* the voice bubble */
+#bmnMsg .bm-vn { --vp: 0%; display: flex; align-items: center; gap: 10px; min-width: 190px; padding: 2px 2px 2px 0; }
+#bmnMsg .bm-vn-play { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 0; background: color-mix(in srgb, currentColor 20%, transparent); color: inherit; position: relative; transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+#bmnMsg .bm-vn-play svg { position: relative; z-index: 1; }
+#bmnMsg .bm-vn-play:active { transform: scale(.9); }
+#bmnMsg .bm-vn-bar { position: relative; flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 28%, transparent); overflow: hidden; }
+#bmnMsg .bm-vn-bar i { position: absolute; inset: 0 auto 0 0; width: var(--vp); background: currentColor; border-radius: 3px; transition: width .2s linear; }
+#bmnMsg .bm-vn-t { font-size: 12.5px; font-variant-numeric: tabular-nums; opacity: .85; min-width: 32px; text-align: right; }
+#bmnMsg .bm-msg:has(.bm-vn) .bm-meta2 { margin-top: 0; }

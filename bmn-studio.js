@@ -201,6 +201,7 @@
         if (!isFinite(v.duration) || !v.videoWidth) throw new Error('unreadable');
         var a = { id: id, kind: 'video', file: file, url: url, w: v.videoWidth, h: v.videoHeight, dur: v.duration, el: v, thumb: '' };
         try { v.currentTime = Math.min(.3, v.duration / 10); await onceEv(v, 'seeked', 'error', 3000); a.thumb = thumbOf(v, a.w, a.h); } catch (_) { }
+        if (v.readyState < 2) { try { await onceEv(v, 'loadeddata', 'error', 2500); } catch (_) { } }
         S.assets[id] = a; return a;
       }
       if (isImg(file)) {
@@ -283,6 +284,7 @@
   var PL = { t: 0, playing: false, raf: 0, cur: null, tok: 0 }, PV = null, boxes = [];
   function drawPreview() {
     if (!PV || !S.clips.length) return; var cl = S.clips[locate(PL.t).i] || S.clips[0], as = asOf(cl); if (!as) return;
+    if (as.kind === 'video' && as.el.readyState < 2 && !as.el._bmnWait) { as.el._bmnWait = 1; var rd = function () { as.el._bmnWait = 0; as.el.removeEventListener('loadeddata', rd); as.el.removeEventListener('canplay', rd); drawPreview(); }; as.el.addEventListener('loadeddata', rd); as.el.addEventListener('canplay', rd); }   /* iOS gives no frame until the video has data: redraw the moment it does */
     PV.resize(R.cv.width, R.cv.height);
     var b = []; var ov = overlayFor(cl, R.cv.width, R.cv.height, b); boxes = b;
     PV.draw(as.el, cl, as, colourParams(S.g), ov && ov.c, ov && ov.ver, fadeAt(cl, locate(PL.t).local));

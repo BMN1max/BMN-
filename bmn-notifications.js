@@ -18,7 +18,7 @@
   var st = { uid: null, rows: [], ids: {}, actors: {}, unread: 0, loaded: false, loading: false, more: false, error: null, channel: null, poll: 0, panel: null, prefs: null, started: false, banner: null, bannerT: 0, lastSync: 0, entryReminderPending: false, entryReminderChecking: false };
 
   /* ------------------------------------------------------------------ copy and visuals */
-  var VERB = { like: 'liked your post', repost: 'reposted your post', comment: 'commented on your post', follow: 'started following you', message: 'sent you a private message' };
+  var VERB = { like: 'liked your post', repost: 'reposted your post', comment: 'commented on your post', follow: 'started following you', message: 'sent you a message' };
   var ICON = {
     like: ['#ff3b5c', '<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" fill="currentColor"/>'],
     comment: ['#2f8bff', '<path d="M4 5h16v11H9l-5 4z" fill="currentColor"/>'],
@@ -152,6 +152,23 @@
     } catch (_) { /* next poll */ }
   }
 
+  /* ------------------------------------------------------------------ message preview line (banner). Same labels as the inbox list. */
+  function previewLine(content) {
+    var t = String(content == null ? '' : content); if (!t.trim() || t.indexOf('bmn-unsent:') === 0 || t.indexOf('bmn-sys:') === 0) return '';
+    if (t.indexOf('bmn-img:') === 0) return '\u{1F4F7} Photo'; if (t.indexOf('bmn-voice:') === 0) return '\u{1F3A4} Voice message';
+    if (/^bmn-(share|post):/.test(t)) return '\u{1F3AC} Shared a post'; if (t.indexOf('bmn-ai:') === 0) return '\u2726 ' + t.slice(7).replace(/\s+/g, ' ').slice(0, 120);
+    return t.replace(/\s+/g, ' ').slice(0, 140);
+  }
+  async function loadPreview(row, b) {
+    if (!row || row.type !== 'message' || !row.actor_id || !b) return;
+    var c = sb(), uid = st.uid; if (!c || !uid) return;
+    if (!st.prefs) await loadPrefs(); if (st.prefs && st.prefs.previews === false) return;
+    try {
+      var r = await c.from('messages').select('content,created_at').eq('sender_id', row.actor_id).eq('recipient_id', uid).order('created_at', { ascending: false }).limit(1);
+      var line = r && !r.error && r.data && r.data[0] ? previewLine(r.data[0].content) : ''; if (!line || st.banner !== b) return;
+      var t = b.querySelector('.bmnn-b-txt'); if (!t) return; var pv = document.createElement('span'); pv.className = 'bmnn-b-pv'; pv.textContent = line; t.appendChild(pv);
+    } catch (_) { /* no preview: the banner still names the sender */ }
+  }
   /* ------------------------------------------------------------------ in-app banner (one at a time, never stacked) */
   function banner(row, reminder) {
     if (document.hidden || (st.panel && st.panel.isConnected)) return;
@@ -163,6 +180,7 @@
     // same material as every other BMN glass card on iPhone (the shared engine picks these attributes up); Android keeps the light CSS glass
     if (window.__bmnGlassTier && window.__bmnGlassTier !== 'lite') { b.classList.add('bmn-surface'); b.setAttribute('data-bmn-material', 'card'); b.setAttribute('data-bmn-tone', document.documentElement.getAttribute('data-bmn-theme') === 'light' ? 'light' : 'dark'); }
     (document.getElementById('lgtt') || document.body).appendChild(b); st.banner = b;   // in the community app only #lgtt is displayed, so a body-level banner would be invisible
+    loadPreview(row, b);
     var M = window.BMNMotion, moving = false;
     b.classList.add('show');
     if (M && M.drop(b)) moving = true;
@@ -292,7 +310,7 @@
   (function waitInbox() { var n = 0; (function t() { if (hookInbox() || ++n > 100) return; setTimeout(t, 100); })(); })();
 
   /* ------------------------------------------------------------------ preferences (user_settings.notif_prefs) */
-  var FLAGS = { notif: 'push', nLikes: 'likes', nComments: 'comments', nMentions: 'mentions', nReposts: 'reposts', nFollows: 'follows', nMessages: 'messages', nSystem: 'system' };
+  var FLAGS = { notif: 'push', nLikes: 'likes', nComments: 'comments', nMentions: 'mentions', nReposts: 'reposts', nFollows: 'follows', nMessages: 'messages', nPreview: 'previews', nSystem: 'system' };
   async function loadPrefs() {
     var c = sb(), uid = st.uid; if (!c || !uid) return;
     try { var r = await c.from('user_settings').select('notif_prefs').eq('user_id', uid).maybeSingle(); if (!r.error && st.uid === uid) st.prefs = Object.assign({}, (r.data && r.data.notif_prefs) || {}); } catch (_) { /* defaults: everything on */ }
@@ -529,6 +547,7 @@
     /* lite glass (Android / low power) has no backdrop blur, so the capsule gets a denser tint to stay readable over the header */
     '.bmn-glass-lite .bmnn-banner,.bmn-glass-lite .bmnn-ask,html.bmn-fx-2 .bmnn-banner,html.bmn-fx-2 .bmnn-ask{background:linear-gradient(180deg,rgba(44,50,66,.94),rgba(22,24,32,.96))}html[data-bmn-theme="light"].bmn-glass-lite .bmnn-banner,html[data-bmn-theme="light"].bmn-glass-lite .bmnn-ask,html[data-bmn-theme="light"].bmn-fx-2 .bmnn-banner,html[data-bmn-theme="light"].bmn-fx-2 .bmnn-ask{background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(240,243,250,.96))}',
     '.bmnn-banner.show{transform:none;opacity:1}',
+    '.bmnn-banner .bmnn-b-pv{display:block;margin-top:2px;font-size:13.5px;font-weight:500;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:bmnnPv .25s ease both}@keyframes bmnnPv{from{opacity:0;transform:translateY(3px)}to{opacity:.82;transform:none}}',
     '.bmnn-banner .bmnn-avwrap,.bmnn-banner .bmnn-av{width:42px;height:42px}.bmnn-banner .bmnn-ty{--ring:0;box-shadow:none}',
     '.bmnn-b-txt{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
     '.bmnn-b-time{flex:none;font-size:12px;opacity:.6}',

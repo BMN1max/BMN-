@@ -287,7 +287,8 @@
     }, function (e) {
       S.sending = false; R.input.disabled = false;
       var last = S.msgs[S.msgs.length - 1]; if (last && last.local) last.failed = true;
-      if (e.code === 'not_eligible') { S.status = Object.assign({}, S.status, { eligible: false }); S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; renderChat(); return; }\n      if (e.code === 'eligibility_unavailable') { S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; S.err = { message: e.message || 'We could not check your saved birthday. Please try again.', retry: true }; renderChat(); return; }
+      if (e.code === 'not_eligible') { S.status = Object.assign({}, S.status, { eligible: false }); S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; renderChat(); return; }
+      if (e.code === 'eligibility_unavailable') { S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; S.err = { message: e.message || 'We could not check your saved birthday. Please try again.', retry: true }; renderChat(); return; }
       if (e.code === 'disabled' || e.code === 'not_configured' || e.code === 'not_ready') { S.status = Object.assign({}, S.status, { enabled: e.code !== 'disabled', configured: false }); S.msgs = S.msgs.filter(function (m) { return !m.local; }); S.pending = null; renderChat(); return; }
       var msg = e.message;
       if (e.code === 'rate_limited' && e.retryAfter) msg += ' (try again in ' + e.retryAfter + 's)';

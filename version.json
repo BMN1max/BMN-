@@ -1,0 +1,12 @@
+{
+  "version": "18.2",
+  "released": "2026-12-24",
+  "name": "BMN Community",
+  "notes": [
+    "New Sign in / Log in screens for the installed app, with an emailed code when you create an account.",
+    "Stories: add your own, watch and like others'.",
+    "Message alerts now say who sent you a message, with a preview.",
+    "Owner Pop Up campaigns for installed members.",
+    "Delete your own posts, voice notes, and privacy choices that follow your account."
+  ]
+}

@@ -236,7 +236,7 @@
     }
   }
   function renderList() {
-    var h = msgHtml() + '<div class="sp-acts" style="margin-bottom:12px"><button type="button" class="pri" data-sp="new">New Spotlight</button><button type="button" data-sp="audit">Audit log</button></div>';
+    var h = msgHtml() + '<div class="sp-acts" style="margin-bottom:12px"><button type="button" class="pri" data-sp="new">New Spotlight</button><button type="button" data-sp="popups">Pop Ups</button><button type="button" data-sp="audit">Audit log</button></div>';
     if (!items.length) h += '<div class="sp-empty">No Spotlight items yet. Nothing is shown to users until you create one and publish it.</div>';
     items.forEach(function (it) {
       var win = (it.starts_at || it.ends_at) ? (fmtWhen(it.starts_at) || 'now') + ' → ' + (fmtWhen(it.ends_at) || 'no end') : 'No schedule (shown while published)';
@@ -308,6 +308,7 @@
     if (a === 'back') { setMsg(); return loadList(); }
     if (a === 'new') { setMsg(); return renderForm(null); }
     if (a === 'audit') return renderAudit();
+    if (a === 'popups') { setMsg(); if (window.BMNPopups) return window.BMNPopups.manage({ body: body, title: function () { return document.getElementById('bmnSpTitle'); }, back: function () { setMsg(); loadList(); } }); setMsg('err', 'Pop Ups did not load. Reload the app and try again.'); return loadList(); }
     if (a === 'edit') { setMsg(); return renderForm(items.filter(function (x) { return x.id === id; })[0]); }
     b.disabled = true;
     try {

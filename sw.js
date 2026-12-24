@@ -15,7 +15,7 @@ const CACHE_NAME = 'bmn-application-v1.2.0';
 const META_KEY = '/__bmn_meta';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/bmn-icon.svg', '/bmn-icon-192.png', '/bmn-icon-180.png', '/bmn-icon-512.png'];
 // Files the page loads by building a URL in code (so they are not visible in the HTML text).
-const EXTRA = ['/bmn-glass/bmn-glass.js', '/bmn-glass/bmn-glass.css', '/bmn-glass/bmn-glass-lite.css'];
+const EXTRA = ['/version.json', '/bmn-glass/bmn-glass.js', '/bmn-glass/bmn-glass.css', '/bmn-glass/bmn-glass-lite.css'];
 // Third-party scripts the app needs to start. Cached (stale-while-revalidate) so the app also boots offline.
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
 const NAV_TIMEOUT_MS = 3500;     // page loads: give the network 3.5 s, then use the saved copy
@@ -221,7 +221,7 @@ self.addEventListener('fetch', (event) => {
 
 /* ------------------------------------------------------------------ Web Push ----------------------------------------------------
    The server sends an ENCRYPTED payload { v, id, type, title, body, url, tag, icon, badge, ts } (see notifications/server/payload.js).
-   It never contains message text. A notification is always shown for every push: iOS/Safari and Chrome both require that
+   For a message it carries a short preview line (unless the member switched previews off). A notification is always shown for every push: iOS/Safari and Chrome both require that
    (userVisibleOnly), and a push that shows nothing can get the subscription revoked. */
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const safePath = (u) => (typeof u === 'string' && /^\/(?!\/|\\)/.test(u) ? u.slice(0, 300) : '/#notifications');

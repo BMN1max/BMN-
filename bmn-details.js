@@ -42,6 +42,9 @@
     else if (a > MAX_AGE) e.dob = 'Check the year of your birthday.';
     if (!v.country || CODES.indexOf(v.country) < 0) e.country = 'Choose your country.';
     if (v.region && String(v.region).length > 60) e.region = 'Keep this under 60 characters.';
+    if (v.requireName && !String(v.first || '').trim()) e.first = 'Enter your first name.';
+    if (String(v.first || '').length > 40) e.first = 'Keep this under 40 characters.';
+    if (String(v.other || '').length > 60) e.other = 'Keep this under 60 characters.';
     return e;
   }
   function needs() {
@@ -58,10 +61,14 @@
   async function save(v) {
     var c = sb(), u = user(); if (!c || !u) throw new Error('Sign in first.');
     var d = { v: 1, dob: v.dob, gender: v.gender || '', country: v.country, region: (v.region || '').trim(), interests: v.interests || [], intent: v.intent || 'both', personalize: v.personalize !== false, done: new Date().toISOString() };
-    var r = await c.auth.updateUser({ data: (function () { var o = {}; o[KEY] = d; return o; })() });
+    var first = String(v.first || '').trim().replace(/\s+/g, ' '), other = String(v.other || '').trim().replace(/\s+/g, ' ');
+    if (first) { d.first = first; d.other = other; }
+    var meta = (function () { var o = {}; o[KEY] = d; if (first) { o.first_name = first; o.other_names = other; o.display_name = (first + ' ' + other).trim(); } return o; })();
+    var r = await c.auth.updateUser({ data: meta });
     if (r.error) throw r.error;
     if (r.data && r.data.user && window.bmnSession) window.bmnSession.user = r.data.user;
     else if (u.user_metadata) u.user_metadata[KEY] = d;
+    if (first) { try { await c.from('profiles').update({ display_name: (first + ' ' + other).trim() }).eq('id', u.id); window.dispatchEvent(new CustomEvent('bmn:profile-name', { detail: { name: (first + ' ' + other).trim() } })); } catch (_) {} }
     try { localStorage.setItem('bmn-details:' + u.id, JSON.stringify(d)); } catch (_) {}
     try { window.dispatchEvent(new CustomEvent('bmn:details', { detail: d })); } catch (_) {}
     return d;
@@ -120,6 +127,9 @@
     root.innerHTML = '<div class="bd-wrap">' + (edit ? '<button class="bd-x" type="button" data-bd="close" aria-label="Close">\u2715</button>' : '')
       + '<h1>' + (edit ? 'Personal details' : 'Tell us about you') + '</h1>'
       + '<p class="bd-lead">' + (edit ? 'Only you can see these. Change them any time.' : 'This helps us show you the right videos and keeps BMN safe. Only you can see these details, and you can change them later in Settings.') + '</p>'
+      + '<div class="bd-card"><span class="bd-l">Your name' + (edit ? '' : ' <span class="bd-req">*</span>') + '</span>'
+      + '<label for="bdF">First name</label><input id="bdF" type="text" maxlength="40" autocomplete="given-name" autocapitalize="words" placeholder="First name" value="' + esc(cur && cur.first || '') + '"><div class="bd-err" id="bdErrFirst" role="alert"></div>'
+      + '<label for="bdO">Other names</label><input id="bdO" type="text" maxlength="60" autocomplete="additional-name family-name" autocapitalize="words" placeholder="Middle or last names (optional)" value="' + esc(cur && cur.other || '') + '"><div class="bd-err" id="bdErrOther" role="alert"></div></div>'
       + '<div class="bd-card"><span class="bd-l">Birthday <span class="bd-req">*</span></span><div class="bd-dob" role="group" aria-label="Birthday">'
       + '<select id="bdD" aria-label="Day">' + opts(days, +p[2] || '', 'Day') + '</select><select id="bdM" aria-label="Month">' + opts(MONTHS.map(function (m, i) { return [i + 1, m]; }), +p[1] || '', 'Month') + '</select><select id="bdY" aria-label="Year">' + opts(years, +p[0] || '', 'Year') + '</select></div>'
       + '<div class="bd-err" id="bdErrDob" role="alert"></div>'
@@ -139,14 +149,14 @@
     var Y = g('#bdY'), M = g('#bdM'), D = g('#bdD'), pad = function (n) { return ('0' + n).slice(-2); };
     var it = []; root.querySelectorAll('[data-int][aria-pressed="true"]').forEach(function (b) { it.push(b.dataset.int); });
     var ie = root.querySelector('[data-intent][aria-pressed="true"]');
-    return { dob: Y && M && D ? Y + '-' + pad(M) + '-' + pad(D) : '', country: g('#bdC'), region: g('#bdR'), gender: g('#bdG'), interests: it, intent: ie ? ie.dataset.intent : 'both', personalize: $('#bdP').getAttribute('aria-checked') === 'true' };
+    return { first: g('#bdF'), other: g('#bdO'), requireName: mode !== 'edit', dob: Y && M && D ? Y + '-' + pad(M) + '-' + pad(D) : '', country: g('#bdC'), region: g('#bdR'), gender: g('#bdG'), interests: it, intent: ie ? ie.dataset.intent : 'both', personalize: $('#bdP').getAttribute('aria-checked') === 'true' };
   }
   function underage() {
     root.innerHTML = '<div class="bd-wrap"><div class="bd-block"><h1>BMN is for people 13 and over</h1><p class="bd-lead">We cannot create an account for you right now. You are welcome to come back when you are old enough.</p><button class="bd-go" type="button" data-bd="out">OK</button></div></div>';
   }
   function showErr(e) {
     var set = function (id, t) { var n = root.querySelector(id); if (n) n.textContent = t || ''; };
-    set('#bdErrDob', e.dob && e.dob !== 'under13' ? e.dob : ''); set('#bdErrCountry', e.country); set('#bdErrRegion', e.region);
+    set('#bdErrFirst', e.first); set('#bdErrOther', e.other); set('#bdErrDob', e.dob && e.dob !== 'under13' ? e.dob : ''); set('#bdErrCountry', e.country); set('#bdErrRegion', e.region);
   }
   async function signOut() { try { if (window.bmnSignOut) await window.bmnSignOut(); else if (sb()) await sb().auth.signOut(); } catch (_) {} close(true); }
   function close(force) {
@@ -165,7 +175,7 @@
     if (a === 'save') {
       if (busy) return; var v = read(), e = validate(v);
       if (e.dob === 'under13') { underage(); return; }
-      showErr(e); if (Object.keys(e).length) { var f = root.querySelector(e.dob ? '#bdD' : '#bdC'); if (f) f.focus(); return; }
+      showErr(e); if (Object.keys(e).length) { var f = root.querySelector(e.first ? '#bdF' : e.other ? '#bdO' : e.dob ? '#bdD' : '#bdC'); if (f) f.focus(); return; }
       busy = true; t.disabled = true; var all = root.querySelector('#bdErrAll'); all.textContent = '';
       save(v).then(function () { close(); toast(mode === 'edit' ? 'Details saved' : 'Welcome to BMN', 'check'); }).catch(function (err) {
         var m = String(err && err.message || err); all.textContent = /failed to fetch|network|load failed/i.test(m) || navigator.onLine === false ? 'No connection. Check your internet and try again.' : 'We could not save your details: ' + m;
@@ -177,7 +187,7 @@
     mode = o.mode === 'edit' ? 'edit' : 'signup'; ensureRoot(); lastFocus = document.activeElement;
     if (!root.__bd) { root.addEventListener('click', onClick); root.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mode === 'edit') close(); }); root.__bd = 1; }
     render(get()); root.dataset.open = '1'; try { document.body.style.overflow = 'hidden'; } catch (_) {} root.scrollTop = 0;
-    setTimeout(function () { var f = root.querySelector('#bdD'); if (f && mode !== 'edit') f.focus({ preventScroll: true }); }, 80);
+    setTimeout(function () { var f = root.querySelector('#bdF'); if (f && mode !== 'edit') f.focus({ preventScroll: true }); }, 80);
     return true;
   }
 
