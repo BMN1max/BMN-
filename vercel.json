@@ -3,5 +3,18 @@
   "framework": null,
   "installCommand": "",
   "buildCommand": "echo \"BMN static site: bmn-glass/ is pre-built and committed, nothing to build on Vercel\"",
-  "outputDirectory": "."
+  "outputDirectory": ".",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "destination": "https://bmn.us.mw/:path*",
+      "permanent": true,
+      "has": [
+        {
+          "type": "host",
+          "value": "bmnng.vercel.app"
+        }
+      ]
+    }
+  ]
 }

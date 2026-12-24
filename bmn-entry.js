@@ -138,7 +138,7 @@
     var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.');
     var un = email.split('@')[0];
     try {
-      var r = await c.auth.signUp({ email: email, password: pass, options: { data: { username: un, display_name: un }, emailRedirectTo: location.origin + location.pathname } });
+      var r = await c.auth.signUp({ email: email, password: pass, options: { data: { username: un, display_name: un }, emailRedirectTo: 'https://bmn.us.mw/' } });
       if (r.error) throw r.error;
       var d = r.data;
       if (d && d.user && Array.isArray(d.user.identities) && d.user.identities.length === 0) return msg('This email already has an account. Tap Log in instead, or use Forgot password.');
@@ -169,10 +169,10 @@
     var c = sb(); if (!c) return; setBusy(true);
     try { var r = await c.auth.resend({ type: 'signup', email: st.email }); if (r.error) throw r.error; st.resendAt = Date.now() + 30000; msg('A new code is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
   }
-  async function google() { var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.'); try { localStorage.setItem('bmn-auth-intent', 'community'); } catch (_) {} setBusy(true); try { var r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); if (r.error) throw r.error; } catch (e) { msg(why(e)); setBusy(false); } }
+  async function google() { var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.'); try { localStorage.setItem('bmn-auth-intent', 'community'); } catch (_) {} setBusy(true); try { var r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'https://bmn.us.mw/' } }); if (r.error) throw r.error; } catch (e) { msg(why(e)); setBusy(false); } }
   async function forgot() {
     var email = val('#enEmail').trim().toLowerCase(), c = sb(); if (!email) return msg('Enter your email first.'); if (!c) return;
-    setBusy(true); try { var r = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (r.error) throw r.error; msg('If that email has an account, a reset link is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
+    setBusy(true); try { var r = await c.auth.resetPasswordForEmail(email, { redirectTo: 'https://bmn.us.mw/' }); if (r.error) throw r.error; msg('If that email has an account, a reset link is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
   }
   function go(screen) { if (root.querySelector('#enEmail')) st.email = val('#enEmail').trim() || st.email; st.screen = screen; render(); }
   function onClick(e) {
@@ -216,12 +216,43 @@
       }).catch(function () {});
     }, 250);
   }
+  function clearOAuthReturnURL() {
+    try {
+      var u = new URL(location.href);
+      var changed = false;
+      ['code', 'error', 'error_description', 'error_code', 'state'].forEach(function (k) {
+        if (u.searchParams.has(k)) { u.searchParams.delete(k); changed = true; }
+      });
+      if (u.hash && /(^|[&#])(access_token|refresh_token|token_type|expires_in|error|error_description)=/.test(u.hash)) {
+        u.hash = ''; changed = true;
+      }
+      if (changed && W.history && W.history.replaceState) W.history.replaceState(W.history.state, D.title, u.pathname + u.search + u.hash);
+    } catch (_) {}
+  }
+  function completeOAuthReturn(sess) {
+    if (!sess || !sess.user) return false;
+    var intent = '';
+    try { intent = localStorage.getItem('bmn-auth-intent') || ''; } catch (_) {}
+    if (intent !== 'community') return false;
+    W.bmnSession = sess;
+    try { localStorage.removeItem('bmn-auth-intent'); } catch (_) {}
+    try { sessionStorage.removeItem(SKIP); } catch (_) {}
+    close();
+    clearOAuthReturnURL();
+    try { W.dispatchEvent(new CustomEvent('bmn:oauth-returned', { detail: { session: sess } })); } catch (_) {}
+    try { if (typeof W.bmnAfterSignIn === 'function') W.bmnAfterSignIn('community'); } catch (_) {}
+    return true;
+  }
   function watch() {
     var n = 0, iv = setInterval(function () {
       var c = sb(); if (!c) { if (++n > 160) clearInterval(iv); return; } clearInterval(iv);
       try { c.auth.onAuthStateChange(function (ev, sess) {
-        if (sess && sess.user && isOpen()) close();
-        if (ev === 'SIGNED_OUT' && isInstalled()) { try { sessionStorage.removeItem(SKIP); } catch (_) {} setTimeout(function () { if (!me()) open('welcome'); }, 500); }
+        if (sess && sess.user) {
+          W.bmnSession = sess;
+          if (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') completeOAuthReturn(sess);
+          if (isOpen()) close();
+        }
+        if (ev === 'SIGNED_OUT' && isInstalled()) { try { sessionStorage.removeItem(SKIP); localStorage.removeItem('bmn-auth-intent'); } catch (_) {} setTimeout(function () { if (!me()) open('welcome'); }, 500); }
       }); } catch (_) {}
     }, 250);
   }
