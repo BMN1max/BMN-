@@ -13,7 +13,11 @@ const tipsRouter = require('./routes/tips');
 
 const app = express();
 const server = http.createServer(app);
-const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || process.env.PUBLIC_SITE_URL || '').split(',').map(s => s.trim()).filter(Boolean));
+// The two official BMN sites are always allowed (the official domain and the legacy one that redirects to it), so a missing entry in the
+// ALLOWED_ORIGINS setting can never lock the app out of its own API (push notifications, 2FA, uploads, messaging all call this API).
+// ALLOWED_ORIGINS / PUBLIC_SITE_URL still add any extra origin (a preview site, a local test).
+const OFFICIAL_ORIGINS = ['https://bmn.us.mw', 'https://bmnng.vercel.app'];
+const allowedOrigins = new Set(OFFICIAL_ORIGINS.concat((process.env.ALLOWED_ORIGINS || process.env.PUBLIC_SITE_URL || '').split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean)));
 const corsOrigin = (origin, callback) => {
   if (!origin || allowedOrigins.has(origin)) return callback(null, true);
   return callback(new Error('Origin is not allowed by BMN API CORS policy.'));

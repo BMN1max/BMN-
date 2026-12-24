@@ -1232,6 +1232,14 @@
   }
   /* ---------- voice messages: record in the app, upload like a photo, play inline ---------- */
   var VN = { rec: null, stream: null, chunks: [], t0: 0, tick: 0, send: false, ac: null, an: null, raf: 0 }, VA = { el: null, p: '', box: null };
+  /* say what really happened: only NotFoundError means there is no microphone */
+  function micWords(e) {
+    var n = (e && e.name) || '', m = (e && e.message) || '';
+    if (/NotAllowed|Security/i.test(n) || /denied|permission/i.test(m)) return 'Microphone is blocked. Allow the microphone for BMN in your phone or browser settings, then tap the mic again.';
+    if (/NotFound|DevicesNotFound/i.test(n)) return 'No microphone found on this device.';
+    if (/NotReadable|Abort|TrackStart/i.test(n)) return 'The microphone is busy. Close other apps that use it (calls, recorders), then tap the mic again.';
+    return 'The microphone could not start' + (n ? ' (' + n + ')' : '') + '. Tap the mic to try again.';
+  }
   function vnPickMime() { var c = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'], i; if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return ''; for (i = 0; i < c.length; i++) { try { if (MediaRecorder.isTypeSupported(c[i])) return c[i]; } catch (_) {} } return ''; }
   async function vnStart() {
     if (VN.rec) return;
@@ -1241,7 +1249,7 @@
     if (navigator.onLine === false) { note('You are offline. Reconnect to send voice messages.', true); return; }
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { note('This browser cannot record audio. Update your browser, or try Safari / Chrome.', true); return; }
     var st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-    catch (e) { note(e && /denied|notallowed|permission/i.test(e.name + e.message) ? 'Microphone is blocked. Allow the microphone for BMN in your phone or browser settings, then tap the mic again.' : 'No microphone found.', true); return; }
+    catch (e) { note(micWords(e), true); return; }
     var mime = vnPickMime(), rec;
     try { rec = new MediaRecorder(st, mime ? { mimeType: mime } : undefined); } catch (e2) { st.getTracks().forEach(function (t) { t.stop(); }); note('This device cannot record voice messages.', true); return; }
     VN.rec = rec; VN.stream = st; VN.chunks = []; VN.send = false; VN.t0 = Date.now();

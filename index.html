@@ -23,6 +23,16 @@ window.bmnCreatorBrandHTML=function(){return '<div class="bmn-creator-brand" rol
 })();
 </script>
 
+<script id="bmn-canonical-domain">/* BMN's official address is https://bmn.us.mw. The old addresses (bmnng.vercel.app and its preview alias) only forward there. The server already
+   redirects them; this also covers an installed Home Screen copy whose saved page was opened from the old address and never reaches the server.
+   Path, query and #hash travel along, so a sign-in return (?code=… / #access_token=…) is never lost. It only ever runs on those two old hosts,
+   so it cannot loop on the official one, a preview deployment or localhost. Escape hatch for testing: localStorage 'bmn-allow-legacy' = '1'. */
+(function(){var CANON='https://bmn.us.mw',h=location.hostname;
+ window.BMN_CANONICAL_ORIGIN=CANON;
+ /* Where a sign-in / password-reset link must come back to: always the page the person is on, except that the old hosts point at the official one. */
+ window.bmnAuthRedirectTo=function(){var legacy=/^(bmnng|bmn-psi)\.vercel\.app$/i.test(location.hostname);return (legacy?CANON:location.origin)+location.pathname};
+ if(/^(bmnng|bmn-psi)\.vercel\.app$/i.test(h)){var skip=false;try{skip=localStorage.getItem('bmn-allow-legacy')==='1'}catch(_){}
+  if(!skip){window.__bmnLegacyBounce=true;try{location.replace(CANON+location.pathname+location.search+location.hash)}catch(_){}}}})();</script>
 <script>window.__bmnBootURL=location.href;</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -60,6 +70,28 @@ html,body{background:#070711}
 #bmnSplash .sp-logo{position:relative;display:grid;place-items:center;width:112px;height:112px;border-radius:34px;background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 24px 80px rgba(65,125,255,.25)}
 #bmnSplash .sp-logo b{font:900 30px/1 -apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.08em;color:#fff}
 #bmnSplash .sp-tag{font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.78)}
+</style>
+<script id="bmn-glass-mode-boot">/* Liquid Glass look: clear (default) | frosted | tinted. Set before first paint so nothing flashes. */(function(){var d=document.documentElement,g="clear";try{var v=localStorage.getItem("bmn-glass-mode");if(v==="frosted"||v==="tinted")g=v}catch(e){}d.setAttribute("data-bmn-glass",g);var m="";try{m=localStorage.getItem("bmn-theme-mode")||localStorage.getItem("bmn-theme")||"";if(!m){m=(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches))?"light":"system"}}catch(e){m="system"}if(m!=="light"&&m!=="dark"){m=(window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark"}d.setAttribute("data-bmn-boot",m)})();</script>
+<style id="bmn-splash-bw">
+/* First screen: plain black (dark) or plain white (light). One small glass mark that draws its ring once, then breathes. No colour wash. */
+html:root:root:root body #bmnSplash{background:#000!important;color:#fff;overflow:hidden!important}
+html:root:root:root[data-bmn-boot="light"] body #bmnSplash{background:#fff!important;color:#000}
+html:root:root:root.bmn-starting,html:root:root:root.bmn-starting body{background:#000!important}
+html:root:root:root[data-bmn-boot="light"].bmn-starting,html:root:root:root[data-bmn-boot="light"].bmn-starting body{background:#fff!important}
+html:root:root:root body #bmnSplash::before{display:none!important}
+html:root:root:root body #bmnSplash .sp-logo{width:92px!important;height:92px!important;border-radius:30px!important;background:rgba(255,255,255,.07)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.22),0 18px 50px rgba(0,0,0,.5)!important;animation:bmnSpIn .6s cubic-bezier(.2,.9,.25,1) both,bmnSpBreathe 2.6s ease-in-out .7s infinite!important;overflow:visible!important}
+html:root:root:root[data-bmn-boot="light"] body #bmnSplash .sp-logo{background:rgba(0,0,0,.04)!important;box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px rgba(0,0,0,.10),0 14px 40px rgba(20,30,50,.14)!important}
+html:root:root:root body #bmnSplash .sp-logo::before{display:block!important;content:""!important;position:absolute!important;inset:-9px!important;width:auto!important;height:auto!important;border-radius:38px!important;border:1.5px solid rgba(255,255,255,.7)!important;background:none!important;transform:none!important;opacity:1!important;clip-path:inset(0 100% 0 0 round 38px);animation:bmnSpDraw 1s cubic-bezier(.4,0,.2,1) .15s forwards!important}
+html:root:root:root[data-bmn-boot="light"] body #bmnSplash .sp-logo::before{border-color:rgba(0,0,0,.6)!important}
+html:root:root:root body #bmnSplash .sp-logo::after{display:none!important}
+html:root:root:root body #bmnSplash .sp-logo b{color:#fff!important;filter:none!important}
+html:root:root:root[data-bmn-boot="light"] body #bmnSplash .sp-logo b{color:#000!important}
+html:root:root:root body #bmnSplash .sp-tag{color:rgba(255,255,255,.6)!important}
+html:root:root:root[data-bmn-boot="light"] body #bmnSplash .sp-tag{color:rgba(0,0,0,.55)!important}
+@keyframes bmnSpIn{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@keyframes bmnSpBreathe{50%{transform:scale(1.035)}}
+@keyframes bmnSpDraw{to{clip-path:inset(0 0 0 0 round 38px)}}
+@media(prefers-reduced-motion:reduce){html:root:root:root body #bmnSplash .sp-logo,html:root:root:root body #bmnSplash .sp-logo::before{animation:none!important;clip-path:none!important}}
 </style>
 <div id="bmnSplash" aria-hidden="true"><div class="sp-logo"><b>BMN</b></div><div class="sp-tag">BMN&reg; Community</div></div>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -2939,8 +2971,8 @@ function bmnAddOAuthControls(){
  const controls=$('#bmnAuthControls');if(!controls||$('#bmnOAuthControls'))return;
  const wrap=document.createElement('div');wrap.id='bmnOAuthControls';wrap.innerHTML='<div class="bmn-auth-divider">OR CONTINUE WITH</div><div class="bmn-oauth-wrap"><button type="button" class="bmn-oauth-button" data-oauth-provider="google"><span aria-hidden="true">G</span> Google</button><button type="button" class="bmn-oauth-button" data-oauth-provider="apple"><span aria-hidden="true">●</span> Apple</button><button type="button" class="bmn-oauth-button" data-oauth-provider="github"><span aria-hidden="true">⌘</span> GitHub</button><button type="button" class="bmn-oauth-button" data-oauth-provider="discord"><span aria-hidden="true">◈</span> Discord</button></div><button type="button" class="bmn-forgot-password" id="bmnForgotPassword">Forgot password?</button><p class="composer-hint" style="margin:8px 0 0">Google, Apple, GitHub and Discord sign-in work after their providers and redirect URLs are enabled in Supabase.</p>';
  controls.appendChild(wrap);
- wrap.addEventListener('click',async e=>{const b=e.target.closest('[data-oauth-provider]');if(!b)return;if(!bmnSupabase){setBackendStatus('Supabase is still connecting. Try again in a moment.',true);return}const provider=b.dataset.oauthProvider;b.disabled=true;setBackendStatus('Opening '+provider+' sign-in…');try{const redirectTo=location.origin+location.pathname;try{localStorage.setItem('bmn-auth-intent','community')}catch(_){}const {error}=await bmnSupabase.auth.signInWithOAuth({provider,options:{redirectTo}});if(error)throw error}catch(err){setBackendStatus((err.message||'Could not start sign-in')+' — check that this provider is enabled in Supabase Auth.',true);b.disabled=false}});
- $('#bmnForgotPassword')?.addEventListener('click',async()=>{const email=$('#bmnEmail')?.value.trim();if(!email){setBackendStatus('Enter your email address first, then tap Forgot password.',true);$('#bmnEmail')?.focus();return}try{const {error}=await bmnSupabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;setBackendStatus('If this email belongs to an account, a password reset link has been sent.')}catch(err){setBackendStatus(err.message||'Could not send password reset email.',true)}})
+ wrap.addEventListener('click',async e=>{const b=e.target.closest('[data-oauth-provider]');if(!b)return;if(!bmnSupabase){setBackendStatus('Supabase is still connecting. Try again in a moment.',true);return}const provider=b.dataset.oauthProvider;b.disabled=true;setBackendStatus('Opening '+provider+' sign-in…');try{const redirectTo=window.bmnAuthRedirectTo?window.bmnAuthRedirectTo():location.origin+location.pathname;try{localStorage.setItem('bmn-auth-intent','community')}catch(_){}const {error}=await bmnSupabase.auth.signInWithOAuth({provider,options:{redirectTo}});if(error)throw error}catch(err){setBackendStatus((err.message||'Could not start sign-in')+' — check that this provider is enabled in Supabase Auth.',true);b.disabled=false}});
+ $('#bmnForgotPassword')?.addEventListener('click',async()=>{const email=$('#bmnEmail')?.value.trim();if(!email){setBackendStatus('Enter your email address first, then tap Forgot password.',true);$('#bmnEmail')?.focus();return}try{const {error}=await bmnSupabase.auth.resetPasswordForEmail(email,{redirectTo:(window.bmnAuthRedirectTo?window.bmnAuthRedirectTo():location.origin+location.pathname)});if(error)throw error;setBackendStatus('If this email belongs to an account, a password reset link has been sent.')}catch(err){setBackendStatus(err.message||'Could not send password reset email.',true)}})
 }
 bmnAddOAuthControls();
 const bmnAuthObserver=new MutationObserver(()=>bmnAddOAuthControls());
@@ -6982,7 +7014,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
   const DEFAULTS = {
     settings: { haptics: true, wobble: true, autoplay: true, sound: true, captions: true, dataSaver: false, reduceMotion: false, highContrast: false,
                 private: false, suggest: true, activity: true, downloads: true, shopOnProfile: true, whoComment: 'everyone', whoMessage: 'friends', twoStep: false, loginAlerts: true,
-                textSize: 'default', boldText: false, uploadShrink: true,
+                textSize: 'default', boldText: false, glassMode: 'clear', uploadShrink: true,
                 notif: false, nLikes: true, nComments: true, nMentions: true, nReposts: true, nFollows: true, nMessages: true, nPreview: true, nSystem: true, language: 'English' },
     liked: {}, saved: {}, reposted: {}, follows: {}, commentLikes: {}, seen: {}, myStories: [],
     extraComments: {}, filterWords: [], blocked: [], profile: {}, hinted: false, notInterested: {}
@@ -8391,6 +8423,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         { theme: true },
         { h: 'Motion & feel', rows: [T('haptics', 'vibrate', '#b18cff', '#58aaff', 'Haptic feedback', HAS_VIBRATE ? 'Short pulses on taps, double pulse on likes' : 'This browser has no Vibration API (iOS Safari) — a subtle visual pulse is used instead'), T('wobble', 'zap', '#59f1e6', '#58aaff', 'Glass wobble', 'Springy physical motion on glass panels'), T('reduceMotion', 'eyeoff', '#8a93b8', '#5a6290', 'Reduce motion', 'Calmer animations everywhere')] },
         { h: 'Text', rows: [O('textSize', 'type', '#ffd166', '#ff8a5c', 'Text size', 'Captions, comments, messages and bios', ['small', 'default', 'large']), T('boldText', 'type', '#b18cff', '#58aaff', 'Bold text', 'Heavier text in captions, comments and messages')] },
+        { h: 'Liquid Glass', rows: [O('glassMode', 'sliders', '#59f1e6', '#58aaff', 'Glass style', 'Clear shows what is behind controls. Frosted blurs it. Tinted is darker and more solid. Alerts and sheets stay frosted.', ['clear', 'frosted', 'tinted'])] },
         { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
         { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
@@ -8593,6 +8626,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
 
     /** Applies persisted settings to the DOM (called on open + whenever a setting flips). */
     function applySettings() {
+      { const gm = ['frosted', 'tinted'].indexOf(S.settings.glassMode) > -1 ? S.settings.glassMode : 'clear'; document.documentElement.setAttribute('data-bmn-glass', gm); try { localStorage.setItem('bmn-glass-mode', gm); } catch (_) {} }
       if (window.BMNMedia && window.BMNMedia.setSilentSound) window.BMNMedia.setSilentSound(!!S.settings.silentSound);
       if (!R.root) return;
       document.documentElement.classList.toggle('bmn-high-contrast', !!S.settings.highContrast);
@@ -10916,9 +10950,9 @@ window.requestCommunityAuth=function(reason){
       if(!c){note('BMN is still connecting. Try again in a moment.');return}
       busy=true;box.querySelectorAll('button').forEach(x=>x.disabled=true);
       try{
-        if(a==='g'){try{localStorage.setItem('bmn-auth-intent','community')}catch(_){}const {error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)throw error;return}
-        if(a==='forgot'){if(!email()){note('Enter your email first.');return}const {error}=await c.auth.resetPasswordForEmail(email(),{redirectTo:location.origin+location.pathname});if(error)throw error;note('If that email has an account, a reset link is on its way.',true);return}
-        if(a==='resend'){if(!email()){note('Enter your email first.');return}const {error}=await c.auth.resend({type:'signup',email:email(),options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;note('Confirmation email sent. Check your inbox and spam folder.',true);return}
+        if(a==='g'){try{localStorage.setItem('bmn-auth-intent','community')}catch(_){}const {error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:(window.bmnAuthRedirectTo?window.bmnAuthRedirectTo():location.origin+location.pathname)}});if(error)throw error;return}
+        if(a==='forgot'){if(!email()){note('Enter your email first.');return}const {error}=await c.auth.resetPasswordForEmail(email(),{redirectTo:(window.bmnAuthRedirectTo?window.bmnAuthRedirectTo():location.origin+location.pathname)});if(error)throw error;note('If that email has an account, a reset link is on its way.',true);return}
+        if(a==='resend'){if(!email()){note('Enter your email first.');return}const {error}=await c.auth.resend({type:'signup',email:email(),options:{emailRedirectTo:(window.bmnAuthRedirectTo?window.bmnAuthRedirectTo():location.origin+location.pathname)}});if(error)throw error;note('Confirmation email sent. Check your inbox and spam folder.',true);return}
         if(a==='up'&&window.BMNEntry){closeSheet();window.BMNEntry.open('signup',{reason:reason,email:email()});return}
         if(!email()||!pass()){note('Enter your email and password.');return}
         note('');
@@ -10928,7 +10962,7 @@ window.requestCommunityAuth=function(reason){
           note('Creating your account…',true);
           box.querySelector('#bmnShPass').setAttribute('autocomplete','new-password');
           const un=email().split('@')[0];
-          const {data,error}=await c.auth.signUp({email:email(),password:pass(),options:{data:{username:un,display_name:un},emailRedirectTo:location.origin+location.pathname}});
+          const {data,error}=await c.auth.signUp({email:email(),password:pass(),options:{data:{username:un,display_name:un},emailRedirectTo:(window.bmnAuthRedirectTo?window.bmnAuthRedirectTo():location.origin+location.pathname)}});
           if(error)throw error;
           /* an address that already has an account comes back without an error but with no identities */
           if(data&&data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){note('This email already has an account. Tap Sign in, or use Forgot password.');return}
@@ -11240,7 +11274,7 @@ function openCamera(onFile,opts){
       stream.addTrack(t); msg('Microphone on'); setTimeout(()=>{if(M.textContent==='Microphone on')msg('')},1300);
     }catch(e){
       const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
-      msg('',denied?'<b>Microphone is blocked</b><br>Allow the microphone for BMN: on iPhone open Settings, Safari, Microphone (or the site settings in Chrome), choose Ask or Allow, then come back.<br><button type="button" data-mic>Try again</button>':'<b>No microphone found</b><br>Your videos will have no sound.');
+      const nm=e&&e.name||'';msg('',denied?'<b>Microphone is blocked</b><br>Allow the microphone for BMN: on iPhone open Settings, Safari, Microphone (or the site settings in Chrome), choose Ask or Allow, then come back.<br><button type="button" data-mic>Try again</button>':(/NotFound|DevicesNotFound/i.test(nm)?'<b>No microphone found</b><br>Your videos will have no sound.':'<b>The microphone could not start</b><br>'+(/NotReadable|Abort|TrackStart/i.test(nm)?'Another app may be using it. ':'')+'Tap to try again.<br><button type="button" data-mic>Try again</button>'));
     }
   }
   M.addEventListener('click',e=>{if(e.target.closest('[data-mic]')){e.preventDefault();enableMic()}});
@@ -12666,6 +12700,7 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <link rel="stylesheet" href="/bmn-front.css">
 <script src="/bmn-front.js" defer></script>
 <script src="/bmn-discover.js" defer></script>
+<link rel="stylesheet" href="/bmn-glass-modes.css">
 </body>
 </html>
 

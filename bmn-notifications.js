@@ -347,7 +347,7 @@
   var standalone = function () { return navigator.standalone === true || safe(function () { return matchMedia('(display-mode: standalone)').matches; }, false); };
   function support() {
     if (!('serviceWorker' in navigator)) return { ok: false, message: 'This browser cannot receive push notifications.' };
-    if (isIOS() && !standalone()) return { ok: false, message: 'On iPhone and iPad, add BMN to your Home Screen first (Share, then Add to Home Screen), open it from there, and turn this on again. iOS 16.4 or later is required.' };
+    if (isIOS() && !standalone()) return { ok: false, message: 'On iPhone and iPad, add BMN to your Home Screen first (open bmn.us.mw in Safari, Share, then Add to Home Screen), open it from there, and turn this on again. An icon added from the old address does not carry over: delete it and add the new one. iOS 16.4 or later is required.' };
     if (!('PushManager' in window) || !('Notification' in window)) return { ok: false, message: 'This browser cannot receive push notifications.' };
     return { ok: true };
   }

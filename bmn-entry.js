@@ -67,14 +67,46 @@
     + 'html[data-bmn-theme="light"] #bmnEntry .en-btn{color:#12141c;border-color:rgba(255,255,255,.9);background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.55))}html[data-bmn-theme="light"] #bmnEntry .en-btn.pri{color:#fff;background:linear-gradient(180deg,#ff5a78,#e0173f);border-color:rgba(255,255,255,.7)}'
     + 'html[data-bmn-theme="light"] #bmnEntry input{color:#12141c;background:rgba(255,255,255,.7);border-color:rgba(20,30,70,.16)}html[data-bmn-theme="light"] #bmnEntry input::placeholder{color:rgba(20,24,40,.45)}html[data-bmn-theme="light"] #bmnEntry .en-msg{color:#c0123a}html[data-bmn-theme="light"] #bmnEntry .en-back{color:#12141c;background:rgba(255,255,255,.7)}'
     + '@media(prefers-reduced-motion:reduce){#bmnEntry .en-card,#bmnEntry .en-bg i{animation:none!important}#bmnEntry .en-btn{transition:none}}';
-  function css() { if (D.getElementById('bmnEntryCss')) return; var s = D.createElement('style'); s.id = 'bmnEntryCss'; s.textContent = CSS; D.head.appendChild(s); }
+
+  /* v2 look: a plain social-app sign-in (flat black / white, one logo, simple fields, solid buttons). No glow, no gradients, no card. */
+  var CSS2 = 'html body #bmnEntry{background:#000;color:#fff;--en-fg:#fff;--en-mut:#a8a8a8;--en-line:#262626;--en-field:#121212;--en-field-line:#363636;--en-btn2:#fff}'
+    + 'html[data-bmn-theme="light"] body #bmnEntry{background:#fff;color:#000;--en-fg:#000;--en-mut:#737373;--en-line:#dbdbdb;--en-field:#fafafa;--en-field-line:#dbdbdb;--en-btn2:#000}'
+    + 'html body #bmnEntry .en-bg{display:none!important}'
+    + 'html body #bmnEntry .en-wrap{max-width:420px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));justify-content:center}'
+    + 'html body #bmnEntry .en-card{padding:0;border:0;border-radius:0;background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important}'
+    + 'html body #bmnEntry .en-card:before,html body #bmnEntry .en-card:after{display:none!important}'
+    + 'html body #bmnEntry .en-mark{width:68px;height:68px;margin:0 auto 22px;border-radius:20px;font-size:22px;background:#ed1c3d;box-shadow:none;color:#fff}'
+    + 'html body #bmnEntry h1{font-size:23px;line-height:1.2;letter-spacing:-.02em;font-weight:700;margin:0 0 6px;color:var(--en-fg)}'
+    + 'html body #bmnEntry .en-lead{margin:0 0 24px;font-size:14.5px;line-height:1.4;color:var(--en-mut);text-align:center;opacity:1}'
+    + 'html body #bmnEntry label{margin:0 0 6px 2px;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--en-mut);opacity:1}'
+    + 'html body #bmnEntry input{min-height:50px;margin:0 0 14px;padding:0 14px;border-radius:12px;background:var(--en-field)!important;color:var(--en-fg);border:1px solid var(--en-field-line);box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font-size:16px}'
+    + 'html body #bmnEntry input::placeholder{color:var(--en-mut);opacity:.8}'
+    + 'html body #bmnEntry input:focus{border-color:var(--en-mut);box-shadow:none!important;outline:none}'
+    + 'html body #bmnEntry .en-btn{min-height:50px;border-radius:12px;border:1px solid var(--en-field-line);background:transparent!important;color:var(--en-fg);box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font-size:16px;font-weight:600;margin:0 0 10px;text-shadow:none}'
+    + 'html body #bmnEntry .en-btn:not(.pri){border-color:var(--en-field-line)!important;color:var(--en-fg)!important;background:transparent!important}'
+    + 'html body #bmnEntry .en-btn[data-en="google"]{flex-direction:row}'
+    + 'html body #bmnEntry .en-btn small{font-size:12.5px;font-weight:500;opacity:.85}'
+    + 'html body #bmnEntry .en-btn.pri{background:#ed1c3d!important;border-color:#ed1c3d;color:#fff}'
+    + 'html body #bmnEntry .en-btn:active{transform:none;opacity:.8}html body #bmnEntry .en-btn:disabled{opacity:.5}'
+    + 'html body #bmnEntry .en-btn[data-en="google"]{position:relative;font-weight:600}'
+    + 'html body #bmnEntry .en-btn[data-en="google"]:before{content:"";display:inline-block;width:18px;height:18px;margin-right:10px;vertical-align:-3px;background:url("data:image/svg+xml;utf8,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 48 48\'%3E%3Cpath fill=\'%23EA4335\' d=\'M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z\'/%3E%3Cpath fill=\'%234285F4\' d=\'M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z\'/%3E%3Cpath fill=\'%23FBBC05\' d=\'M10.5 28.7a14.5 14.5 0 010-9.4l-7.9-6.1a24 24 0 000 21.6l7.9-6.1z\'/%3E%3Cpath fill=\'%2334A853\' d=\'M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.1C6.5 42.6 14.6 48 24 48z\'/%3E%3C/svg%3E") center/contain no-repeat}'
+    + 'html body #bmnEntry .en-link{color:#0095f6;opacity:1;font-size:14px;font-weight:600;text-decoration:none;min-height:40px}'
+    + 'html[data-bmn-theme="light"] body #bmnEntry .en-link{color:#0074cc}'
+    + 'html body #bmnEntry .en-link[data-en="skip"]{color:var(--en-mut);font-weight:500}'
+    + 'html body #bmnEntry .en-or{margin:6px 0 14px;color:var(--en-mut);font-size:13px;font-weight:600}html body #bmnEntry .en-or:before,html body #bmnEntry .en-or:after{background:var(--en-line)!important;border-color:var(--en-line)!important}'
+    + 'html body #bmnEntry .en-fine{color:var(--en-mut);opacity:1;font-size:12px}'
+    + 'html body #bmnEntry .en-msg{color:#ff5a6e}html body #bmnEntry .en-msg.ok{color:#2fcf74}html[data-bmn-theme="light"] body #bmnEntry .en-msg{color:#d6153a}html[data-bmn-theme="light"] body #bmnEntry .en-msg.ok{color:#168a4a}'
+    + 'html body #bmnEntry .en-back{left:10px;top:max(10px,env(safe-area-inset-top));width:44px;height:44px;border:0;background:none!important;color:var(--en-fg);font-size:30px;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'
+    + 'html body #bmnEntry .en-wrap{position:relative}'
+    + 'html body #bmnEntry input.en-code{font-size:28px;letter-spacing:10px}';
+  function css() { if (D.getElementById('bmnEntryCss')) return; var s = D.createElement('style'); s.id = 'bmnEntryCss'; s.textContent = CSS + CSS2; D.head.appendChild(s); }
 
   /* ---------- screens ---------- */
   var field = function (id, label, attrs) { return '<label for="' + id + '">' + esc(label) + '</label><input id="' + id + '" ' + attrs + '>'; };
   var emailAttrs = 'type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="you@example.com"';
   function view() {
     var s = st.screen, back = s === 'welcome' ? '' : '<button class="en-back" type="button" data-en="back" aria-label="Back">\u2039</button>';
-    var h = '<div class="en-bg" aria-hidden="true"><i></i><i></i><i></i></div><div class="en-wrap"><div class="en-card">' + back + '<div class="en-mark" aria-hidden="true">BMN</div>';
+    var h = '<div class="en-wrap"><div class="en-card">' + back + '<div class="en-mark" aria-hidden="true">BMN</div>';
     if (s === 'welcome') h += '<h1>Welcome to BMN</h1><p class="en-lead">Watch, create and connect. Pick how you want to start.</p>'
       + '<button class="en-btn pri" type="button" data-en="go-signup">Sign in<small>New here? Create your account</small></button>'
       + '<button class="en-btn" type="button" data-en="go-login">Log in<small>I already have an account</small></button>'
@@ -138,7 +170,7 @@
     var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.');
     var un = email.split('@')[0];
     try {
-      var r = await c.auth.signUp({ email: email, password: pass, options: { data: { username: un, display_name: un }, emailRedirectTo: location.origin + location.pathname } });
+      var r = await c.auth.signUp({ email: email, password: pass, options: { data: { username: un, display_name: un }, emailRedirectTo: (W.bmnAuthRedirectTo ? W.bmnAuthRedirectTo() : location.origin + location.pathname) } });
       if (r.error) throw r.error;
       var d = r.data;
       if (d && d.user && Array.isArray(d.user.identities) && d.user.identities.length === 0) return msg('This email already has an account. Tap Log in instead, or use Forgot password.');
@@ -169,10 +201,10 @@
     var c = sb(); if (!c) return; setBusy(true);
     try { var r = await c.auth.resend({ type: 'signup', email: st.email }); if (r.error) throw r.error; st.resendAt = Date.now() + 30000; msg('A new code is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
   }
-  async function google() { var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.'); try { localStorage.setItem('bmn-auth-intent', 'community'); } catch (_) {} setBusy(true); try { var r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); if (r.error) throw r.error; } catch (e) { msg(why(e)); setBusy(false); } }
+  async function google() { var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.'); try { localStorage.setItem('bmn-auth-intent', 'community'); } catch (_) {} setBusy(true); try { var r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: (W.bmnAuthRedirectTo ? W.bmnAuthRedirectTo() : location.origin + location.pathname) } }); if (r.error) throw r.error; } catch (e) { msg(why(e)); setBusy(false); } }
   async function forgot() {
     var email = val('#enEmail').trim().toLowerCase(), c = sb(); if (!email) return msg('Enter your email first.'); if (!c) return;
-    setBusy(true); try { var r = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (r.error) throw r.error; msg('If that email has an account, a reset link is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
+    setBusy(true); try { var r = await c.auth.resetPasswordForEmail(email, { redirectTo: (W.bmnAuthRedirectTo ? W.bmnAuthRedirectTo() : location.origin + location.pathname) }); if (r.error) throw r.error; msg('If that email has an account, a reset link is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
   }
   function go(screen) { if (root.querySelector('#enEmail')) st.email = val('#enEmail').trim() || st.email; st.screen = screen; render(); }
   function onClick(e) {

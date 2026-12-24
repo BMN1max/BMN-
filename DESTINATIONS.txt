@@ -1,39 +1,21 @@
-Delivery 5 - where each file goes in your GitHub repo (paths are from the repo root). Unzip keeps these paths.
-MODIFIED  .vercelignore
-MODIFIED  bmn-2fa.js
-MODIFIED  bmn-cover.js
-MODIFIED  bmn-front.css
-NEW       bmn-lens.js
-MODIFIED  bmn-messaging.css
-MODIFIED  bmn-messaging.js
-MODIFIED  bmn-refine.css
-NEW       bmn-share.js
-NEW       bmn-shop.js
-MODIFIED  bmn-tour.js
-MODIFIED  index.html
-MODIFIED  routes/media.js
-MODIFIED  server.js
-NEW       shop/001_shop.down.sql
-NEW       shop/001_shop.up.sql
-NEW       shop/README.md
-NEW       shop/image-check.js
-NEW       shop/index.js
-NEW       shop/links.js
-NEW       shop/moderation.js
-NEW       shop/router.js
-NEW       shop/storage.js
-NEW       shop/store.js
-NEW       shop/test/shop.test.js
-MODIFIED  tests/front/t_cover.js
-NEW       tests/front/t_firstpaint.js
-NEW       tests/front/t_lens.js
-MODIFIED  tests/front/t_profile_stable.js
-NEW       tests/front/t_share.js
-NEW       tests/front/t_shop.js
-MODIFIED  tests/front/t_spotlight.js
-MODIFIED  tests/front/t_tour.js
-NEW       tests/media_download.test.js
-MODIFIED  two-factor/README.md
-MODIFIED  two-factor/index.js
-MODIFIED  two-factor/mailer.js
-MODIFIED  two-factor/test/two-factor.test.js
+DELIVERY 7  -  upload each file to the SAME path in the GitHub repo BMN1max/BMN-  (branch main)
+Only files that changed are listed. Upload ALL of them together (index.html needs the NEW bmn-glass-modes.css).
+
+NEW / MODIFIED   REPO PATH
+MODIFIED         index.html
+MODIFIED         bmn-entry.js
+MODIFIED         bmn-media-guard.js
+MODIFIED         bmn-messaging.js
+MODIFIED         bmn-notifications.js
+NEW              bmn-glass-modes.css
+MODIFIED         server.js                      (Render API: redeploys automatically after commit)
+MODIFIED         vercel.json
+MODIFIED         version.json
+NEW              glass/gen-glass-modes.js       (build helper, not loaded by the site)
+NEW              glass/glass-modes.tokens.css   (build helper, not loaded by the site)
+NEW              tests/front/t_glass_modes.js
+NEW              tests/front/t_mic.js
+NEW              tests/front/t_oauth_domain.js
+MODIFIED         tests/front/t_bottom.js
+MODIFIED         tests/front/t_firstpaint.js
+NEW              docs/DELIVERY_7_REPORT.md

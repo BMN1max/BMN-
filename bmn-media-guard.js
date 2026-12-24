@@ -39,18 +39,41 @@
     var md = null; try { md = navigator.mediaDevices; } catch (_) { }
     if (!md || !md.getUserMedia || md.__bmnSession) return;
     var real = md.getUserMedia.bind(md);
-    md.getUserMedia = function (c) {
-      var a = null; try { a = navigator.audioSession; } catch (_) { }
-      if (a) { try { a.type = 'play-and-record'; } catch (_) { } }     // an ambient session cannot open the microphone
-      return real(c).then(function (stream) {
-        stream.getTracks().forEach(function (t) {
-          live.push(t);
-          var stop = t.stop.bind(t);
-          t.stop = function () { stop(); session(); };                  // stop() fires no event, so watch it here
-          t.addEventListener('ended', function () { session(); });
-        });
-        return stream;
-      }, function (err) { session(); throw err; });
+    var pause = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var setType = function (t) { var a = null; try { a = navigator.audioSession; } catch (_) { } if (a) { try { a.type = t; } catch (_) { } } return !!a; };
+    var wrap = function (stream) {
+      stream.getTracks().forEach(function (t) {
+        live.push(t);
+        var stop = t.stop.bind(t);
+        t.stop = function () { stop(); session(); };                  // stop() fires no event, so watch it here
+        t.addEventListener('ended', function () { session(); });
+      });
+      return stream;
+    };
+    /* An ambient iPhone audio session cannot open the microphone. Switching it is not instant, so asking for the microphone straight
+       away could fail with a "not found" style error even though the phone has a microphone (this showed up as "No microphone found").
+       Switch, give iOS a moment, ask; if it still fails for any reason other than the person saying no, hand the session back to iOS
+       ('auto'), wait a little longer and ask again, then once more with the plainest audio request. The real error is passed on. */
+    md.getUserMedia = async function (c) {
+      var wantsAudio = !!(c && c.audio), hasSession = setType('play-and-record'), err = null, i, plans;
+      if (hasSession && wantsAudio) await pause(140);
+      plans = [{ c: c, type: 'play-and-record', wait: 0 }];
+      if (wantsAudio && hasSession) {
+        plans.push({ c: c, type: 'auto', wait: 320 });
+        plans.push({ c: Object.assign({}, c, { audio: true }), type: 'auto', wait: 480 });
+      }
+      for (i = 0; i < plans.length; i++) {
+        try {
+          if (i) { setType(plans[i].type); await pause(plans[i].wait); }
+          return wrap(await real(plans[i].c));
+        } catch (e) {
+          err = e;
+          var n = e && e.name;
+          if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'TypeError') break;      // a real "no": do not ask again
+        }
+      }
+      session();
+      throw err;
     };
     md.__bmnSession = true;
   })();
