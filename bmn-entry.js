@@ -216,12 +216,43 @@
       }).catch(function () {});
     }, 250);
   }
+  function clearOAuthReturnURL() {
+    try {
+      var u = new URL(location.href);
+      var changed = false;
+      ['code', 'error', 'error_description', 'error_code', 'state'].forEach(function (k) {
+        if (u.searchParams.has(k)) { u.searchParams.delete(k); changed = true; }
+      });
+      if (u.hash && /(^|[&#])(access_token|refresh_token|token_type|expires_in|error|error_description)=/.test(u.hash)) {
+        u.hash = ''; changed = true;
+      }
+      if (changed && W.history && W.history.replaceState) W.history.replaceState(W.history.state, D.title, u.pathname + u.search + u.hash);
+    } catch (_) {}
+  }
+  function completeOAuthReturn(sess) {
+    if (!sess || !sess.user) return false;
+    var intent = '';
+    try { intent = localStorage.getItem('bmn-auth-intent') || ''; } catch (_) {}
+    if (intent !== 'community') return false;
+    W.bmnSession = sess;
+    try { localStorage.removeItem('bmn-auth-intent'); } catch (_) {}
+    try { sessionStorage.removeItem(SKIP); } catch (_) {}
+    close();
+    clearOAuthReturnURL();
+    try { W.dispatchEvent(new CustomEvent('bmn:oauth-returned', { detail: { session: sess } })); } catch (_) {}
+    try { if (typeof W.bmnAfterSignIn === 'function') W.bmnAfterSignIn('community'); } catch (_) {}
+    return true;
+  }
   function watch() {
     var n = 0, iv = setInterval(function () {
       var c = sb(); if (!c) { if (++n > 160) clearInterval(iv); return; } clearInterval(iv);
       try { c.auth.onAuthStateChange(function (ev, sess) {
-        if (sess && sess.user && isOpen()) close();
-        if (ev === 'SIGNED_OUT' && isInstalled()) { try { sessionStorage.removeItem(SKIP); } catch (_) {} setTimeout(function () { if (!me()) open('welcome'); }, 500); }
+        if (sess && sess.user) {
+          W.bmnSession = sess;
+          if (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') completeOAuthReturn(sess);
+          if (isOpen()) close();
+        }
+        if (ev === 'SIGNED_OUT' && isInstalled()) { try { sessionStorage.removeItem(SKIP); localStorage.removeItem('bmn-auth-intent'); } catch (_) {} setTimeout(function () { if (!me()) open('welcome'); }, 500); }
       }); } catch (_) {}
     }, 250);
   }
