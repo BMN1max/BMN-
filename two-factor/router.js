@@ -10,7 +10,7 @@ const MAX_TRIES = 5, RESEND_MS = 30_000, MAX_DEVICES = 12;
 
 function securityOf(user) { const s = user && user.app_metadata && user.app_metadata.bmn_security; return { twoStep: !!(s && s.twoStep), alerts: !!(s && s.alerts), devices: Array.isArray(s && s.devices) ? s.devices.slice(0, MAX_DEVICES) : [] }; }
 
-function createRouter({ express, store, requireUser, rateLimit, mailer, secret, log = console, now = () => Date.now() }) {
+function createRouter({ express, store, requireUser, rateLimit, mailer, secret, log = console, now = () => Date.now(), missing: opts_missing = [] }) {
   const r = express.Router();
   const lim = (limit) => rateLimit({ windowMs: 60_000, limit, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many requests. Try again in a minute.' } });
   const available = !!(secret && mailer && mailer.enabled);
@@ -51,7 +51,7 @@ function createRouter({ express, store, requireUser, rateLimit, mailer, secret, 
 
   r.get('/status', lim(60), requireUser, (req, res) => {
     const s = securityOf(req.user);
-    res.json({ available, enabled: s.twoStep, alerts: s.alerts, passed: s.twoStep ? passOk(req) : true, email: maskEmail(req.user.email) });
+    res.json({ available, missing: available ? [] : (opts_missing || []), enabled: s.twoStep, alerts: s.alerts, passed: s.twoStep ? passOk(req) : true, email: maskEmail(req.user.email) });
   });
   r.post('/enable/start', lim(10), requireUser, (req, res) => start(req, res, 'enable'));
   r.post('/enable/confirm', lim(20), requireUser, async (req, res) => {
