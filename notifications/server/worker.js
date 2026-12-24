@@ -3,7 +3,7 @@
    encrypt and POST them to each of the person's subscriptions, then record the outcome.
    Retry policy: 429 / 5xx / network error -> retry after 1 min, 5 min, 30 min (Retry-After wins if longer); the database gives up after 4 attempts.
    404 / 410 -> the subscription is deleted (the device unsubscribed or the app was removed). 400 / 401 / 403 / 413 -> permanent for this message. */
-const { buildPayload, topicFor, urgencyFor } = require('./payload');
+const { buildPayload, previewOfMessage, topicFor, urgencyFor } = require('./payload');
 const BACKOFF = [60, 300, 1800];
 const DISABLE_AFTER = 8;   // consecutive failed sends before a subscription is parked (it is also pruned by a 410 as soon as the push service says so)
 
@@ -11,9 +11,13 @@ function createWorker({ store, send, vapid, log = console, intervalMs = 5000, ba
   let timer = null, busy = false, missingFnLogged = false, authAlerted = false;
   const stats = { ticks: 0, claimed: 0, sent: 0, failed: 0, retried: 0, goneSubs: 0, lastError: null, lastTickAt: null };
 
-  async function deliver(n, subs, actor) {
+  async function deliver(n, subs, actor, prefs) {
     if (!subs.length) { await store.finish(n.id, false, 'no active subscription', null); stats.failed++; return; }
-    const payload = JSON.stringify(buildPayload(n, actor));
+    let preview = '';
+    if (n.type === 'message' && n.actor_id && !(prefs && prefs.previews === false)) {   // previews are on unless the member switched them off in Settings
+      try { const m = await store.latestMessage(n.actor_id, n.user_id); preview = m ? previewOfMessage(m.content) : ''; } catch (e) { log.error?.('[push] preview lookup failed:', e.message); }
+    }
+    const payload = JSON.stringify(buildPayload(n, actor, { preview }));
     const results = [];
     for (const s of subs) {
       const r = await send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { vapid, urgency: urgencyFor(n), topic: topicFor(`bmn-${n.type}-${n.post_id || n.actor_id || n.id}`), ttl: 86400 });
@@ -43,9 +47,10 @@ function createWorker({ store, send, vapid, log = console, intervalMs = 5000, ba
       stats.claimed += rows.length;
       if (!rows.length) return;
       const subs = await store.subsForUsers([...new Set(rows.map((r) => r.user_id))]);
+      let prefsMap = new Map(); try { prefsMap = await store.notifPrefs([...new Set(rows.filter((r) => r.type === 'message').map((r) => r.user_id))]); } catch (e) { log.error?.('[push] prefs lookup failed:', e.message); }
       const actors = await store.actors([...new Set(rows.map((r) => r.actor_id).filter(Boolean))]);
       for (const n of rows) {
-        try { await deliver(n, subs.filter((s) => s.user_id === n.user_id), actors.get(n.actor_id)); }
+        try { await deliver(n, subs.filter((s) => s.user_id === n.user_id), actors.get(n.actor_id), prefsMap.get(n.user_id)); }
         catch (e) { stats.lastError = e.message; log.error?.('[push] delivery error:', e.message); try { await store.finish(n.id, false, 'worker error', 60); } catch (_) { /* the database re-queues stuck rows after 2 minutes */ } }
       }
     } catch (e) {

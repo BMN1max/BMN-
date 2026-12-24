@@ -10,6 +10,16 @@ function createStore(sb) {
       const { data } = must(await sb.from('profiles').select('id,display_name,username').in('id', ids), 'actors');
       return new Map((data || []).map((p) => [p.id, p]));
     },
+    /* The newest message this person sent to this recipient (for the lock-screen preview). Service-role read, scoped by both ids, one row, content only. */
+    async latestMessage(senderId, recipientId) {
+      const { data } = must(await sb.from('messages').select('content,created_at').eq('sender_id', senderId).eq('recipient_id', recipientId).order('created_at', { ascending: false }).limit(1), 'latest message');
+      return (data && data[0]) || null;
+    },
+    async notifPrefs(userIds) {
+      if (!userIds.length) return new Map();
+      const { data } = must(await sb.from('user_settings').select('user_id,notif_prefs').in('user_id', userIds), 'prefs');
+      return new Map((data || []).map((r) => [r.user_id, r.notif_prefs || {}]));
+    },
     async subsForUsers(userIds) {
       if (!userIds.length) return [];
       return (must(await sb.from('push_subscriptions').select('id,user_id,endpoint,p256dh,auth,failure_count').in('user_id', userIds).is('disabled_at', null), 'subs').data) || [];

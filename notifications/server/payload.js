@@ -4,9 +4,10 @@
 const crypto = require('node:crypto');
 const clean = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const safeUrl = (u) => (typeof u === 'string' && /^\/(?!\/|\\)/.test(u) ? u.slice(0, 300) : null);
-const SENTENCE = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you', repost: 'reposted your post', message: 'sent you a private message' };
+const SENTENCE = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you', repost: 'reposted your post', message: 'sent you a message' };
 
-function buildPayload(n, actor) {
+/* opts.preview: the text of the message, already turned into a short plain line (see previewOfMessage). Only used for type 'message'. */
+function buildPayload(n, actor, opts) {
   const name = clean(actor && (actor.display_name || actor.username), 40) || 'Someone';
   const data = n.data || {};
   let title, body, url;
@@ -16,7 +17,10 @@ function buildPayload(n, actor) {
     case 'mention':
       title = name; body = n.comment_id ? 'mentioned you in a comment' : 'mentioned you in a post'; url = n.post_id ? `/#reel-${n.post_id}` : '/#notifications'; break;
     case 'follow': title = name; body = SENTENCE.follow; url = n.actor_id ? `/#profile-${n.actor_id}` : '/#notifications'; break;
-    case 'message': title = name; body = SENTENCE.message; url = '/#inbox'; break;
+    case 'message': {
+      const pv = clean(opts && opts.preview, 140);
+      title = `${name} ${SENTENCE.message}`; body = pv || 'Open BMN to read it'; url = '/#inbox'; break;
+    }
     case 'like': case 'comment': case 'repost':
       title = name; body = SENTENCE[n.type]; url = n.post_id ? `/#reel-${n.post_id}` : '/#notifications'; break;
     default: title = 'BMN'; body = clean(n.message, 120) || 'You have a new notification'; url = '/#notifications';
@@ -31,4 +35,16 @@ const topicFor = (tag) => crypto.createHash('sha1').update(tag).digest('base64ur
 /* Never 'low' / 'very-low': Apple and Google hold those back until the phone is charging or awake (Doze), so a like or follow would never
    "blink" onto the screen. Anything a person would want to see now is 'high'; the rest is 'normal' (still delivered immediately). */
 const urgencyFor = (n) => (n.type === 'message' || n.type === 'mention' || n.type === 'comment' || n.type === 'follow' || (n.type === 'system' && n.data && n.data.level === 'important') ? 'high' : 'normal');
-module.exports = { buildPayload, topicFor, urgencyFor, clean, safeUrl };
+/* Turns a stored message into the one short line shown on the lock screen. Mirrors the in-app inbox preview (bmn-messaging.js). */
+function previewOfMessage(content) {
+  const t = String(content == null ? '' : content);
+  if (!t.trim()) return '';
+  if (t.startsWith('bmn-unsent:')) return '';
+  if (t.startsWith('bmn-img:')) return '\u{1F4F7} Photo';
+  if (t.startsWith('bmn-voice:')) return '\u{1F3A4} Voice message';
+  if (t.startsWith('bmn-sys:')) return '';
+  if (t.startsWith('bmn-ai:')) return '\u2726 ' + clean(t.slice(7), 120);
+  if (/^bmn-(share|post):/.test(t)) return '\u{1F3AC} Shared a post';
+  return clean(t, 140);
+}
+module.exports = { previewOfMessage, buildPayload, topicFor, urgencyFor, clean, safeUrl };
