@@ -138,7 +138,7 @@
     var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.');
     var un = email.split('@')[0];
     try {
-      var r = await c.auth.signUp({ email: email, password: pass, options: { data: { username: un, display_name: un }, emailRedirectTo: location.origin + location.pathname } });
+      var r = await c.auth.signUp({ email: email, password: pass, options: { data: { username: un, display_name: un }, emailRedirectTo: 'https://bmn.us.mw/' } });
       if (r.error) throw r.error;
       var d = r.data;
       if (d && d.user && Array.isArray(d.user.identities) && d.user.identities.length === 0) return msg('This email already has an account. Tap Log in instead, or use Forgot password.');
@@ -169,10 +169,10 @@
     var c = sb(); if (!c) return; setBusy(true);
     try { var r = await c.auth.resend({ type: 'signup', email: st.email }); if (r.error) throw r.error; st.resendAt = Date.now() + 30000; msg('A new code is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
   }
-  async function google() { var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.'); try { localStorage.setItem('bmn-auth-intent', 'community'); } catch (_) {} setBusy(true); try { var r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }); if (r.error) throw r.error; } catch (e) { msg(why(e)); setBusy(false); } }
+  async function google() { var c = sb(); if (!c) return msg('BMN is still connecting. Try again in a moment.'); try { localStorage.setItem('bmn-auth-intent', 'community'); } catch (_) {} setBusy(true); try { var r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'https://bmn.us.mw/' } }); if (r.error) throw r.error; } catch (e) { msg(why(e)); setBusy(false); } }
   async function forgot() {
     var email = val('#enEmail').trim().toLowerCase(), c = sb(); if (!email) return msg('Enter your email first.'); if (!c) return;
-    setBusy(true); try { var r = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (r.error) throw r.error; msg('If that email has an account, a reset link is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
+    setBusy(true); try { var r = await c.auth.resetPasswordForEmail(email, { redirectTo: 'https://bmn.us.mw/' }); if (r.error) throw r.error; msg('If that email has an account, a reset link is on its way.', true); } catch (e) { msg(why(e)); } finally { setBusy(false); }
   }
   function go(screen) { if (root.querySelector('#enEmail')) st.email = val('#enEmail').trim() || st.email; st.screen = screen; render(); }
   function onClick(e) {
