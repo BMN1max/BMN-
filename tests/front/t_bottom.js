@@ -67,7 +67,7 @@ async function runIphoneStandalone(theme) {
     else {
       check(tag + ' / ' + v + ': home-indicator band pixels continue the page surface (no strip)', cont, JSON.stringify(b));
       if (theme === 'light') check(tag + ' / ' + v + ': band is light in light theme', b.pts.slice(0, 3).every(c => lum(c) > 200), JSON.stringify(b.pts));
-      else check(tag + ' / ' + v + ': band is the dark theme surface (dark, but not pure black)', b.pts.slice(0, 3).every(c => lum(c) < 60 && lum(c) > 2), JSON.stringify({ px: b.pts, surf: s.surf }));
+      else check(tag + ' / ' + v + ': band is the dark theme surface (dark: plain OLED black is the design now)', b.pts.slice(0, 3).every(c => lum(c) < 60), JSON.stringify({ px: b.pts, surf: s.surf }));
     }
   }
   await view(p, 'feed'); const s = await state(p);
@@ -169,7 +169,7 @@ async function runIphoneStandalone(theme) {
     if (dev === 'android') check(dev + ' (' + theme + '): canvas follows the page surface, bottom band continues the page', s.canvas === s.surf && s.gap === 0 && b.pts.slice(0, 2).every((c, i) => near(c, b.above[i % 2], 10)), JSON.stringify({ canvas: s.canvas, surf: s.surf, px: b.pts.slice(0, 2), above: b.above }));
     else {
       const m = await p.evaluate(() => { const st = document.getElementById('lgttStage').getBoundingClientRect(); return { stageW: Math.round(st.width), W: innerWidth, lgttInline: document.getElementById('lgtt').style.getPropertyValue('background-color'), lgttBg: getComputedStyle(document.getElementById('lgtt')).backgroundColor }; });
-      check('desktop (' + theme + '): margins beside the centred stage keep their original colour (#lgtt untouched)', m.stageW < m.W && !m.lgttInline && m.lgttBg === 'rgb(0, 0, 0)', JSON.stringify(m));
+      check('desktop (' + theme + '): margins beside the centred stage are the plain page colour (black / white), set by CSS only (#lgtt has no inline colour)', m.stageW < m.W && !m.lgttInline && m.lgttBg === (theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)'), JSON.stringify(m));
       check('desktop (' + theme + '): canvas follows the theme, no gap logic', s.gap === 0 && s.html === (theme === 'light' ? 'rgb(243, 245, 251)' : 'rgb(5, 6, 13)'), JSON.stringify(s));
     }
     if (dev === 'android') check('android (' + theme + '): dock 64px, 12px from the bottom (no safe area on this device)', s.dockH === 64 && Math.abs(s.dockBottomGap - 12) <= 1, JSON.stringify(s));
