@@ -85,6 +85,7 @@ function execQuery(q, uid) {
   }
   if (q.op === 'upsert') {
     if (q.table === 'user_settings') { const o = q.values; if (o.user_id !== uid) return { error: { code: '42501', message: 'row violates row-level security policy' } }; const ex = t.find(r => r.user_id === uid); if (ex) Object.assign(ex, o); else t.push(Object.assign({ notif_prefs: {} }, o)); return { data: null }; }
+    if (q.table === 'bmn_story_views') { const o = q.values; if (o.viewer_id !== uid) return { error: { code: '42501', message: 'row violates row-level security policy' } }; if (!t.some(r => r.story_id === o.story_id && r.viewer_id === o.viewer_id)) t.push(Object.assign({ viewed_at: now() }, o)); return { data: null }; }
     return { error: { message: 'upsert not mocked for ' + q.table } };
   }
   if (q.op === 'insert') {
@@ -111,7 +112,7 @@ function execQuery(q, uid) {
         if (o.user_id !== uid) return { error: { code: '42501', message: 'new row violates row-level security policy for table "bmn_drafts"' } };
         if (o.status && !['draft', 'published'].includes(o.status)) return { error: { code: '23514', message: 'violates check constraint "bmn_drafts_status_check"' } };
       }
-      const row = Object.assign({ id: crypto.randomUUID(), created_at: now() }, q.table === 'bmn_drafts' ? { caption: '', hashtags: [], options: {}, status: 'draft', updated_at: now(), media_ref: null, poster_ref: null } : {}, q.table === 'messages' ? { read_at: null, deleted_by_sender: false, deleted_by_recipient: false } : {}, o);
+      const row = Object.assign({ id: crypto.randomUUID(), created_at: now() }, q.table === 'bmn_drafts' ? { caption: '', hashtags: [], options: {}, status: 'draft', updated_at: now(), media_ref: null, poster_ref: null } : {}, q.table === 'messages' ? { read_at: null, deleted_by_sender: false, deleted_by_recipient: false } : {}, q.table === 'bmn_stories' ? { expires_at: new Date(Date.now() + 864e5).toISOString(), audience: 'followers' } : {}, o);
       t.push(row); made.push(row); emit(q.table, 'INSERT', row);
     }
     if (!q.select) return { data: null };

@@ -38,7 +38,7 @@ const { seed, U } = require('./seed.js');
     // honest labels
     await p.evaluate(() => document.querySelector('#lgttSetBody [data-area="privacy"]').click()); await sleep(400);
     const priv = await p.evaluate(() => [...document.querySelectorAll('#lgttSetBody .lgtt-set-row')].map(r => ({ t: r.querySelector('strong').childNodes[0].textContent, tag: (r.querySelector('.bs-tag') || {}).textContent })));
-    check(T + 'privacy: the fake two-step / login-alert switches are gone (one real Security row opens the working sheet); the other six are "This device only"', !priv.some(r => r.tag === 'Not available yet') && priv.filter(r => r.tag === 'This device only').length === 6 && priv.some(r => /Two-step verification/.test(r.t) && !r.tag), JSON.stringify(priv));
+    check(T + 'privacy: no switch says "This device only" or "Not available yet" any more (choices are saved to the account; "Who can message me" is live; one real Security row opens the working sheet)', !priv.some(r => r.tag === 'Not available yet' || r.tag === 'This device only') && priv.filter(r => r.tag === 'Saved to your account').length >= 5 && priv.some(r => /Two-step verification/.test(r.t) && !r.tag), JSON.stringify(priv));
     await p.evaluate(() => document.querySelector('#lgttSettings .lgtt-over-h [data-act="close-layer"]').click()); await sleep(300);
     await p.evaluate(() => document.querySelector('#lgttSetBody [data-area="content"]').click()); await sleep(400);
     const cont = await p.evaluate(() => [...document.querySelectorAll('#lgttSetBody .lgtt-set-row')].map(r => ({ t: r.querySelector('strong').childNodes[0].textContent, tag: (r.querySelector('.bs-tag') || {}).textContent })));
@@ -50,7 +50,7 @@ const { seed, U } = require('./seed.js');
     // notifications keep their rows (t9 covers behaviour in depth)
     await p.evaluate(() => document.querySelector('#lgttSetBody [data-area="notif"]').click()); await sleep(500);
     const nrows = await p.evaluate(() => [...document.querySelectorAll('#lgttSetBody [data-set]')].map(e => e.dataset.set));
-    check(T + 'notification switches are all present', ['notif', 'nLikes', 'nComments', 'nMentions', 'nReposts', 'nFollows', 'nMessages', 'nSystem'].every(k => nrows.includes(k)), JSON.stringify(nrows));
+    check(T + 'notification switches are all present', ['notif', 'nLikes', 'nComments', 'nMentions', 'nReposts', 'nFollows', 'nMessages', 'nPreview', 'nSystem'].every(k => nrows.includes(k)), JSON.stringify(nrows));
     await p.evaluate(() => document.querySelector('#lgttSettings .lgtt-over-h [data-act="close-layer"]').click()); await sleep(300);
     // theme control is real
     await p.evaluate(() => document.querySelector('#lgttSetBody [data-area="appearance"]').click()); await sleep(400);
@@ -74,7 +74,7 @@ const { seed, U } = require('./seed.js');
     await p.evaluate(() => { window.bmnIsOwnerProfile = x => !!(x && x.me); window.bmnIsOwner = true; });
     await p.evaluate(() => document.querySelector('#lgttDock [data-dock="profile"]').click()); await sleep(4500); /* modules add the owner buttons on a 3 s tick */
     const ow = await p.evaluate(() => { const h = document.querySelector('#lgttProfHead'); return { roles: (h.querySelector('.bp-roles') || {}).textContent, stats: h.querySelectorAll('.bp-stats, .lgtt-stats').length, buttons: [...h.querySelectorAll('.lgtt-prof-actions button')].filter(b => b.offsetParent).map(b => b.textContent.trim()), mark: !!h.querySelector('.bp-mark-ico'), founder: document.getElementById('lgtt').classList.contains('lgtt-founder-profile'), bg: getComputedStyle(document.getElementById('lgttProfScroll')).backgroundColor }; });
-    check(T + 'owner keeps Creator · Editor · Storyteller as a quiet line (not a tile)', /Creator.*Editor.*Storyteller/i.test(ow.roles || ''), JSON.stringify(ow));
+    check(T + 'owner page shows only "Creator" as the quiet role line (no Editor / Storyteller, no Joined)', /^\s*Creator\s*$/i.test(ow.roles || ''), JSON.stringify(ow));
     check(T + "owner's own page does NOT show its own Followers / Following / Likes (other pages still do: see t_profile_stable)", ow.stats === 0, JSON.stringify(ow));
     check(T + 'owner keeps Edit, Share, Owner moderation, Spotlight, Intelligence', ['Edit profile', 'Share profile', 'Owner moderation', 'Spotlight', 'Intelligence'].every(b => ow.buttons.includes(b)), JSON.stringify(ow.buttons));
     check(T + 'owner page keeps the gold/red founder identity and a dark page in both themes', ow.founder && /^rgb\((2[0-9]|3[0-9]|[0-9]),/.test(ow.bg), JSON.stringify(ow));

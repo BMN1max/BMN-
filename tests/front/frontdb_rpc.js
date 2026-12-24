@@ -77,6 +77,40 @@ function featuredActive(DB) {
 
 function ownerOnly(uid) { return uid === OWNER ? null : { error: { code: '42501', message: 'Only the BMN owner can manage featured content.' } }; }
 
+
+/* Pop Up campaigns: a close copy of spotlight/db/007_bmn_spotlight_popups.up.sql (the SQL itself is tested against real Postgres in spotlight/db/spotlight_popups_tests.sql). */
+function popupState(p) { if (p.status === 'draft') return 'draft'; if (p.status === 'paused') return 'paused'; if (p.ends_at && Date.parse(p.ends_at) <= Date.now()) return 'expired'; if (p.starts_at && Date.parse(p.starts_at) > Date.now()) return 'scheduled'; return 'active'; }
+function popupRpc(DB, name, a, uid) {
+  const P = T(DB, 'bmn_popups'), V = T(DB, 'bmn_popup_views');
+  if (DB.flags.popupRpc === false) return { error: { code: 'PGRST202', message: 'Could not find the function' } };
+  DB.popupLog = DB.popupLog || []; DB.popupLog.push({ name, uid, a });
+  if (name === 'bmn_popup_claim') {
+    if (!uid || a.p_standalone !== true) return { data: { popup: null, now: new Date().toISOString() } };
+    const mine = V.filter(v => v.user_id === uid);
+    if (mine.some(v => v.shows > 0 && Date.now() - Date.parse(v.last_at) < 30 * 60000)) return { data: { popup: null, now: new Date().toISOString() } };
+    const cands = P.filter(p => popupState(p) === 'active' && ((mine.find(v => v.popup_id === p.id) || {}).shows || 0) < p.max_shows).sort((x, y) => (y.priority || 0) - (x.priority || 0));
+    const p = cands[0]; if (!p) return { data: { popup: null, now: new Date().toISOString() } };
+    let v = mine.find(x => x.popup_id === p.id); if (!v) { v = { popup_id: p.id, user_id: uid, shows: 0, dismissals: 0, cta_clicks: 0 }; V.push(v); } v.shows++; v.last_at = new Date().toISOString();
+    const o = {}; ['id', 'title', 'message', 'image_url', 'cta_label', 'cta_url', 'theme', 'bg_from', 'bg_to', 'text_color', 'effect', 'open_anim', 'close_anim'].forEach(k => o[k] = p[k] == null ? null : p[k]);
+    return { data: { popup: o, now: new Date().toISOString() } };
+  }
+  if (name === 'bmn_popup_dismiss' || name === 'bmn_popup_cta') { const v = V.find(x => x.popup_id === a.p_id && x.user_id === uid && x.shows > 0); if (!v) return { data: false }; if (name === 'bmn_popup_dismiss') v.dismissals++; else v.cta_clicks++; return { data: true }; }
+  if (uid !== OWNER) return { error: { code: '42501', message: 'Only the BMN owner can manage Pop Ups.' } };
+  if (name === 'bmn_popup_owner_list') return { data: P.map(p => { const vs = V.filter(v => v.popup_id === p.id); return Object.assign({}, p, { state: popupState(p), impressions: vs.reduce((n, v) => n + v.shows, 0), unique_members: vs.filter(v => v.shows > 0).length, dismissals: vs.reduce((n, v) => n + v.dismissals, 0), cta_clicks: vs.reduce((n, v) => n + v.cta_clicks, 0) }); }) };
+  if (name === 'bmn_popup_owner_save') {
+    const d = a.p_data || {}; let row = a.p_id && P.find(x => x.id === a.p_id);
+    if (!row) { row = { id: crypto.randomUUID(), status: 'draft', theme: 'aurora', effect: 'none', open_anim: 'rise', close_anim: 'fade', max_shows: 1, priority: 0, created_at: new Date().toISOString() }; P.push(row); }
+    const cand = Object.assign({}, row, d);
+    if (!String(cand.title || '').trim() || !String(cand.message || '').trim()) { if (!a.p_id) P.pop(); return { error: { code: '22023', message: 'Rejected: title and message are required' } }; }
+    if (cand.image_url && !/^https:\/\//.test(cand.image_url)) { if (!a.p_id) P.pop(); return { error: { code: '22023', message: 'Rejected: image must be https' } }; }
+    if (Boolean(cand.cta_label) !== Boolean(cand.cta_url)) { if (!a.p_id) P.pop(); return { error: { code: '22023', message: 'Rejected: cta pair' } }; }
+    Object.assign(row, d); return { data: Object.assign({}, row, { state: popupState(row) }) };
+  }
+  if (name === 'bmn_popup_owner_set_status') { const row = P.find(x => x.id === a.p_id); if (!row) return { error: { code: 'P0002', message: 'Pop Up not found' } }; row.status = a.p_status; return { data: Object.assign({}, row, { state: popupState(row) }) }; }
+  if (name === 'bmn_popup_owner_delete') { const i = P.findIndex(x => x.id === a.p_id); if (i < 0) return { error: { code: 'P0002', message: 'Pop Up not found' } }; P.splice(i, 1); for (let j = V.length - 1; j >= 0; j--) if (V[j].popup_id === a.p_id) V.splice(j, 1); return { data: true }; }
+  return { error: { code: 'PGRST202', message: 'unknown ' + name } };
+}
+
 function rpc(DB, name, args, uid) {
   if (name === 'is_bmn_owner') return { data: uid === OWNER };
   if (name === 'increment_post_view_once') {
@@ -84,7 +118,9 @@ function rpc(DB, name, args, uid) {
     if (!T(DB, 'post_views').some(v => v.post_id === p.id && v.user_id === uid)) { T(DB, 'post_views').push({ post_id: p.id, user_id: uid, created_at: new Date().toISOString() }); p.views = (p.views || 0) + 1; }
     return { data: p.views };
   }
+  if (name === 'bmn_spotlight_owner_list') { if (uid !== OWNER) return { error: { code: '42501', message: 'owner only' } }; return { data: (DB.tables.bmn_spotlights || []).map(s => Object.assign({ state: s.status === 'published' ? 'live' : s.status }, s)) }; }
   if (name === 'bmn_spotlight_active') { if (DB.flags.spotlightRpc === false) return { error: { code: 'PGRST202', message: 'missing' } }; return { data: { now: new Date().toISOString(), items: (DB.tables.bmn_spotlights || []).filter(s => s.status === 'published' && (args.p_surface !== 'profile' || s.show_on_profiles)) } }; }
+  if (name.startsWith('bmn_popup_')) return popupRpc(DB, name, args || {}, uid);
   if (name === 'bmn_trending') return trending(DB, args || {});
   if (name === 'bmn_featured_active') return featuredActive(DB);
   if (name === 'bmn_featured_list') { const d = ownerOnly(uid); if (d) return d; return { data: T(DB, 'bmn_featured').slice().sort((a, b) => (b.priority || 0) - (a.priority || 0)) }; }

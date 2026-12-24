@@ -59,7 +59,7 @@ const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
   });
   check(T + 'D1: a blocked direct read falls back to the API /file route', dl.ok1 && dl.calls.length === 2 && /\/api\/media\/file\?key=uploads%2F/.test(dl.calls[1]), JSON.stringify(dl.calls));
   check(T + 'D2: when both reads fail it throws (so the app can use the download link)', !!dl.e2, dl.e2);
-  check(T + 'D3: the download link points at /api/media/download with the key and a file name', /^https:\/\/api\.example\.test\/api\/media\/download\?key=uploads%2F.+&name=a\.mp4$/.test(dl.link || ''), dl.link);
+  check(T + 'D3: the download link points at /api/media/download-link (the public signed redirect; /download is the signed-in streaming route) with the key and a file name', /^https:\/\/api\.example\.test\/api\/media\/download-link\?key=uploads%2F.+&name=a\.mp4$/.test(dl.link || ''), dl.link);
   check(T + 'D4: a plain (non-API) video URL has no download link and is left alone', dl.none === null, String(dl.none));
 
   await u.ctx.close();

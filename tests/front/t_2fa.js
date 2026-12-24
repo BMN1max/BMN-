@@ -99,6 +99,9 @@ const rowText = p => p.evaluate(() => { const r = [...document.querySelectorAll(
   /* 4. fail closed + retry */
   S = fakeApi({ enabled: true, offline: true }); u = await session(S, { hint: true }); p = u.p; p.on('pageerror', e => errs.push(String(e).slice(0, 160)));
   await sleep(1500);
+  /* since 492dada a restored session is not re-gated on load (the server still refuses calls without the pass); the gate runs on sign-in or when the app asks again */
+  check(T + 'a restored session does not pop the code screen on load (server-side guard still applies)', !(await visible(p)));
+  await p.evaluate(() => window.BMN2FA && window.BMN2FA.check()); await sleep(900);
   check(T + 'two-step known to be on and the service unreachable: the app stays locked with a retry', await visible(p) && /reach BMN security/.test(await text(p)));
   S.offline = false; await p.click('[data-tf="retry"]'); await sleep(900);
   check(T + 'retry reaches the service and asks for the code', await visible(p) && /Check your email/.test(await text(p)));
@@ -112,7 +115,7 @@ const rowText = p => p.evaluate(() => { const r = [...document.querySelectorAll(
   await p.evaluate(() => window.BMN2FA.check()); await sleep(500);
   check(T + 'older server (no /api/2fa): no gate, nothing blocked', !(await visible(p)));
   await openSecurity(p); await p.evaluate(() => [...document.querySelectorAll('#lgttSetBody [data-link]')].find(x => /Two-step/.test(x.textContent)).click()); await sleep(600);
-  check(T + 'the sheet says it is not available yet and both switches are disabled', /Not available yet/.test(await text(p)) && await p.evaluate(() => document.getElementById('tfTwo').disabled && document.getElementById('tfAlerts').disabled));
+  check(T + 'the sheet says it is not switched on yet (and says what is missing) and both switches are disabled', /Not switched on yet/.test(await text(p)) && await p.evaluate(() => document.getElementById('tfTwo').disabled && document.getElementById('tfAlerts').disabled));
   await u.ctx.close();
 
   check(T + 'no script errors', errs.length === 0, errs.join(' | ')); summary(); process.exit(0);

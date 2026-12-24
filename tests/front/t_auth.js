@@ -50,15 +50,11 @@ const T = DEVICE + ' ';
   await fill('a@b.co', 'Secret123'); await p.press('#bmnShPass', 'Enter'); await sleep(900);
   check(T + 'B3: pressing Enter on the keyboard signs in', await p.evaluate(() => window.__auth.calls.some(c => c.n === 'in')));
 
-  // ---- C. plain-language errors
+  // ---- C. plain-language errors (sign-in side; the create-account errors moved with Create account to the entry flow, see t_entry.js F1-F4)
   const cases = [
     ['C1: wrong password', { in: { data: {}, error: { status: 400, message: 'Invalid login credentials' } } }, 'in', /do not match.*Create account/i],
     ['C2: unconfirmed email offers a resend button', { in: { data: {}, error: { status: 400, message: 'Email not confirmed' } } }, 'in', /confirm your email/i],
-    ['C3: email rate limit explained', { up: { data: {}, error: { status: 429, message: 'email rate limit exceeded' } } }, 'up', /Too many emails.*wait/i],
-    ['C4: already registered', { up: { data: {}, error: { message: 'User already registered' } } }, 'up', /already has an account/i],
-    ['C5: existing email (silent duplicate) is recognised', { up: { data: { user: { identities: [] }, session: null }, error: null } }, 'up', /already has an account/i],
     ['C6: offline-style failure', { in: { __throw: new TypeError('Failed to fetch') } }, 'in', /No connection/i],
-    ['C7: weak password from the server', { up: { data: {}, error: { message: 'Password should be at least 6 characters', code: 'weak_password' } } }, 'up', /stronger password/i],
   ];
   for (const [name, cfg, act, re] of cases) {
     await open(); await p.evaluate(c => window.__setAuth(c), cfg);
@@ -68,20 +64,12 @@ const T = DEVICE + ' ';
   }
   check(T + 'C8: the user can always retry (buttons re-enabled after an error)', await p.evaluate(() => !document.querySelector('[data-a="in"]').disabled));
 
-  // ---- D. create account + resend
+  // ---- D. create account: the sheet hands over to the email-code flow (bmn-entry.js; its behaviour is tested in t_entry.js)
   await open(); await p.evaluate(() => window.__setAuth({}));
-  await fill('new@user.com', '123'); await p.click('[data-a="up"]'); await sleep(400);
-  check(T + 'D1: a too-short password is stopped with a clear message and no request', /at least 6/.test(await note()) && await p.evaluate(() => !window.__auth.calls.some(c => c.n === 'up')));
-  await fill('new@user.com', 'Secret123'); await p.click('[data-a="up"]'); await sleep(700);
-  check(T + 'D2: Create account with email confirmation on explains what to do next', /confirmation link/i.test(await note()));
-  check(T + 'D3: sign-up passes the email redirect and a username', await p.evaluate(() => { const c = window.__auth.calls.find(x => x.n === 'up'); return !!c && !!c.a.options.emailRedirectTo && c.a.options.data.username === 'new'; }));
-  check(T + 'D4: password field switches to new-password autofill for sign-up', await p.evaluate(() => document.querySelector('#bmnShPass').getAttribute('autocomplete') === 'new-password'));
-  check(T + 'D5: "Resend confirmation email" appears', await p.evaluate(() => { const b = document.querySelector('[data-a="resend"]'); return !b.hidden && b.getBoundingClientRect().height > 0; }));
-  await p.click('[data-a="resend"]'); await sleep(600);
-  check(T + 'D6: resend asks Supabase to resend the signup email', await p.evaluate(() => { const c = window.__auth.calls.find(x => x.n === 'resend'); return !!c && c.a.type === 'signup' && c.a.email === 'new@user.com'; }) && /sent/i.test(await note()));
-  await open(); await p.evaluate(() => window.__setAuth({ up: { data: { user: { identities: [{}] }, session: { user: { id: 'y' } } }, error: null } }));
-  await fill('quick@user.com', 'Secret123'); await p.click('[data-a="up"]'); await sleep(1800);
-  check(T + 'D7: with confirmation off, sign-up signs the person straight in', !(await sheetOpen()));
+  await fill('new@user.com', '123'); await p.click('[data-a="up"]'); await sleep(600);
+  check(T + 'D1: Create account closes the sheet and opens the email-code flow with the typed email carried over', await p.evaluate(() => { const e = document.getElementById('bmnEntry'); return !!e && e.dataset.open === '1' && /Create your account/.test(e.innerText) && document.querySelector('#enEmail').value === 'new@user.com'; }));
+  check(T + 'D2: nothing was created yet (no sign-up request before the code)', await p.evaluate(() => !window.__auth.calls.some(c => c.n === 'up')));
+  await p.evaluate(() => { window.BMNEntry.close(); });
 
   // ---- E. other password fields get the eye too
   await p.evaluate(() => window.bmnSheet('<h2>Change password</h2><input id="pwA" type="password" placeholder="New"><input id="pwB" type="password" placeholder="Repeat">', () => { }));

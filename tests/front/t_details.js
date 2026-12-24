@@ -4,7 +4,7 @@ const { newUser, check, sleep, summary } = require('../lib.js');
 const { seed, U } = require('./seed.js');
 const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
 const open = p => p.evaluate(() => { const r = document.getElementById('bmnDetails'); return !!r && r.dataset.open === '1' && getComputedStyle(r).display !== 'none'; });
-const fill = (p, d, m, y, c) => p.evaluate(a => { const set = (id, v) => { const e = document.querySelector(id); e.value = String(v); e.dispatchEvent(new Event('change', { bubbles: true })); }; set('#bdD', a[0]); set('#bdM', a[1]); set('#bdY', a[2]); set('#bdC', a[3]); }, [d, m, y, c]);
+const fill = (p, d, m, y, c) => p.evaluate(a => { const set = (id, v) => { const e = document.querySelector(id); e.value = String(v); e.dispatchEvent(new Event('change', { bubbles: true })); }; set('#bdF', 'Ada'); set('#bdO', 'Grace Lovelace'); set('#bdD', a[0]); set('#bdM', a[1]); set('#bdY', a[2]); set('#bdC', a[3]); }, [d, m, y, c]);
 (async () => {
   await seed();
   /* 1. brand-new account */
@@ -16,8 +16,8 @@ const fill = (p, d, m, y, c) => p.evaluate(a => { const set = (id, v) => { const
   check(T + 'it covers the whole screen and is on top', vis.inside && vis.w >= 300, JSON.stringify(vis));
   check(T + 'there is no close button during sign-up (it must be answered)', await p.evaluate(() => !document.querySelector('#bmnDetails [data-bd="close"]')));
   await p.evaluate(() => { document.getElementById('bdC').value = ''; document.querySelector('#bmnDetails [data-bd="save"]').click(); }); await sleep(200);   /* the country is pre-filled from the phone language: clear it */
-  const e0 = await p.evaluate(() => ({ dob: document.getElementById('bdErrDob').textContent, c: document.getElementById('bdErrCountry').textContent, calls: (window.__updateCalls || []).length }));
-  check(T + 'empty birthday and country are asked for and nothing is saved', /birthday/i.test(e0.dob) && /country/i.test(e0.c) && e0.calls === 0, JSON.stringify(e0));
+  const e0 = await p.evaluate(() => ({ dob: document.getElementById('bdErrDob').textContent, c: document.getElementById('bdErrCountry').textContent, calls: (window.__updateCalls || []).length, first: document.getElementById('bdErrFirst').textContent }));
+  check(T + 'empty first name, birthday and country are asked for and nothing is saved', /first name/i.test(e0.first) && /birthday/i.test(e0.dob) && /country/i.test(e0.c) && e0.calls === 0, JSON.stringify(e0));
   await fill(p, 31, 2, 2000, 'NG'); await p.evaluate(() => document.querySelector('#bmnDetails [data-bd="save"]').click()); await sleep(200);
   check(T + 'a date that does not exist (31 February) is refused', /does not exist/i.test(await p.evaluate(() => document.getElementById('bdErrDob').textContent)));
   const yr = new Date().getFullYear();
@@ -34,9 +34,9 @@ const fill = (p, d, m, y, c) => p.evaluate(a => { const set = (id, v) => { const
   await fill(p, 14, 6, yr - 25, 'NG');
   await p.evaluate(() => { document.getElementById('bdR').value = 'Lagos'; document.querySelector('[data-int="Music"]').click(); document.querySelector('[data-int="Tech"]').click(); document.querySelector('[data-intent="create"]').click(); });
   await p.evaluate(() => document.querySelector('#bmnDetails [data-bd="save"]').click()); await sleep(600);
-  const sv = await p.evaluate(() => ({ calls: window.__updateCalls || [], meta: window.bmnSession.user.user_metadata.bmn_details, open: document.getElementById('bmnDetails').dataset.open }));
+  const sv = await p.evaluate(() => ({ calls: window.__updateCalls || [], meta: window.bmnSession.user.user_metadata.bmn_details, name: window.bmnSession.user.user_metadata.display_name, open: document.getElementById('bmnDetails').dataset.open }));
   const d = sv.meta || {};
-  check(T + 'valid answers are saved once into the account data', sv.calls.length === 1 && d.country === 'NG' && d.region === 'Lagos' && d.dob === (yr - 25) + '-06-14' && d.interests.join() === 'Music,Tech' && d.intent === 'create' && !!d.done, JSON.stringify(sv));
+  check(T + 'valid answers are saved once into the account data', sv.calls.length === 1 && d.country === 'NG' && d.region === 'Lagos' && d.dob === (yr - 25) + '-06-14' && d.interests.join() === 'Music,Tech' && d.intent === 'create' && !!d.done && d.first === 'Ada' && d.other === 'Grace Lovelace' && sv.name === 'Ada Grace Lovelace', JSON.stringify(sv));
   check(T + 'the page closes after saving', sv.open !== '1');
   check(T + 'the details stay private: nothing is written to the public profile table', await p.evaluate(() => !(window.__mockStats && window.__mockStats.profileWrites)));
   /* 3. edit in Settings */
