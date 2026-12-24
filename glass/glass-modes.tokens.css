@@ -1,0 +1,43 @@
+/* bmn-glass-modes.css - ONE place that decides how glass looks (header written by hand, rules below it are generated).
+   html[data-bmn-glass] = clear (default) | frosted | tinted      html[data-bmn-theme="light"] = light, otherwise dark
+   Controls (buttons, pills, dock, nav, switches, chips) follow the mode. Sheets, alerts, menus, popups and toasts always use the
+   frosted Apple material, like iOS: only controls go clear.
+   Real lens refraction on Chromium is untouched: elements the engine marks data-bmn-rf out-rank everything here.
+   Safari cannot bend what is behind a surface with CSS; Clear there = no blur, no tint, bright bevel rim, so the picture shows through. */
+html {
+  --bmn-page: #000;
+  --bmn-cbf: none;
+  --bmn-cfill: rgba(255,255,255,.06);
+  --bmn-crim: inset 0 1px 0 rgba(255,255,255,.50), inset 0 0 0 1px rgba(255,255,255,.20), inset 0 -9px 12px -9px rgba(255,255,255,.26), inset 2px 0 3px -2px rgba(120,200,255,.30), inset -2px 0 3px -2px rgba(255,170,110,.26), 0 8px 22px rgba(0,0,0,.26);
+  --bmn-sbf: blur(30px) saturate(1.8);
+  --bmn-sfill: rgba(30,30,36,.66);
+}
+html[data-bmn-theme="light"] {
+  --bmn-page: #fff;
+  --bmn-cfill: rgba(255,255,255,.30);
+  --bmn-crim: inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(0,0,0,.08), inset 0 -9px 12px -9px rgba(255,255,255,.80), 0 6px 20px rgba(30,40,60,.13);
+  --bmn-sfill: rgba(250,250,253,.74);
+}
+html[data-bmn-glass="frosted"] { --bmn-cbf: blur(22px) saturate(1.7); --bmn-cfill: rgba(28,28,34,.44); }
+html[data-bmn-glass="frosted"][data-bmn-theme="light"] { --bmn-cfill: rgba(255,255,255,.60); }
+html[data-bmn-glass="tinted"] { --bmn-cbf: blur(8px) saturate(1.2); --bmn-cfill: rgba(8,8,10,.74); }
+html[data-bmn-glass="tinted"][data-bmn-theme="light"] { --bmn-cfill: rgba(255,255,255,.84); }
+html[data-bmn-glass="frosted"], html[data-bmn-glass="tinted"] { --bmn-crim: inset 0 1px 0 rgba(255,255,255,.34), inset 0 0 0 1px rgba(255,255,255,.12), 0 8px 22px rgba(0,0,0,.28); }
+html[data-bmn-glass="frosted"][data-bmn-theme="light"], html[data-bmn-glass="tinted"][data-bmn-theme="light"] { --bmn-crim: inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(0,0,0,.07), 0 6px 20px rgba(30,40,60,.13); }
+/* the user's own "High contrast" / "Cool & light mode" choices still win */
+html.bmn-high-contrast { --bmn-cfill: rgba(18,18,22,.86); }
+html.bmn-high-contrast[data-bmn-theme="light"] { --bmn-cfill: rgba(255,255,255,.94); }
+
+/* ---- Pages: plain OLED black (dark) or plain white (light). No blue / navy / lilac wash behind any page. ---- */
+html[data-bmn-theme="dark"] body.community-mode, html[data-bmn-theme="dark"] #lgtt, html[data-bmn-theme="dark"] #lgttStage, html[data-bmn-theme="dark"] #lgtt .lgtt-scroll,
+html[data-bmn-theme="dark"] #lgttFeed, html[data-bmn-theme="dark"] #bmnMsg.bm-v2, html[data-bmn-theme="dark"] #bmnMsg .bm-list, html[data-bmn-theme="dark"] #bmnMsg .bm-thread { background: #000 !important; }
+html[data-bmn-theme="light"] body.community-mode, html[data-bmn-theme="light"] #lgtt, html[data-bmn-theme="light"] #lgttStage, html[data-bmn-theme="light"] #lgtt .lgtt-scroll,
+html[data-bmn-theme="light"] #bmnMsg.bm-v2, html[data-bmn-theme="light"] #bmnMsg .bm-list, html[data-bmn-theme="light"] #bmnMsg .bm-thread { background: #fff !important; }
+html[data-bmn-theme="light"] #lgttFeed { background: #000 !important; }
+html[data-bmn-theme="dark"] #bmnBoard { --bd-bg: #000; --bd-bg2: #0a0a0a; }
+html[data-bmn-theme="light"] #bmnBoard, #bmnBoard[data-bd-theme="light"] { --bd-bg: #fff; --bd-bg2: #fff; }
+html[data-bmn-theme="dark"] #bmnStudio, #bmnStudio { --st-bg: #000; }
+html[data-bmn-theme="dark"] #lgtt .lgtt-ambient, html[data-bmn-theme="light"] #lgtt .lgtt-ambient { display: none !important; }
+/* cards sitting on a plain page need a touch of body to read as cards (clear glass over white is otherwise invisible) */
+html[data-bmn-theme="light"] #lgtt .lgtt-set-card, html[data-bmn-theme="light"] #bmnMsg .bm-conv-card { background: rgba(0,0,0,.035) !important; }
+html[data-bmn-theme="dark"] #lgtt .lgtt-set-card { background: rgba(255,255,255,.065) !important; }
