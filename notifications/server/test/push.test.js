@@ -7,12 +7,14 @@ const t = async (name, fn) => { try { await fn(); pass++; console.log('PASS', na
 const quiet = { log() {}, error() {} };
 const subKeys = () => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); return { p256dh: wp.b64u.enc(e.getPublicKey()), auth: wp.b64u.enc(crypto.randomBytes(16)) }; };
 
-function memStore({ queue = [], subs = [], actors = {} } = {}) {
+function memStore({ queue = [], subs = [], actors = {}, messages = {}, prefs = {} } = {}) {
   const s = { queue: queue.map((q) => ({ push_attempts: 1, created_at: new Date().toISOString(), data: {}, ...q })), subs: subs.map((x, i) => ({ id: 's' + i, failure_count: 0, disabled_at: null, ...x })), finished: {}, deleted: [], failed: {}, touched: [], upserts: [], claimLimit: null, throwOnClaim: null };
   return Object.assign(s, {
     async claim(limit) { s.claimLimit = limit; if (s.throwOnClaim) throw s.throwOnClaim; const rows = s.queue; s.queue = []; return rows; },
     async finish(id, ok, error, retry) { s.finished[id] = { ok, error, retry }; },
     async actors(ids) { return new Map(ids.filter((i) => actors[i]).map((i) => [i, actors[i]])); },
+    async latestMessage(from, to) { if (messages.__throw) throw new Error('db down'); return messages[from + '>' + to] || null; },
+    async notifPrefs(ids) { return new Map(ids.filter((i) => prefs[i]).map((i) => [i, prefs[i]])); },
     async subsForUsers(ids) { return s.subs.filter((x) => ids.includes(x.user_id) && !x.disabled_at); },
     async subsOfUser(uid) { return s.subs.filter((x) => x.user_id === uid && !x.disabled_at); },
     async deleteSubById(id) { s.deleted.push(id); s.subs = s.subs.filter((x) => x.id !== id); },
@@ -35,7 +37,9 @@ const OK = { ok: true, status: 201 };
     assert.equal(buildPayload({ ...base, type: 'comment' }, a).body, 'commented on your post');
     assert.equal(buildPayload({ ...base, type: 'repost' }, a).body, 'reposted your post');
     const f = buildPayload({ ...base, post_id: null, type: 'follow' }, a); assert.deepEqual([f.body, f.url], ['started following you', '/#profile-a1']);
-    const m = buildPayload({ ...base, post_id: null, type: 'message', message: 'secret text' }, a); assert.deepEqual([m.body, m.url], ['sent you a private message', '/#inbox']); assert.ok(!JSON.stringify(m).includes('secret'));
+    const m = buildPayload({ ...base, post_id: null, type: 'message', message: 'secret text' }, a); assert.deepEqual([m.title, m.body, m.url], ['Zoë sent you a message', 'Open BMN to read it', '/#inbox']); assert.ok(!JSON.stringify(m).includes('secret'), 'the notification row text is never used; only an explicit preview is');
+    const mp = buildPayload({ ...base, post_id: null, type: 'message' }, a, { preview: 'Are you coming tonight?' }); assert.deepEqual([mp.title, mp.body], ['Zoë sent you a message', 'Are you coming tonight?']);
+    assert.equal(buildPayload({ ...base, post_id: null, type: 'message' }, null, { preview: 'hi' }).title, 'Someone sent you a message');
     assert.equal(buildPayload({ ...base, type: 'mention', comment_id: 'c1' }, a).body, 'mentioned you in a comment');
     assert.equal(buildPayload({ ...base, type: 'mention', comment_id: null }, a).body, 'mentioned you in a post');
     const s = buildPayload({ ...base, post_id: null, actor_id: null, type: 'system', message: 'Body', data: { title: 'Notice', url: '/#settings' } }, null); assert.deepEqual([s.title, s.body, s.url], ['Notice', 'Body', '/#settings']);
@@ -56,6 +60,21 @@ const OK = { ok: true, status: 201 };
 
   /* ---------- worker ---------- */
   const N = (o) => ({ id: 'n1', user_id: 'u1', actor_id: 'a1', type: 'like', post_id: 'p1', push_attempts: 1, ...o });
+  await t('worker: a message push shows who wrote and a preview of what they wrote; voice/photo get a readable label', async () => {
+    const mk = (content) => memStore({ queue: [N({ type: 'message', post_id: null })], subs: [{ user_id: 'u1', endpoint: FCM + '1', ...subKeys() }], actors: { a1: { display_name: 'Ada' } }, messages: { 'a1>u1': { content } } });
+    const run = async (st) => { const send = mkSend(() => OK); await createWorker({ store: st, send, vapid, log: quiet }).tick(); return send.calls[0].payload; };
+    let p = await run(mk('Are you coming tonight?')); assert.deepEqual([p.title, p.body], ['Ada sent you a message', 'Are you coming tonight?']);
+    p = await run(mk('bmn-voice:https://x/y.m4a|12')); assert.equal(p.body, '\u{1F3A4} Voice message');
+    p = await run(mk('bmn-img:https://x/y.jpg')); assert.equal(p.body, '\u{1F4F7} Photo');
+    p = await run(mk('x'.repeat(500))); assert.ok(p.body.length <= 140);
+  });
+  await t('worker: previews can be switched off by the member, and a failed lookup never blocks the push', async () => {
+    const base = { queue: [N({ type: 'message', post_id: null })], subs: [{ user_id: 'u1', endpoint: FCM + '1', ...subKeys() }], actors: { a1: { display_name: 'Ada' } } };
+    let send = mkSend(() => OK); await createWorker({ store: memStore({ ...base, messages: { 'a1>u1': { content: 'private words' } }, prefs: { u1: { previews: false } } }), send, vapid, log: quiet }).tick();
+    assert.equal(send.calls[0].payload.body, 'Open BMN to read it'); assert.ok(!JSON.stringify(send.calls[0].payload).includes('private'));
+    send = mkSend(() => OK); const st = memStore({ ...base, messages: { __throw: true } }); await createWorker({ store: st, send, vapid, log: quiet }).tick();
+    assert.equal(send.calls.length, 1); assert.equal(send.calls[0].payload.body, 'Open BMN to read it'); assert.equal(st.finished.n1.ok, true);
+  });
   await t('worker: delivers to every device of the recipient and records success', async () => {
     const st = memStore({ queue: [N()], subs: [{ user_id: 'u1', endpoint: FCM + '1', ...subKeys() }, { user_id: 'u1', endpoint: FCM + '2', ...subKeys() }, { user_id: 'u2', endpoint: FCM + '3', ...subKeys() }], actors: { a1: { display_name: 'Ada' } } });
     const send = mkSend(() => OK), w = createWorker({ store: st, send, vapid, log: quiet });
