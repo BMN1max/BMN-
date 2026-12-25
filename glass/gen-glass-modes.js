@@ -11,7 +11,7 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const html = read('index.html');
 const sources = [];
 html.replace(/<style[^>]*>([\s\S]*?)<\/style>/g, (_, c) => { sources.push(c); return ''; });
-['bmn-front.css', 'bmn-refract.css', 'bmn-liquid.css', 'bmn-liquid-surfaces.css', 'bmn-studio.css', 'bmn-messaging.css', 'bmn-board.css', 'bmn-companion.css', 'bmn-refine.css', 'bmn-glass/bmn-glass.css'].forEach(f => { try { sources.push(read(f)); } catch (_) {} });
+['bmn-front.css', 'bmn-refract.css', 'bmn-liquid.css', 'bmn-liquid-surfaces.css', 'bmn-studio.css', 'bmn-messaging.css', 'bmn-board.css', 'bmn-companion.css', 'bmn-refine.css'].forEach(f => { try { sources.push(read(f)); } catch (_) {} });
 
 function strip(c) { return c.replace(/\/\*[\s\S]*?\*\//g, ''); }
 /* tolerant block parser -> [{at:'@media ...'|null, sel, body}] (nested at-rules kept as wrappers) */
@@ -48,6 +48,15 @@ function neutral(v) {
 }
 const out = [], seen = new Set();
 const PAGE = /(^|[\s>+~])(\.lgtt-over|\.lgtt-settings|#lgttSettings|\.lgtt|#lgtt|#lgttStage|#bmnRealInbox|#bmnMsg(\.bm-v2)?|#bmnMsg\.bm-v2|\.bmn-conversation-page|#appInboxScreen|#appProfileScreen|\.app-screen)(\.[\w-]+|\[[^\]]*\]|:not\([^)]*\))*$/;
+/* Elements the Liquid Glass engine paints itself (its own tokens decide Clear/Frosted/Tinted, see glass-modes.tokens.css):
+ *   .bmn-surface / .lg-* / .bmn-g*  = engine material, never touched here (that was the "double glass").
+ *   dock + Following/For You switch + tab rows = legacy chrome the engine hides when it is on; the legacy look is only the fallback when the engine is off. */
+const ENGINE = /(\.bmn-surface|\.lg-|\.bmn-g[a-z]{1,3}(\b|-)|\[data-bmn-(seg|sw|sl|material|tone)|data-bmn-rf)/;
+const ENGINE_LEGACY = /(#lgttDock|\.lgtt-dock|\.app-dock|\[data-bmn-seg|#lgttTabs|\.lgtt-tabs|\.bmn-dock-lens|#lgttLens|#lgttMenu|\.bmn-feed-tabs|#bmnFeedTabs)/;
+function notEngine(sel) {   /* append :not(...) to the last compound (before any pseudo-element) */
+  const m = sel.match(/^(.*?)(::?(?:before|after|placeholder|first-letter|first-line|-webkit-[\w-]+)|::[\w-]+)?$/);
+  return (m[1] || sel) + ':not(.bmn-surface):not([data-bmn-seg])' + (m[2] || '');
+}
 const CHAT = /\.bmn-ri-chat$|\.lgtt-chat$/;
 function splitSel(s) { const r = []; let d = 0, cur = ''; for (const ch of s) { if (ch === '(' || ch === '[') d++; if (ch === ')' || ch === ']') d--; if (ch === ',' && !d) { r.push(cur.trim()); cur = ''; } else cur += ch; } if (cur.trim()) r.push(cur.trim()); return r; }
 rules.forEach(r => {
@@ -56,9 +65,10 @@ rules.forEach(r => {
   const bg = decls.find(x => /^background(-color)?\s*:/i.test(x));
   const fillOk = bg && neutral(bg.replace(/^background(-color)?\s*:/i, '')) && !/^background\s*:[^]*\burl\(/i.test(bg);
   const bgImp = bg && /!important/.test(bg);
-  const groups = { p: [], n: [], s: [], c: [], i: [] };
+  const groups = { p: [], n: [], s: [], c: [], i: [], e: [] };
   splitSel(r.sel).forEach(sel => {
-    if (SKIP.test(sel) || /\*\s*$/.test(sel)) return;
+    if (SKIP.test(sel) || /\*\s*$/.test(sel) || ENGINE.test(sel)) return;
+    if (ENGINE_LEGACY.test(sel)) { groups.e.push('html:not(.bmn-glass-on) ' + sel); return; }
     if (/(^|[\s>+~])(input|textarea|select)(\.[\w-]+|\[[^\]]*\]|:[\w-]+(\([^)]*\))?)*$|(input|textarea)\[type/.test(sel)) groups.i.push(sel);
     else if (CHAT.test(sel)) groups.n.push(sel);
     else if (PAGE.test(sel)) groups.p.push(sel);
@@ -69,11 +79,16 @@ rules.forEach(r => {
   emit(groups.p, nobf.concat(['background:var(--bmn-page)!important']));
   emit(groups.n, nobf);
   emit(groups.i, nobf.concat(['background:transparent!important', 'box-shadow:none!important']));
-  ['s', 'c'].forEach(f => {
-    const lines = ['-webkit-backdrop-filter:var(--bmn-' + f + 'bf)!important', 'backdrop-filter:var(--bmn-' + f + 'bf)!important'];
-    if (fillOk) lines.push('background:var(--bmn-' + f + 'fill)' + (bgImp ? '!important' : ''));
-    if (fillOk && f === 'c') lines.push('box-shadow:var(--bmn-crim)' + (bgImp ? '!important' : ''));
-    emit(groups[f], lines);
+  ['s', 'c', 'e'].forEach(f => {
+    const fam = f === 'e' ? 'c' : f;
+    const lines = ['-webkit-backdrop-filter:var(--bmn-' + fam + 'bf)!important', 'backdrop-filter:var(--bmn-' + fam + 'bf)!important'];
+    if (fillOk) lines.push('background:var(--bmn-' + fam + 'fill)' + (bgImp ? '!important' : ''));
+    const sels = f === 'e' ? groups.e : groups[f].map(notEngine);
+    emit(sels, lines);
+    if (fillOk && fam === 'c') {   /* rim: skip elements the engine already overlays with its own bevel (.bmn-ctl-ov) so two rims never stack */
+      const rim = sel => { const m = sel.match(/^(.*?)(::?(?:before|after|placeholder)|::[\w-]+)?$/); return m[1] + ':not(.bmn-surface):not([data-bmn-seg]):not(.bmn-ctl-ov)' + (m[2] || ''); };
+      emit(f === 'e' ? groups.e.map(x => x + ':not(.bmn-ctl-ov)') : groups[f].map(rim), ['box-shadow:var(--bmn-crim)' + (bgImp ? '!important' : '')]);
+    }
   });
 });
 /* group consecutive rules that share the same wrappers */

@@ -41,3 +41,26 @@ html[data-bmn-theme="dark"] #lgtt .lgtt-ambient, html[data-bmn-theme="light"] #l
 /* cards sitting on a plain page need a touch of body to read as cards (clear glass over white is otherwise invisible) */
 html[data-bmn-theme="light"] #lgtt .lgtt-set-card, html[data-bmn-theme="light"] #bmnMsg .bm-conv-card { background: rgba(0,0,0,.035) !important; }
 html[data-bmn-theme="dark"] #lgtt .lgtt-set-card { background: rgba(255,255,255,.065) !important; }
+
+/* ---- The engine's own material follows the mode: ONLY its tokens change (no second glass implementation, nothing is re-painted) ----
+   Clear = the engine defaults (near-clear fill, a hair of blur, real bevel rim). Frosted / Tinted raise blur and fill through the
+   engine's tokens, so the dock, the Following / For You switch, round buttons, pills and cards stay ONE layer in every mode. */
+html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="button"], html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="quick"], html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="speed"],
+html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="pill"] { --bmn-blur: 20px; --bmn-fill: rgb(255 255 255 / .15); --bmn-sat: 1.7; }
+html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="button"][data-bmn-tone="light"], html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="quick"][data-bmn-tone="light"],
+html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="speed"][data-bmn-tone="light"], html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="pill"][data-bmn-tone="light"] { --bmn-fill: rgb(255 255 255 / .58); }
+html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="sheet"], html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="card"] { --bmn-blur: 30px; --bmn-fill: rgb(22 24 30 / .58); }
+html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="sheet"][data-bmn-tone="light"], html[data-bmn-glass="frosted"] .bmn-surface[data-bmn-material="card"][data-bmn-tone="light"] { --bmn-fill: rgb(255 255 255 / .74); }
+html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="button"], html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="quick"], html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="speed"],
+html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="pill"] { --bmn-blur: 8px; --bmn-fill: rgb(10 10 14 / .66); --bmn-sat: 1.25; }
+html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="button"][data-bmn-tone="light"], html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="quick"][data-bmn-tone="light"],
+html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="speed"][data-bmn-tone="light"], html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="pill"][data-bmn-tone="light"] { --bmn-fill: rgb(120 124 138 / .30); }
+html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="sheet"], html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="card"] { --bmn-blur: 22px; --bmn-fill: rgb(10 10 14 / .80); }
+html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="sheet"][data-bmn-tone="light"], html[data-bmn-glass="tinted"] .bmn-surface[data-bmn-material="card"][data-bmn-tone="light"] { --bmn-fill: rgb(236 237 241 / .90); }
+/* dock + segmented controls (GlassNav / GlassSegmented tokens) */
+html[data-bmn-glass="frosted"] .bmn-gn, html[data-bmn-glass="frosted"] .bmn-gn .lg-track--tabbar, html[data-bmn-glass="frosted"] .bmn-gs, html[data-bmn-glass="frosted"] .bmn-gs .lg-track { --lg-navigation-fill: rgb(40 40 46 / .40); --lg-saturate: 1.6; }
+html[data-bmn-glass="frosted"] .bmn-gn[data-theme='light'], html[data-bmn-glass="frosted"] .bmn-gn[data-theme='light'] .lg-track--tabbar, html[data-bmn-glass="frosted"] .bmn-gs[data-theme='light'], html[data-bmn-glass="frosted"] .bmn-gs[data-theme='light'] .lg-track { --lg-navigation-fill: rgb(255 255 255 / .55); }
+html[data-bmn-glass="frosted"] .bmn-gn .lg-track__glass, html[data-bmn-glass="frosted"] .bmn-gs .lg-track__glass { --lg-glass-blur: 20px; }
+html[data-bmn-glass="tinted"] .bmn-gn, html[data-bmn-glass="tinted"] .bmn-gn .lg-track--tabbar, html[data-bmn-glass="tinted"] .bmn-gs, html[data-bmn-glass="tinted"] .bmn-gs .lg-track { --lg-navigation-fill: rgb(10 10 14 / .68); }
+html[data-bmn-glass="tinted"] .bmn-gn[data-theme='light'], html[data-bmn-glass="tinted"] .bmn-gn[data-theme='light'] .lg-track--tabbar, html[data-bmn-glass="tinted"] .bmn-gs[data-theme='light'], html[data-bmn-glass="tinted"] .bmn-gs[data-theme='light'] .lg-track { --lg-navigation-fill: rgb(120 124 138 / .34); }
+html[data-bmn-glass="tinted"] .bmn-gn .lg-track__glass, html[data-bmn-glass="tinted"] .bmn-gs .lg-track__glass { --lg-glass-blur: 8px; }
