@@ -1,0 +1,11 @@
+/* bmn-lgs.css - pairs with bmn-lgs-apply.js. Only touches glass pieces that carry data-bmn-lgs (set by the script after it drew their rim).
+   The engine paints its rim from --lg-rim; this hands it the studio's rim instead, and drops the extra CSS bevel so two rims never stack.
+   Delete this file + bmn-lgs.js + bmn-lgs-apply.js to go back exactly to the previous look. */
+html.bmn-glass-on .lg-glass[data-bmn-lgs][data-bmn-lgs]{--lg-rim: var(--bmn-lgs-rim)!important;--lg-rim-opacity: 1!important}
+html.bmn-glass-on .lg-glass[data-bmn-lgs]:not(.lg-glass--host):before{background-image:var(--bmn-lgs-rim)!important;background-size:100% 100%!important;opacity:1!important}
+html.bmn-glass-on .bmn-ctl-ov[data-bmn-lgs]:after{background:none!important;box-shadow:none!important}
+/* the studio's bend replaces the engine's, but keeps the engine's own pauses (scrolling, off-screen, low quality) */
+html.bmn-glass-on:not([data-lg-scrolling]):not([data-lg-quality=low]) [data-bmn-lgs][data-lg-refract]:not([data-lg-offscreen]){--lg-filter: var(--bmn-lgs-filter, var(--lg-refraction))}
+
+/* Android (lite): the rim is a thin overlay element inside the glass piece */
+html.bmn-glass-lite [data-bmn-lgs=lite]>.bmn-lgs-rim{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;background:var(--bmn-lgs-rim) center/100% 100% no-repeat}
