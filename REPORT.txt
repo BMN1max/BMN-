@@ -1,12 +1,28 @@
-BMN Delivery 8 - offline on bmn.us.mw + double glass
+BMN Delivery 9 - exact Liquid Glass Studio glass (liquid-glass.iyinchao.cn)
 
-TESTS ACTUALLY RUN (Chromium emulation, not real Safari):
- t_offline_first (new) iPhone 7/7; fails 4 of 7 on the old sw.js (reproduces Safari "Load failed")
- t_update_offline iPhone 16/16, Android 16/16
- t_no_double_glass (new) iPhone 30/30, Android 30/30, desktop 30/30; fails 18 of 30 with the Delivery 7 css
- t_glass_modes 14/14 iPhone, Android, desktop
- iPhone: t_firstpaint 4, t_design 76, t_settings_sync 7, t_banner_glass 24, t_dock_create_hub 47, t_popups 23, t_bottom 89, t_stories 22, t_audio_leak 15, t_notif_preview 6, t_entry 27
- Android: t_design 76, t_banner_glass 23, t_settings_sync 7
+WHAT IT IS
+The reference site is the open-source "Liquid Glass Studio" (MIT licence), a WebGL shader. Its maths is ported to JavaScript:
+ bmn-glass/bmn-lgs.js        the shader's bevel (Snell refraction), fresnel, glare and dark-edge formulas + its default values
+ bmn-glass/bmn-lgs-apply.js  puts the rim on every glass piece (cached per size), and on Chromium the bevel bend with the 1.14/1/0.86 colour split
+ bmn-glass/bmn-lgs.css       hands the engine the studio rim; turns the old CSS bevel off where the studio rim is on (no two rims)
+ bmn-refract.js              Android bend now uses the studio bevel profile
+No second glass engine; the existing engine is kept. Remove the three bmn-lgs lines from index.html to go back. Switch: ?lgs=off / ?lgs=on.
 
-NEEDS A REAL iPHONE / SAFARI (UNVERIFIED): real iOS service-worker behaviour, airplane-mode open of the installed app,
- the look of the Following/For You switch in Safari.
+CHECKED AGAINST THE REAL SHADER (development check, run here)
+The studio's own fragment shader was rendered in headless Chromium (software WebGL2) and compared with the port on a pill and a square:
+ mean difference over the glass body < 2 / 255 per channel; in the 8 px rim band about 4-5 / 255 (the studio tints the glare with a colour calc that is not copied; it is plain white here).
+ Not copied: the studio's arc-length part of the dark edge (normal-based only), and its blur slider (BMN keeps its own Clear / Frosted / Tinted).
+Deliberate difference: bend distance 0.03 instead of the studio's 0.05 (small glass sits over text). BMNLGS.DEF.distance = 0.05 gives the studio value.
+
+TESTS ACTUALLY RUN (Chromium emulation, not real Safari)
+ t_lgs (new): iPhone 10/10, Android 9/9, desktop 10/10
+ t_no_double_glass: iPhone, Android, desktop 30/30 each
+ t_glass_modes 14/14 on iPhone, Android, desktop; t_refract iPhone 4, Android 11, desktop 5
+ t_design 76 (iPhone, Android), t_bottom 89 (iPhone, Android, desktop), t_banner_glass 24 / 23, t_firstpaint 4 (iPhone, Android), t_dock_create_hub iPhone 47, t_popups Android 23
+ t_update_offline 16/16 (iPhone, Android), t_offline_first 7/7
+KNOWN, NOT FROM THIS CHANGE: Android t_dock_create_hub has 2 failures ("lite dock is one light surface (alpha <= .4)": dock fill measures 0.44 dark / 0.76 light). It fails identically on the live Delivery 7 files.
+
+NEEDS A REAL iPHONE / SAFARI / ANDROID (UNVERIFIED)
+ - How the rim looks in real Safari (blur, colours, speed).
+ - iPhone Safari cannot bend the page behind the glass (no backdrop SVG filters, and a page cannot be read by WebGL), so on iPhone you get the exact rim light but not the bent background. Android/desktop Chrome get both.
+ - Real-device scroll smoothness with the extra rim images.

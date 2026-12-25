@@ -2186,6 +2186,7 @@ body.community-mode #bmnProfileV2.bmn-founder-profile .bmn-profile-menu{border-c
 <script src="/bmn-lens.js" defer></script>
 <script src="/bmn-tour.js"></script>
 <link rel="stylesheet" href="/bmn-refract.css">
+<script src="/bmn-glass/bmn-lgs.js"></script>
 <script src="/bmn-refract.js"></script>
 <script>/* signed-in members: the repost buttons and the Reposts tab load their state from public.post_reposts */(function(){var n=0,t=setInterval(function(){n++;try{if(window.bmnSession&&window.LGTT&&window.LGTT.loadReposts){clearInterval(t);window.LGTT.loadReposts()}}catch(e){}if(n>40)clearInterval(t)},1500)})();</script>
 <script id="bmn-liquid-switch">/* BMN Liquid layer switch: ?liquid=off turns bmn-liquid.css off (remembered), ?liquid=on turns it back on. Default on. */(function(){var r=document.documentElement;try{var q=/[?&]liquid=(on|off)(&|$)/.exec(location.search);if(q)localStorage.setItem('bmn-liquid',q[1]);if(localStorage.getItem('bmn-liquid')!=='off')r.classList.add('bmn-lq')}catch(e){r.classList.add('bmn-lq')}})();</script>
@@ -12703,6 +12704,8 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <script src="/bmn-front.js" defer></script>
 <script src="/bmn-discover.js" defer></script>
 <link rel="stylesheet" href="/bmn-glass-modes.css">
+<link rel="stylesheet" href="/bmn-glass/bmn-lgs.css">
+<script src="/bmn-glass/bmn-lgs-apply.js" defer></script>
 </body>
 </html>
 

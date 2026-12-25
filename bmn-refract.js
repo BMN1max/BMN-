@@ -70,12 +70,13 @@
     if (w < 24 || h < 24) return false;
     if (it.w === w && it.h === h) return true;
     var rad = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0; rad = Math.max(8, Math.min(rad || h / 2, w / 2, h / 2));
-    var bezel = Math.max(10, Math.min(rad * 0.95, h * 0.42, 34)), url = mapURL(w, h, rad, bezel); if (!url) return false;
-    var S = Math.round(Math.min(40, Math.max(14, bezel * 1.25))), id = it.id;
+    var lgs = window.BMNLGS && BMNLGS.dispMap ? BMNLGS.dispMap(w, h, rad) : null;     /* Liquid Glass Studio bevel profile (bmn-glass/bmn-lgs.js) */
+    var bezel = Math.max(10, Math.min(rad * 0.95, h * 0.42, 34)), url = lgs ? lgs.url : mapURL(w, h, rad, bezel); if (!url) return false;
+    var S = lgs ? lgs.scale : Math.round(Math.min(40, Math.max(14, bezel * 1.25))), id = it.id;
     var old = D.getElementById(id); if (old) old.remove();
     var f = el('filter', { id: id, x: '0', y: '0', width: String(w), height: String(h), filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
     f.appendChild(el('feImage', { href: url, x: '0', y: '0', width: String(w), height: String(h), preserveAspectRatio: 'none', result: 'map' }));
-    var sc = { r: S * 0.9, g: S, b: S * 1.12 };
+    var sc = lgs ? lgs.channels : { r: S * 0.9, g: S, b: S * 1.12 };
     ['r', 'g', 'b'].forEach(function (c) {
       f.appendChild(el('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: String(sc[c]), xChannelSelector: 'R', yChannelSelector: 'G', result: 'd' + c }));
       f.appendChild(el('feColorMatrix', { in: 'd' + c, type: 'matrix', values: CH[c], result: 'c' + c }));
