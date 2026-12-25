@@ -1,21 +1,9 @@
-DELIVERY 7  -  upload each file to the SAME path in the GitHub repo BMN1max/BMN-  (branch main)
-Only files that changed are listed. Upload ALL of them together (index.html needs the NEW bmn-glass-modes.css).
-
-NEW / MODIFIED   REPO PATH
-MODIFIED         index.html
-MODIFIED         bmn-entry.js
-MODIFIED         bmn-media-guard.js
-MODIFIED         bmn-messaging.js
-MODIFIED         bmn-notifications.js
-NEW              bmn-glass-modes.css
-MODIFIED         server.js                      (Render API: redeploys automatically after commit)
-MODIFIED         vercel.json
-MODIFIED         version.json
-NEW              glass/gen-glass-modes.js       (build helper, not loaded by the site)
-NEW              glass/glass-modes.tokens.css   (build helper, not loaded by the site)
-NEW              tests/front/t_glass_modes.js
-NEW              tests/front/t_mic.js
-NEW              tests/front/t_oauth_domain.js
-MODIFIED         tests/front/t_bottom.js
-MODIFIED         tests/front/t_firstpaint.js
-NEW              docs/DELIVERY_7_REPORT.md
+Upload each file to the SAME path in the repo BMN1max/BMN-
+MODIFIED  index.html
+MODIFIED  sw.js
+MODIFIED  bmn-glass-modes.css
+MODIFIED  version.json
+MODIFIED  glass/gen-glass-modes.js
+MODIFIED  glass/glass-modes.tokens.css
+NEW       tests/front/t_offline_first.js
+NEW       tests/front/t_no_double_glass.js

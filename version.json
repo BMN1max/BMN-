@@ -1,12 +1,12 @@
 {
-  "version": "18.3",
-  "released": "2026-12-24",
+  "version": "18.4",
+  "released": "2026-12-25",
   "name": "BMN Community",
   "notes": [
+    "BMN now saves itself for offline use on bmn.us.mw; if it has not been saved yet you see a BMN page instead of a browser error.",
+    "The Following / For You switch no longer shows a doubled outline in any Liquid Glass mode.",
     "BMN now lives at bmn.us.mw; the old address forwards there and Google sign-in comes back to the same app.",
     "A plain, social-style Log in / Sign in screen with a clear Continue with Google button.",
-    "New Settings option: Liquid Glass Clear, Frosted or Tinted (Clear is the default).",
-    "Black (dark) and white (light) pages and loading screen.",
-    "Voice notes and video recording ask for the microphone more reliably."
+    "New Settings option: Liquid Glass Clear, Frosted or Tinted (Clear is the default)."
   ]
 }

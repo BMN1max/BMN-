@@ -2708,7 +2708,7 @@ function mountCommunityPanels(){
 }
 mountCommunityPanels();
 syncInitialView();
-if('serviceWorker' in navigator && location.protocol.startsWith('http')){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{}));}
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){(function(){var go=function(){navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(function(){})};var done=0,run=function(){if(done)return;done=1;go()};/* start saving the app for offline sooner than 'load' (video/images can delay it for many seconds on a slow link) */document.addEventListener('DOMContentLoaded',function(){setTimeout(run,700)});window.addEventListener('load',run)})();}
 /* BMN social experience enhancement layer: full-screen feed, TikTok-like profile/inbox, camera composer. */
 const bmnEnhanceStyle=document.createElement('style');
 bmnEnhanceStyle.id='bmn-social-experience-v2';
@@ -4936,6 +4936,7 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
  sw().addEventListener('message',e=>{
   const d=e.data||{};
   if(d.type!=='bmn-build')return;
+  if(d.ready&&d.complete){try{window.__bmnOfflineFiles=d.files||0;if(!localStorage.getItem('bmn-offline-saved')){localStorage.setItem('bmn-offline-saved',String(Date.now()));if(window.bmnToast)window.bmnToast('Saved for offline — BMN now opens without internet')}}catch(_){}}
   if(!baseSig&&d.sig)baseSig=d.sig;
   const changedIndex=!!(stamp&&d.index&&d.index!==stamp);
   const changedFiles=!!(baseSig&&d.sig&&d.sig!==baseSig);
@@ -4948,7 +4949,8 @@ if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
   refresh();check(false);
  });
  window.addEventListener('online',()=>{refresh();check(true)});
- window.addEventListener('load',()=>setTimeout(()=>check(false),4000));
+ window.addEventListener('load',()=>setTimeout(()=>check(!localStorage.getItem('bmn-offline-saved')),4000));
+ sw().ready.then(()=>setTimeout(()=>check(true),1500)).catch(()=>{});
  setInterval(()=>{if(!document.hidden)check(false)},5*60*1000);
 }
 })();
@@ -11120,7 +11122,7 @@ async function runCheck(box){
     const has=sz=>icons.some(i=>String(i.sizes).indexOf(sz)>-1&&/png/.test(i.type||''));
     add(has('192'),'192px PNG icon declared');add(has('512'),'512px PNG icon declared');
   }
-  try{const reg=await navigator.serviceWorker.getRegistration();add(!!reg,'Service worker registered');add(!!navigator.serviceWorker.controller,'Service worker controls this page')}catch(e){add(false,'Service worker unavailable')}
+  try{const reg=await navigator.serviceWorker.getRegistration();add(!!reg,'Service worker registered');add(!!navigator.serviceWorker.controller,'Service worker controls this page');try{const ks=await caches.keys(),k=ks.filter(x=>x.indexOf('bmn-application-')===0)[0],c=k&&await caches.open(k),has=!!(c&&await c.match('/index.html'));add(has,'Offline copy saved'+(window.__bmnOfflineFiles?' ('+window.__bmnOfflineFiles+' files)':''))}catch(_){}}catch(e){add(false,'Service worker unavailable')}
   add(!!deferred,'Browser has offered the install prompt'+(deferred?'':' (not yet)'));
   let n=box.querySelector('#bmnInstCheck');if(!n){n=document.createElement('div');n.id='bmnInstCheck';box.appendChild(n)}
   n.style.cssText='font-size:13px;line-height:1.6;margin-top:8px;white-space:pre-wrap';n.textContent=out.join('\n');

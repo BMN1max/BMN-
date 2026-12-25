@@ -9,9 +9,12 @@
      - The page is stamped with the build it was served from (window.__BMN_BUILD) and the worker tells it when a newer build is
        ready (message 'bmn-build'), so the page can offer / apply the update instead of silently staying on the old code.
      - v1.2.1: a failed or slow request is never reported as a new version (that caused unwanted "updates" and reloads).
+     - v1.2.2: opening the app offline can never end on Safari's "Load failed" page again. If nothing is saved yet (first visit on a new
+       address, or the saved copy was cleared) a small BMN page explains it and reloads by itself when the connection returns. The
+       worker also saves the shell when it activates, and tells the page when the whole app is saved ('ready' + file count).
      - The shell is re-checked on every online page load, when the app returns to the foreground, when the connection comes
        back and every few minutes while open (page sends 'bmn-check'). Conditional requests only: unchanged files cost no data. */
-const CACHE_NAME = 'bmn-application-v1.2.0';
+const CACHE_NAME = 'bmn-application-v1.2.2';
 const META_KEY = '/__bmn_meta';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/bmn-icon.svg', '/bmn-icon-192.png', '/bmn-icon-180.png', '/bmn-icon-512.png'];
 // Files the page loads by building a URL in code (so they are not visible in the HTML text).
@@ -35,6 +38,7 @@ self.addEventListener('activate', (event) => {
         (n.startsWith('bmn-application-') && n !== CACHE_NAME) ? caches.delete(n) : undefined
       )))
       .then(() => self.clients.claim())
+      .then(() => caches.open(CACHE_NAME).then((c) => c.match('/index.html')).then((hit) => (hit ? undefined : syncShell('activate', true).catch(() => undefined))))
   );
 });
 
@@ -52,6 +56,18 @@ self.addEventListener('message', (event) => {
 
 function timeout(ms) {
   return new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));
+}
+
+/* Shown instead of the browser's error page when the network is down AND nothing is saved yet. */
+function offlinePage() {
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><title>BMN</title>'
+    + '<style>html,body{margin:0;height:100%;background:#fff;color:#111;font:16px/1.45 -apple-system,system-ui,sans-serif}@media(prefers-color-scheme:dark){html,body{background:#000;color:#f5f5f5}}'
+    + 'main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;box-sizing:border-box}'
+    + '.m{width:68px;height:68px;border-radius:20px;background:#ed1c3d;color:#fff;font-weight:800;font-size:22px;display:grid;place-items:center;margin-bottom:20px}'
+    + 'h1{font-size:22px;margin:0 0 8px}p{margin:0 0 20px;max-width:320px;opacity:.7}button{font:600 16px system-ui;padding:13px 26px;border-radius:12px;border:0;background:#ed1c3d;color:#fff}</style></head>'
+    + '<body><main><div class="m">BMN</div><h1>You are offline</h1><p>BMN has not been saved on this device yet. Connect once and open the app: it is then saved and opens without a connection.</p>'
+    + '<button onclick="location.reload()">Try again</button></main><script>addEventListener("online",function(){location.reload()})</script></body></html>';
+  return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
 /* ---------------------------------------------------------------- shell sync ---------------------------------------------------- */
@@ -110,8 +126,9 @@ async function syncShell(reason, force, path) {
       sig = (prev && prev.sig) || null;
     }
     lastSync = incomplete ? 0 : Date.now();
-    await cache.put(META_KEY, new Response(JSON.stringify({ index: indexTag, sig, at: lastSync, reason }), { headers: { 'content-type': 'application/json' } }));
-    await broadcast({ type: 'bmn-build', index: indexTag, sig });
+    const files = tags.length + 2;
+    await cache.put(META_KEY, new Response(JSON.stringify({ index: indexTag, sig, at: lastSync, reason, files, ready: true, complete: !incomplete }), { headers: { 'content-type': 'application/json' } }));
+    await broadcast({ type: 'bmn-build', index: indexTag, sig, files, ready: true, complete: !incomplete });
   })().finally(() => { syncing = null; });
   return syncing;
 }
@@ -213,7 +230,8 @@ self.addEventListener('fetch', (event) => {
         event.waitUntil(network.then(() => syncShell('late-nav', false)).catch(() => undefined));
         return isNav ? stamp(cached) : cached;
       }
-      return network;                                              // nothing saved yet: keep waiting for the network
+      // nothing saved yet: keep waiting for the network; if it is down, show the BMN offline page (never the browser's error page)
+      return network.catch(() => (isNav ? offlinePage() : Response.error()));
     }
   })());
 });
