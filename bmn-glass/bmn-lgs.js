@@ -17,8 +17,8 @@
   var DEF = { thickness: 20, index: 1.4, distance: 0.03 /* studio default is 0.05; UI text sits behind small glass, so a gentler bend */, dispersion: 7,
     fresnelRange: 30, fresnelHardness: 0.2, fresnelFactor: 0.2,
     glareRange: 30, glareHardness: 0.2, glareConvergence: 0.5, glareOpposite: 0.8, glareFactor: 0.9, glareAngle: 0,
-    darkWidth: 1, darkFactor: 0.35, darkRange: 0.75, darkFade: 0.67,
-    nl: 1.5 /* |normal| of the original = 1414 / canvas height; 1.5 is a ~940 px tall canvas */ };
+    darkWidth: 1, darkFactor: 0.3, darkRange: 0.75, darkFade: 0.67,
+    nl: 0.65 /* |normal| of the original = 1414 / canvas height in DEVICE pixels: ~0.6 on a phone (2200+ px tall), 1.5 on a 940 px desktop canvas. The studio on an iPhone = thin, faint rim. */ };
   var PI = Math.PI;
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function asin(x) { return Math.asin(clamp(x, -1, 1)); }

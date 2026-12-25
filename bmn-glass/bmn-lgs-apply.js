@@ -37,12 +37,15 @@
     var ks = Object.keys(filters); if (ks.length > 40) { var k0 = ks[0], fe = D.getElementById(filters[k0].slice(5, -1)); if (fe) fe.remove(); delete filters[k0]; }
     return v;
   }
+  /* the studio's dark edge matters on light pages (a white rim does not show on white), so light tone gets a stronger one */
+  function toneOf(node) { var t = node.getAttribute && node.getAttribute('data-bmn-tone'); if (t === 'light' || t === 'dark') return t; return H.getAttribute('data-bmn-theme') === 'light' ? 'light' : 'dark'; }
+  function optsFor(tone) { return tone === 'light' ? { darkFactor: 0.5 } : { darkFactor: 0.25 }; }
   function radiusOf(node, w, h) { var r = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0; if (r <= 0 || r > Math.min(w, h) / 2) r = Math.min(w, h) / 2; return Math.max(6, Math.min(r, Math.min(w, h) / 2)); }
   function apply(node) {
     var w = Math.round(node.offsetWidth), h = Math.round(node.offsetHeight); if (w < 24 || h < 24 || w > 900 || h > 1400) return false;
     var it = items.get(node); if (it && it.w === w && it.h === h && !(bend && node.hasAttribute('data-lg-refract') && !node.style.getPropertyValue('--bmn-lgs-filter'))) return true;
     var r = Math.round(radiusOf(node, w, h) * 2) / 2, s = DPR; while (w * h * s * s > 650000 && s > 1) s -= .5; s = Math.max(1, s);
-    var url = L.rimURL(w, h, r, s); if (!url) return false;
+    var tone = toneOf(node), url = L.rimURL(w, h, r, s, optsFor(tone), [w, h, r, s, tone].join('|')); if (!url) return false;
     node.style.setProperty('--bmn-lgs-rim', 'url(' + url + ')'); node.setAttribute('data-bmn-lgs', '1');
     if (bend && node.hasAttribute('data-lg-refract')) { var fv = filterFor(w, h, r); if (fv) node.style.setProperty('--bmn-lgs-filter', fv); }
     if (it && bend && node.hasAttribute('data-lg-refract') && !node.style.getPropertyValue('--bmn-lgs-filter')) { var f2 = filterFor(w, h, r); if (f2) node.style.setProperty('--bmn-lgs-filter', f2); }
@@ -55,7 +58,7 @@
     var w = Math.round(node.offsetWidth), h = Math.round(node.offsetHeight); if (w < 24 || h < 24 || w > 900) return;
     var it = items.get(node); if (it && it.w === w && it.h === h) return;
     var r = Math.round(radiusOf(node, w, h) * 2) / 2, s = DPR; while (w * h * s * s > 650000 && s > 1) s -= .5; s = Math.max(1, s);
-    var url = L.rimURL(w, h, r, s); if (!url) return;
+    var tone = toneOf(node), url = L.rimURL(w, h, r, s, optsFor(tone), [w, h, r, s, tone].join('|')); if (!url) return;
     var i = node.querySelector(':scope>.bmn-lgs-rim'); if (!i) { i = D.createElement('i'); i.className = 'bmn-lgs-rim'; i.setAttribute('aria-hidden', 'true'); node.insertBefore(i, node.firstChild); }
     if (getComputedStyle(node).position === 'static') node.style.position = 'relative';      /* never change a piece that is already positioned (fixed / absolute) */
     node.style.setProperty('--bmn-lgs-rim', 'url(' + url + ')'); node.setAttribute('data-bmn-lgs', 'lite');

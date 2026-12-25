@@ -9,3 +9,27 @@ html.bmn-glass-on:not([data-lg-scrolling]):not([data-lg-quality=low]) [data-bmn-
 
 /* Android (lite): the rim is a thin overlay element inside the glass piece */
 html.bmn-glass-lite [data-bmn-lgs=lite]>.bmn-lgs-rim{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;background:var(--bmn-lgs-rim) center/100% 100% no-repeat}
+
+/* ---- The studio's glass body is CLEAR: no blur worth the name, no fill, no inner highlight lines (the rim image is the only edge light),
+   only a soft outer shadow (studio: shadow 15%, expand 25, offset -10). Applies to Clear (default); Frosted / Tinted keep their own fills. ---- */
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-surface[data-bmn-lgs][data-bmn-material="button"],
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-surface[data-bmn-lgs][data-bmn-material="quick"],
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-surface[data-bmn-lgs][data-bmn-material="speed"],
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-surface[data-bmn-lgs][data-bmn-material="pill"]{--bmn-blur:3px;--bmn-sat:1.25;--bmn-bright:1;--bmn-fill:rgb(255 255 255 / .04);--bmn-shadow:0 6px 18px rgb(0 0 0 / .16)}
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-surface[data-bmn-lgs][data-bmn-tone="light"][data-bmn-material="button"],
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-surface[data-bmn-lgs][data-bmn-tone="light"][data-bmn-material="quick"],
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-surface[data-bmn-lgs][data-bmn-tone="light"][data-bmn-material="speed"],
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-surface[data-bmn-lgs][data-bmn-tone="light"][data-bmn-material="pill"]{--bmn-fill:rgb(255 255 255 / .10);--bmn-shadow:0 6px 18px rgb(30 40 60 / .10)}
+/* dock + Following/For You switch */
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gn,
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gn .lg-track--tabbar,
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gs,
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gs .lg-track{--lg-navigation-fill:rgb(10 10 12 / .05)}
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gn[data-theme='light'],
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gn[data-theme='light'] .lg-track--tabbar,
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gs[data-theme='light'],
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gs[data-theme='light'] .lg-track{--lg-navigation-fill:rgb(255 255 255 / .10)}
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gn .lg-track__glass,
+html[data-bmn-lgs-mode]:not([data-bmn-glass="frosted"]):not([data-bmn-glass="tinted"]) .bmn-gs .lg-track__glass{--lg-glass-blur:2px}
+/* the engine paints its own inner highlight lines inside box-shadow; with the studio rim on, keep only the outer soft shadow */
+html[data-bmn-lgs-mode] .lg-track__glass[data-bmn-lgs]{box-shadow:0 10px 28px rgb(0 0 0 / .18)!important}
