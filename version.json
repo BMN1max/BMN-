@@ -1,8 +1,9 @@
 {
-  "version": "18.5",
+  "version": "18.6",
   "released": "2026-12-25",
   "name": "BMN Community",
   "notes": [
+    "Liquid Glass: thinner edge light (sized like the reference on a phone) and a clear glass body (no heavy fill or blur, soft outer shadow only).",
     "Liquid Glass now uses the exact rim light of the Liquid Glass Studio reference (fresnel, glare, dark edge) on every glass piece, and on Android/desktop Chrome the exact bevel bend with its colour split.",
     "BMN now saves itself for offline use on bmn.us.mw; if it has not been saved yet you see a BMN page instead of a browser error.",
     "The Following / For You switch no longer shows a doubled outline in any Liquid Glass mode.",

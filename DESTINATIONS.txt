@@ -1,9 +1,5 @@
-Upload each file to the SAME path in the repo BMN1max/BMN-
-MODIFIED  index.html
-MODIFIED  sw.js
-MODIFIED  bmn-glass-modes.css
+Upload each file to the SAME path in the repo BMN1max/BMN-  (after Delivery 8 and 9)
+MODIFIED  bmn-glass/bmn-lgs.js
+MODIFIED  bmn-glass/bmn-lgs-apply.js
+MODIFIED  bmn-glass/bmn-lgs.css
 MODIFIED  version.json
-MODIFIED  glass/gen-glass-modes.js
-MODIFIED  glass/glass-modes.tokens.css
-NEW       tests/front/t_offline_first.js
-NEW       tests/front/t_no_double_glass.js
