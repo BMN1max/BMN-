@@ -17,8 +17,8 @@
   var DEF = { thickness: 20, index: 1.4, distance: 0.03 /* studio default is 0.05; UI text sits behind small glass, so a gentler bend */, dispersion: 7,
     fresnelRange: 30, fresnelHardness: 0.2, fresnelFactor: 0.2,
     glareRange: 30, glareHardness: 0.2, glareConvergence: 0.5, glareOpposite: 0.8, glareFactor: 0.9, glareAngle: 0,
-    darkWidth: 1, darkFactor: 0.3, darkRange: 0.75, darkFade: 0.67,
-    nl: 0.65 /* |normal| of the original = 1414 / canvas height in DEVICE pixels: ~0.6 on a phone (2200+ px tall), 1.5 on a 940 px desktop canvas. The studio on an iPhone = thin, faint rim. */ };
+    darkWidth: 0.7, darkFactor: 0.3, darkRange: 0.75, darkFade: 0.67,
+    rimScale: 3.4 /* hairline: the studio rim band (~6 px on a 100 px shape) is squeezed by this factor so it reads as ~0.7 CSS px, like the real iPhone */, nl: 0.5 /* |normal| of the original = 1414 / canvas height in DEVICE pixels: ~0.6 on a phone (2200+ px tall), 1.5 on a 940 px desktop canvas. The studio on an iPhone = thin, faint rim. */ };
   var PI = Math.PI;
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function asin(x) { return Math.asin(clamp(x, -1, 1)); }
@@ -34,7 +34,7 @@
   function geo(n, range, hard) { var b = 1 - n / 1500 * Math.pow(500 / range, 2) + hard; return b <= 0 ? 0 : clamp(Math.pow(b, 5), 0, 1); }
   /* theta: outward normal angle, y UP (as the shader), 0..2PI. returns {f: fresnel alpha, g: glare alpha} (white) */
   function rimParts(n, theta, o) {
-    o = o || DEF;
+    o = o || DEF; n = n * (o.rimScale || 1);
     var fr = geo(n, o.fresnelRange, o.fresnelHardness) * o.fresnelFactor * 0.7 * o.nl;
     var gg = geo(n, o.glareRange, o.glareHardness), ga = (theta - PI / 4 + o.glareAngle) * 2, far = (ga > PI * 1.5 && ga < PI * 3.5) || ga < -PI * 0.5;
     var af = (0.5 + Math.sin(ga) * 0.5) * (far ? 1.2 * o.glareOpposite : 1.2) * o.glareFactor;
@@ -74,7 +74,7 @@
 
   /* RGBA rim overlay (premultiplied by the browser). s = pixels per CSS px. Light = white, dark edge = black. */
   function rimPixels(w, h, r, s, o, out) {
-    o = opt(o); var W = Math.round(w * s), H = Math.round(h * s), d = out || new Uint8ClampedArray(W * H * 4), x, y, i = 0, band = Math.max(o.glareRange, o.fresnelRange) / 9 + 1;
+    o = opt(o); var W = Math.round(w * s), H = Math.round(h * s), d = out || new Uint8ClampedArray(W * H * 4), x, y, i = 0, band = Math.max(o.glareRange, o.fresnelRange) / 9 / (o.rimScale || 1) + 1;
     for (y = 0; y < H; y++) for (x = 0; x < W; x++, i += 4) {
       var f = field(w, h, r, (x + .5) / s, (y + .5) / s), n = f.n, a = 0, dark = 0;
       if (n >= 0 && n < band + o.darkWidth) {

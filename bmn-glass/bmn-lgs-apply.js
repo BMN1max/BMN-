@@ -9,6 +9,7 @@
   'use strict';
   var W = window, D = document, H = D.documentElement, L = W.BMNLGS;
   if (!L || W.BMNLGSApply) return;
+  if (W.__bmnFlat || H.classList.contains('bmn-glass-flat')) return;     /* Android: no Liquid Glass at all */
   var KEY = 'bmn-lgs', SVGNS = 'http://www.w3.org/2000/svg', UA = navigator.userAgent || '';
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) { } return null; }
   try { var m = /[?&]lgs=(on|off)/.exec(location.search); if (m) ls(KEY, m[1] === 'on' ? null : 'off'); } catch (_) { }
