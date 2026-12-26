@@ -11,7 +11,7 @@ const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
     const dm = L.dispMap(120, 64, 32), c = document.createElement('canvas'), img = new Image();
     return { p0: L.profile(0, 20, 1.4), p10: L.profile(10, 20, 1.4), pT: L.profile(20, 20, 1.4), pFar: L.profile(35, 20, 1.4),
       geo0: L.geo(0.5, 30, 0.2), geo7: L.geo(7, 30, 0.2), geo12: L.geo(12, 30, 0.2),
-      top: L.rimAlpha(1, Math.PI / 2, { nl: 1.5 }), side: L.rimAlpha(1, 0, { nl: 1.5 }), deep: L.rimAlpha(9, Math.PI / 2, { nl: 1.5 }),
+      top: L.rimAlpha(0.25, Math.PI / 2), side: L.rimAlpha(0.25, 0), deep: L.rimAlpha(9, Math.PI / 2), hair: L.rimAlpha(2.5, Math.PI / 2), hairDefault: L.opt().rimScale,
       sc: dm && dm.scale, ch: dm && dm.channels, bezel: dm && dm.bezel,
       cap: L.rimCanvas(120, 64, 32, 2) && L.rimCanvas(120, 64, 32, 2).width,
       mode: document.documentElement.getAttribute('data-bmn-lgs-mode'), tier: window.__bmnGlassTier,
@@ -21,12 +21,12 @@ const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
   check(T + 'A0: the studio port is loaded', !m.none);
   check(T + 'A1: edge profile: strongest at the rim (~0.98 = tan 44.4 deg), falls to 0 at the thickness', Math.abs(m.p0 - 0.98) < 0.02 && m.p10 > 0 && m.p10 < m.p0 && m.pT === 0 && m.pFar === 0, JSON.stringify([m.p0, m.p10, m.pT]));
   check(T + 'A2: fresnel/glare band: full at the edge, gone by ~7px', m.geo0 === 1 && m.geo7 === 0 && m.geo12 === 0, JSON.stringify([m.geo0, m.geo7, m.geo12]));
-  check(T + 'A3: highlight on the top/bottom edge (glare lobes), faint on the sides, none inside', m.top > 0.6 && m.side < m.top && m.deep === 0, JSON.stringify([m.top, m.side, m.deep]));
+  check(T + 'A3: HAIRLINE highlight: visible only in the outer ~1px, stronger on top/bottom, nothing from 2.5px in (very tiny like iPhone)', m.top > 0.12 && m.top < 0.6 && m.side < m.top && m.hair < 0.02 && m.deep === 0 && m.hairDefault >= 3, JSON.stringify([m.top, m.side, m.hair, m.deep]));
   check(T + 'A4: colour split 1.14 / 1 / 0.86 as in the studio', m.ch && Math.abs(m.ch.r / m.ch.g - 1.14) < 0.01 && Math.abs(m.ch.b / m.ch.g - 0.86) < 0.01, JSON.stringify(m.ch));
   check(T + 'A5: rim canvas has the requested size at 2x', m.cap === 240, String(m.cap));
   if (m.tier === 'lite') {
-    check(T + 'B1: lite tier: rim overlay added to the floating glass', m.lite >= 3 && m.liteKids === m.lite, JSON.stringify([m.lite, m.liteKids]));
-    check(T + 'B2: lite tier: exact bend active (Chromium)', /bend/.test(m.mode || ''), String(m.mode));
+    check(T + 'B1: Android (flat tier): NO Liquid Glass rim overlay anywhere', m.lite === 0 && m.withRim === 0, JSON.stringify([m.lite, m.withRim]));
+    check(T + 'B2: Android (flat tier): no bend mode', !m.mode, String(m.mode));
   } else {
     check(T + 'B1: engine glass pieces carry the studio rim', m.n > 10 && m.withRim >= m.n * 0.5, JSON.stringify([m.n, m.withRim]));
     const css = await p.evaluate(() => { const e = document.querySelector('.lg-glass[data-bmn-lgs]'); if (!e) return null; const c = getComputedStyle(e, '::before'); return { bg: c.backgroundImage.slice(0, 30), op: c.opacity, rim: getComputedStyle(e).getPropertyValue('--lg-rim').slice(0, 20) }; });

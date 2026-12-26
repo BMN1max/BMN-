@@ -17,6 +17,10 @@ const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
     await p.evaluate(() => BMNRefract.on()); await sleep(500);
     check(T + 'R2b: even forced on, nothing is applied (no filter, no class)', await p.evaluate(() => !document.documentElement.classList.contains('bmn-refract-on') && !document.querySelector('[data-bmn-rf]') && !(getComputedStyle(document.querySelector('#lgtt .lgtt-dock')).backdropFilter || '').includes('url(')));
     await p.evaluate(() => BMNRefract.auto());
+  } else if (DEV === 'android') {
+    check(T + 'R2: Android never gets Liquid Glass: refraction reports unsupported and stays off', st0.capable === false && st0.running === false, JSON.stringify(st0));
+    await p.evaluate(() => BMNRefract.on()); await sleep(600);
+    check(T + 'R2b: even forced on, nothing is applied (no filter, no class)', await p.evaluate(() => !document.documentElement.classList.contains('bmn-refract-on') && !document.querySelector('[data-bmn-rf]')), 'applied');
   } else {
     check(T + 'R2: this engine is Chromium and supports an SVG filter in backdrop-filter', st0.capable === true, JSON.stringify(st0));
     await p.evaluate(() => { document.documentElement.classList.remove('bmn-fx-1', 'bmn-fx-2'); BMNRefract.on(); }); await sleep(1200);

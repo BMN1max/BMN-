@@ -30,7 +30,7 @@ async function dockProbe(p) {
     const p = u.p; const errs = []; p.on('pageerror', e => errs.push(e.message));
     const d = await dockProbe(p);
     const engine = /bmn-glass-on/.test(d.cls);
-    check(theme + (engine ? ' dock element has no own background' : ' lite dock is one light surface (alpha <= .4)'), engine ? d.bg < 0.02 : (d.bg > 0 && d.bg <= 0.4), JSON.stringify({ bg: d.bg }));
+    check(theme + (engine ? ' dock element has no own background' : ' flat (Android) dock is one solid surface, no glass'), engine ? d.bg < 0.02 : d.bg >= 0.99, JSON.stringify({ bg: d.bg }));
     check(theme + ' dock element has no backdrop blur layer', engine ? (!d.bf || d.bf === 'none') : true, d.bf);
     check(theme + ' dock element has no outer shadow/border plate', engine ? (d.shadow === 'none' && d.border === '0px') : true, d.shadow + ' ' + d.border);
     check(theme + ' no pseudo-element plate behind the dock', !d.pseudo.some(Boolean), JSON.stringify(d.pseudo));
