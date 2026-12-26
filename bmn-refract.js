@@ -22,7 +22,8 @@
   var iosEngine = /iPhone|iPad|iPod|CriOS|FxiOS|EdgiOS/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
   var blink = !iosEngine && (/Chrome\/|Chromium\/|SamsungBrowser\//.test(UA) || !!W.chrome);
   function sup() { try { return !!(W.CSS && CSS.supports && (CSS.supports('backdrop-filter', 'url(#a) blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'url(#a) blur(1px)'))); } catch (_) { return false; } }
-  var capable = blink && sup();
+  var androidUA = /Android/i.test(UA) && !/[?&]glass=full(&|$)/.test(location.search);   /* Liquid Glass is iPhone-only: Android never gets refraction */
+  var capable = blink && !androidUA && sup();
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) { } return null; }
   try { var m = /[?&]refract=(on|off|auto)/.exec(location.search); if (m) ls(KEY, m[1] === 'auto' ? null : m[1]); } catch (_) { }
   function strong() { var mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4, mobile = /Android|Mobile/.test(UA); return !mobile || (mem >= 4 && cores >= 6); }

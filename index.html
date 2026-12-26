@@ -5,7 +5,7 @@
      They add no new files and change no order of execution. -->
 <link rel="preload" as="script" href="/bmn-perf.js"><link rel="preload" as="script" href="/bmn-media-guard.js"><link rel="preload" as="script" href="/bmn-i18n.js"><link rel="preload" as="script" href="/bmn-tour.js"><link rel="preload" as="script" href="/bmn-refract.js">
 <link rel="preload" as="style" href="/bmn-refract.css"><link rel="preload" as="style" href="/bmn-liquid.css"><link rel="preload" as="style" href="/bmn-liquid-surfaces.css">
-<script>(function(){try{var n=navigator,ua=n.userAgent||'',u=n.userAgentData,android=/Android/i.test(ua)||!!(u&&u.platform==='Android'),ok=!!(window.CSS&&CSS.supports&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))),forced=/[?&]glass=full(&|$)/.test(location.search),lite=((android&&!forced)||!ok);document.write('<link rel="preload" as="style" href="/bmn-glass/'+(lite?'bmn-glass-lite':'bmn-glass')+'.css">')}catch(e){}})();</script>
+<script>(function(){try{var n=navigator,ua=n.userAgent||'',u=n.userAgentData,android=/Android/i.test(ua)||!!(u&&u.platform==='Android'),ok=!!(window.CSS&&CSS.supports&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))),forced=/[?&]glass=full(&|$)/.test(location.search),lite=((android&&!forced)||!ok);document.write('<link rel="preload" as="style" href="/bmn-glass/'+(lite?'bmn-glass-flat':'bmn-glass')+'.css">')}catch(e){}})();</script>
 <style id="bmn-creator-brand-css">
 .bmn-creator-brand{position:relative;margin:14px 0;padding:16px 18px;border-radius:26px;overflow:hidden;display:flex;align-items:center;gap:14px;color:var(--bmn-brand-ink,#fff);background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 30px rgba(80,0,10,.25);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
 .bmn-creator-brand svg{flex:0 0 46px;width:46px;height:46px}
@@ -2194,18 +2194,20 @@ body.community-mode #bmnProfileV2.bmn-founder-profile .bmn-profile-menu{border-c
 <link rel="stylesheet" href="/bmn-liquid-surfaces.css">
 <script id="bmn-glass-tier">
 /* BMN Glass device tier. Decided once, before first paint, by capability first and platform second.
-   lite    = Android, or no backdrop-filter: CSS-only frosted glass, the React Liquid Glass engine is never downloaded.
+   lite    = Android, or no backdrop-filter: FLAT solid surfaces (no glass at all, Liquid Glass is iPhone / iPad only); the engine is never downloaded.
    ios     = iPhone / iPad: full engine.   desktop = everything else: full engine, desktop profile.
    ?glass=full forces the engine on Android for testing. */
-(function(){var d=document.documentElement,t='lite';
+(function(){var d=document.documentElement,t='lite',flat=false;
 try{var n=navigator,ua=n.userAgent||'',u=n.userAgentData,
 android=/Android/i.test(ua)||!!(u&&u.platform==='Android'),
 ios=/iP(hone|ad|od)/.test(ua)||(n.platform==='MacIntel'&&n.maxTouchPoints>1),
 ok=!!(window.CSS&&CSS.supports&&(CSS.supports('backdrop-filter','blur(1px)')||CSS.supports('-webkit-backdrop-filter','blur(1px)'))),
 forced=/[?&]glass=full(&|$)/.test(location.search);
-t=((android&&!forced)||!ok)?'lite':(ios?'ios':'desktop')}catch(e){}
-window.__bmnGlassTier=t;d.setAttribute('data-bmn-glass-tier',t);if(t==='lite')d.classList.add('bmn-glass-lite');
-document.write('<link rel="stylesheet" href="bmn-glass/'+(t==='lite'?'bmn-glass-lite':'bmn-glass')+'.css" id="bmn-glass-css">')})();
+t=((android&&!forced)||!ok)?'lite':(ios?'ios':'desktop');
+/* Liquid Glass is iPhone / iPad only: Android (and anything without backdrop-filter) gets the FLAT tier, plain solid surfaces. */
+flat=(t==='lite')}catch(e){}
+window.__bmnGlassTier=t;window.__bmnFlat=flat;d.setAttribute('data-bmn-glass-tier',flat?'flat':t);if(t==='lite')d.classList.add('bmn-glass-lite');if(flat)d.classList.add('bmn-glass-flat');
+document.write('<link rel="stylesheet" href="bmn-glass/'+(flat?'bmn-glass-flat':'bmn-glass')+'.css" id="bmn-glass-css">')})();
 </script>
 <style id="bmn-splash-glass">
 /* BMN Liquid Glass loader: same visual language as the app (clear glass tile, crimson/gold light, soft sheen) on the
@@ -12706,6 +12708,7 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <link rel="stylesheet" href="/bmn-glass-modes.css">
 <link rel="stylesheet" href="/bmn-glass/bmn-lgs.css">
 <script src="/bmn-glass/bmn-lgs-apply.js" defer></script>
+<script src="/bmn-glass/bmn-lgs-refract.js" defer></script>
 </body>
 </html>
 
