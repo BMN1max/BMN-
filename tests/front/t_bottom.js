@@ -47,7 +47,8 @@ async function state(p) {
     return { H, W: innerWidth, theme: document.documentElement.dataset.bmnTheme, view: document.getElementById('lgttStage').dataset.view, canvas: window.BMNFront && BMNFront.canvas(), html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor, lgttBg: getComputedStyle(document.getElementById('lgtt')).backgroundColor, surf, dockBottomGap: Math.round((H - d.bottom) * 10) / 10, dockH: Math.round(d.height), lgttBottom: Math.round(lg.bottom), gap: window.__bmnFrontGap || 0, extra: window.__bmnExtra || 0, gsTop: gs ? Math.round(gs.getBoundingClientRect().top) : null };
   });
 }
-const PAGES = ['discover', 'profile', 'spotlight'];
+/* 'discover' (the dock's Friends button) is now the full-bleed Friends video feed like For You, so it has no page surface band; the feed itself is covered by t_friends_feed.js and t_feed_fit.js */
+const PAGES = ['profile', 'spotlight'];
 
 async function runIphoneStandalone(theme) {
   const u = await newUser(U.A, { settle: 3200, theme, scheme: theme, ctx: ctxOpts(), init: standaloneInit });

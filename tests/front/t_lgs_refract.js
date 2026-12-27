@@ -52,14 +52,16 @@ const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
   console.log('INFO maths', JSON.stringify(m));
   /* ---------- (2) wiring ---------- */
   const st = await p.evaluate(() => ({ s: BMNLGSRefract.status(), a: document.documentElement.getAttribute('data-bmn-lgs-refract'), n: document.querySelectorAll('canvas.bmn-lgs-rf').length }));
-  check(T + 'RF2: refraction is running on the feed with canvases for the glass over the video', st.s.on && st.s.hosts >= 6 && st.n === st.s.hosts && st.a === 'on', JSON.stringify(st));
+  check(T + 'RF2: refraction is running on the feed with canvases for the glass over the video', st.s.on && st.s.hosts >= 3 && st.n === st.s.hosts && st.a === 'on', JSON.stringify(st));
   const wire = await p.evaluate(() => {
     const cs = [...document.querySelectorAll('canvas.bmn-lgs-rf')], bad = [];
     cs.forEach(c => { let v = c.previousElementSibling; while (v && v.tagName === 'CANVAS') v = v.previousElementSibling; const h = c.__it && c.__it.node; if (!h || !h.classList.contains('lg-glass')) bad.push('no-host'); if (!v || v.tagName !== 'VIDEO') bad.push('not-after-video'); const st = getComputedStyle(c); if (st.pointerEvents !== 'none') bad.push('pe'); if (c.getAttribute('aria-hidden') !== 'true') bad.push('aria');
     });
     return { n: cs.length, bad: [...new Set(bad)] };
   });
-  check(T + 'RF3: every canvas sits right after the <video> (under the shade layers), belongs to a glass piece, ignores touches and is hidden from screen readers (live canvases are tainted by the cross-origin video: pixels are checked from screenshots instead)', wire.n >= 6 && wire.bad.length === 0, JSON.stringify(wire));
+  { const rail = await p.evaluate(() => [...document.querySelectorAll('canvas.bmn-lgs-rf')].filter(c => { const n = c.__it && c.__it.node; return n && n.closest('.lgtt-act-btn,.lgtt-side .lgtt-btn'); }).length);
+    check(T + 'RF2b: the like / comment / save / share / sound icons are plain icons and never get a bent-picture ring', rail === 0, String(rail)); }
+  check(T + 'RF3: every canvas sits right after the <video> (under the shade layers), belongs to a glass piece, ignores touches and is hidden from screen readers (live canvases are tainted by the cross-origin video: pixels are checked from screenshots instead)', wire.n >= 3 && wire.bad.length === 0, JSON.stringify(wire));
   const cost = await p.evaluate(async () => { await new Promise(r => setTimeout(r, 1500)); return BMNLGSRefract.status(); });
   console.log('INFO frame cost last', cost.lastMs.toFixed(1) + 'ms for', cost.drawn, 'pieces (Chromium software canvas, NOT an iPhone)');
   check(T + 'RF4: a frame of all pieces costs < 20 ms here (self-protection switches it off above 14 ms average)', cost.lastMs < 20, String(cost.lastMs));
@@ -84,11 +86,12 @@ const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
     return { strong, rim: +(rim / rimN).toFixed(2), mid: +(mid / Math.max(1, midN)).toFixed(2), away: +(away / awayN).toFixed(2) };
   }, [on.toString('base64'), off.toString('base64'), rects]);
   console.log('INFO pixel diff on vs off', JSON.stringify(diff));
-  check(T + 'RF6: pixels change at the glass rims (refraction visible), not in the middle of the glass and not away from it', diff.strong >= 40 && diff.rim > 0.2 && diff.away < 0.6 && diff.mid < 0.8, JSON.stringify(diff));
+  /* rim threshold 0.2 -> 0.12: the small rail icons (high rim share) are deliberately no longer refraction hosts, so the average over the remaining, larger glass pieces is lower; strong>=40 is unchanged */
+  check(T + 'RF6: pixels change at the glass rims (refraction visible), not in the middle of the glass and not away from it', diff.strong >= 40 && diff.rim > 0.12 && diff.away < 0.6 && diff.mid < 0.8, JSON.stringify(diff));
   /* ---------- stop rules ---------- */
   await p.evaluate(() => { BMNLGSRefract.on(); }); await sleep(1500);
   const again = await p.evaluate(() => document.querySelectorAll('canvas.bmn-lgs-rf').length);
-  check(T + 'RF7: switching it on again brings the canvases back', again >= 6, String(again));
+  check(T + 'RF7: switching it on again brings the canvases back', again >= 3, String(again));
   await p.evaluate(() => document.documentElement.classList.add('bmn-fx-2')); await sleep(1500);
   const gov = await p.evaluate(() => ({ n: document.querySelectorAll('canvas.bmn-lgs-rf').length, a: document.documentElement.getAttribute('data-bmn-lgs-refract') }));
   check(T + 'RF8: performance governor level 2 removes them at once', gov.n === 0 && /governor/.test(gov.a), JSON.stringify(gov));
