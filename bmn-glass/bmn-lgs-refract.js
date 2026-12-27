@@ -41,7 +41,7 @@
     if (W.__bmnFlat || H.classList.contains('bmn-glass-flat')) return 'flat';
     if (!H.classList.contains('bmn-glass-on')) return 'no-engine';
     if (!ios && mode !== 'on' && mode !== 'debug') return 'not-ios';
-    if (ls(KEY) === 'off' || mode === 'off') return 'off';
+    if (ls(KEY) === 'off' || mode === 'off' || H.classList.contains('bmn-no-refract')) return 'off';
     if (ls(SKEY, undefined, true) === '1' && mode !== 'on') return 'too-slow';
     if (H.classList.contains('bmn-fx-1') || H.classList.contains('bmn-fx-2')) return 'governor';
     try { if (W.matchMedia('(prefers-reduced-transparency: reduce)').matches) return 'reduced-transparency'; } catch (_) { }
@@ -66,7 +66,7 @@
   function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 
   /* ---------- hosts ---------- */
-  var SKIP = '.lg-track__lens,.lg-mirror';
+  var SKIP = '.lg-track__lens,.lg-mirror,.lgtt-act-btn,.lgtt-side .lgtt-btn';   /* the like / comment / save / share / sound icons are plain icons, not glass: they must never get a bent-picture ring */
   function blurOf(cs) { var f = cs.backdropFilter || cs.webkitBackdropFilter || '', m = /blur\(([\d.]+)px\)/.exec(f); return m ? parseFloat(m[1]) : 0; }
   function opaque(e) { var c = getComputedStyle(e).backgroundColor, m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return false; var p = m[1].split(/[ ,\/]+/).filter(Boolean); return p.length < 4 ? true : parseFloat(p[3]) >= 0.6; }
   function eligible(node) {
@@ -74,7 +74,8 @@
     var w = node.offsetWidth, h = node.offsetHeight; if (w < 24 || h < 24 || w > 460 || h > 160) return false;
     var cs = getComputedStyle(node); if (!node.parentNode) return false;
     if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < .05) return false;
-    if (blurOf(cs) > 6) return false;                                   /* Frosted / Tinted / sheets: heavy blur hides the bend, keep them as they are */
+    if (blurOf(cs) > 6) return false;
+    if (!blurOf(cs) && /rgba\([^)]*,\s*0\)$/.test(cs.backgroundColor || '') && (!cs.boxShadow || cs.boxShadow === 'none') && !node.classList.contains('lg-track__glass')) return false;   /* fully clear, no rim: nothing to bend */                                   /* Frosted / Tinted / sheets: heavy blur hides the bend, keep them as they are */
     var r = node.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false;
     /* the first thing directly behind the glass must be the feed video, otherwise (a sheet, an avatar, another page) there is nothing honest to bend */
     var grp = node.closest('#lgttDock,#lgttTabs,.lgtt-top-row,.bmn-gn'), cx = r.left + r.width / 2, cy = r.top + r.height / 2, l = D.elementsFromPoint(cx, cy), i, e;

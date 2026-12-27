@@ -167,3 +167,44 @@ html.bmn-glass-on body :is(#bmnMsg, #bmnBoard, #lgtt) .bmn-surface, html.bmn-gla
 
 /* Settings hub tiles keep a faint cool body on light pages */
 html.bmn-glass-on[data-bmn-theme="light"] body #lgtt .bs-tile-in:not(.lg-glass) { background: rgba(236,240,248,.72) !important; }
+
+/* ===== Settings lists are SOLID, classy panels (like the pop-up menu); only buttons, segmented controls and toggles are glass ===== */
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-card,
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-card.lgtt-glass {
+  background: linear-gradient(180deg, #1d1e25 0%, #15161b 100%) !important; background-color: #17181d !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 1px solid rgba(255,255,255,.06) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 10px 26px rgba(0,0,0,.34) !important;
+}
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-row {
+  background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: none !important; border-radius: 0 !important;
+}
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-row + .lgtt-set-row { box-shadow: inset 0 1px 0 rgba(255,255,255,.065) !important; }
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-card::before, html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-card::after,
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-row::before, html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-row::after { display: none !important; }
+/* hub tiles and the small "Saved to your account" label are plain too */
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .bs-tile-in:not(.lg-glass),
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .bs-tile {
+  background: linear-gradient(180deg, #1d1e25 0%, #15161b 100%) !important; background-color: #17181d !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 1px solid rgba(255,255,255,.06) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 8px 20px rgba(0,0,0,.30) !important;
+}
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .bs-tag, html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-txt em {
+  background: rgba(255,255,255,.07) !important; box-shadow: none !important; border: 0 !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: rgba(235,238,245,.62) !important;
+}
+/* light pages: warm white panel with a hairline and a soft shadow */
+html.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgttSettings .lgtt-set-card,
+html.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgttSettings .lgtt-set-card.lgtt-glass,
+html.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgttSettings .bs-tile-in:not(.lg-glass),
+html.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgttSettings .bs-tile {
+  background: linear-gradient(180deg, #ffffff 0%, #f6f7fa 100%) !important; background-color: #fbfbfd !important;
+  border: 1px solid rgba(20,28,44,.07) !important; box-shadow: inset 0 1px 0 #fff, 0 8px 22px rgba(30,40,60,.10) !important;
+}
+html.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgttSettings .lgtt-set-row + .lgtt-set-row { box-shadow: inset 0 1px 0 rgba(20,28,44,.08) !important; }
+html.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgttSettings .bs-tag, html.bmn-glass-on.bmn-glass-on[data-bmn-theme="light"] body #lgttSettings .lgtt-set-txt em {
+  background: rgba(20,28,44,.06) !important; color: rgba(30,40,60,.62) !important;
+}
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-row { border: 0 !important; }
+html.bmn-glass-on.bmn-glass-on body #lgttSettings .lgtt-set-row + .lgtt-set-row { box-shadow: inset 0 1px 0 rgba(255,255,255,.055) !important; }
