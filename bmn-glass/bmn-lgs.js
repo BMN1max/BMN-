@@ -17,7 +17,7 @@
   var DEF = { thickness: 20, index: 1.4, distance: 0.03 /* studio default is 0.05; UI text sits behind small glass, so a gentler bend */, dispersion: 7,
     fresnelRange: 30, fresnelHardness: 0.2, fresnelFactor: 0.2,
     glareRange: 30, glareHardness: 0.2, glareConvergence: 0.5, glareOpposite: 0.8, glareFactor: 0.9, glareAngle: 0,
-    darkWidth: 0.7, darkFactor: 0.3, darkRange: 0.75, darkFade: 0.67,
+    darkWidth: 0.7, darkFactor: 0, darkRange: 0.75, darkFade: 0.67,
     rimScale: 3.4 /* hairline: the studio rim band (~6 px on a 100 px shape) is squeezed by this factor so it reads as ~0.7 CSS px, like the real iPhone */, nl: 0.5 /* |normal| of the original = 1414 / canvas height in DEVICE pixels: ~0.6 on a phone (2200+ px tall), 1.5 on a 940 px desktop canvas. The studio on an iPhone = thin, faint rim. */ };
   var PI = Math.PI;
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }

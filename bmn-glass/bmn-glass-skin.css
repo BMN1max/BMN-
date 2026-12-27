@@ -1,0 +1,169 @@
+/* bmn-glass-skin.css - ONE glass look for every control outside the For You feed (iPhone / iPad / desktop only; never loaded on Android).
+ *
+ * It is the same material as the floating dock on For You: a clear body, a hairline light rim (bright on the top-left and bottom-right
+ * like the studio rim), a soft shadow and, on floating pieces only, a light blur. No dark / black outline anywhere.
+ * White glass on light pages, dark glass on dark pages. Colours come only from the six tokens below, so one edit restyles everything.
+ *
+ * Blur is used ONLY where something moves under the piece (headers, docks, menus, sheets, popups). Buttons that sit on a plain page get the
+ * clear body + rim + shadow without blur (a blur over a flat colour changes nothing and costs frames).
+ * Delete this <link> (and the 2 lines in index.html) to go back to the previous look. */
+
+/* ---------- tokens ---------- */
+html.bmn-glass-on {
+  --sk-fill: rgba(255,255,255,.075);          /* body of a piece */
+  --sk-fill-2: rgba(255,255,255,.13);         /* pressed / selected */
+  --sk-rim: inset 0 0 0 .5px rgba(255,255,255,.20), inset .7px .9px 0 -.35px rgba(255,255,255,.62), inset -.7px -.9px 0 -.35px rgba(255,255,255,.34);
+  --sk-shadow: 0 8px 22px rgba(0,0,0,.30);
+  --sk-blur: blur(9px) saturate(1.55);
+  --sk-ink: #f5f6fa;
+  --sk-tint: rgba(94,140,255,.42);            /* selected / on, tinted glass */
+  --sk-tint-on: rgba(61,220,200,.46);
+}
+html.bmn-glass-on[data-bmn-theme="light"], html.bmn-glass-on #bmnMsg[data-bm-theme="light"], html.bmn-glass-on #bmnBoard[data-bd-theme="light"] {
+  --sk-fill: rgba(255,255,255,.46);
+  --sk-fill-2: rgba(255,255,255,.78);
+  --sk-rim: inset 0 0 0 .5px rgba(255,255,255,.95), inset .7px .9px 0 -.35px #fff, inset -.7px -.9px 0 -.35px rgba(255,255,255,.9);
+  --sk-shadow: 0 0 0 .5px rgba(70,86,125,.13), 0 8px 22px rgba(40,56,92,.15);
+  --sk-blur: blur(10px) saturate(1.7);
+  --sk-ink: #141824;
+  --sk-tint: rgba(37,99,235,.28);
+  --sk-tint-on: rgba(20,184,150,.42);
+}
+html.bmn-glass-on #bmnMsg[data-bm-theme="dark"], html.bmn-glass-on #bmnBoard[data-bd-theme="dark"] {
+  --sk-fill: rgba(255,255,255,.075); --sk-fill-2: rgba(255,255,255,.13);
+  --sk-rim: inset 0 0 0 .5px rgba(255,255,255,.20), inset .7px .9px 0 -.35px rgba(255,255,255,.62), inset -.7px -.9px 0 -.35px rgba(255,255,255,.34);
+  --sk-shadow: 0 8px 22px rgba(0,0,0,.30); --sk-blur: blur(9px) saturate(1.55); --sk-ink: #f5f6fa; --sk-tint: rgba(94,140,255,.42); --sk-tint-on: rgba(61,220,200,.46);
+}
+
+/* ---------- A. glass pieces that sit on a plain page: body + rim + shadow, no blur ---------- */
+html.bmn-glass-on body :is(
+  #bmnMsg .bmnn-act, #bmnMsg .bc-entry, #bmnMsg .bmn-ctl-rel, #bmnMsg .bm-chips, #bmnMsg .bm-btn, #bmnMsg .bm-act, #bmnMsg .bm-seg,
+  #bmnMsg .bm-field, #bmnMsg .bm-sw2, #bmnMsg .bm-circle:not(.lg-glass), #bmnMsg .bm-quick button, #bmnMsg .bm-chip2,
+  #bmnBoard .bd-ib, #bmnBoard .bd-btn, #bmnBoard .bd-me, #bmnBoard .bd-chip, #bmnBoard .bd-sheet-btn,
+  #lgtt .bp-primary, #lgtt .bp-secondary, #lgtt .bp-shop, #lgtt .bp-cover-edit, #lgtt .bs-id-edit > span, #lgtt .bs-tile-in,
+  #lgtt .lgtt-opts, #lgtt .lgtt-switch, #lgtt .lgtt-kw span, #lgtt .lgtt-kw-add input,
+  #lgttSettings .lgtt-btn.lgtt-pill, #lgttSettings .lgtt-btn.lgtt-round
+):not(.lg-glass) {
+  background: var(--sk-fill) !important; background-image: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  border: 0 !important; box-shadow: var(--sk-rim), var(--sk-shadow) !important;
+  color: var(--sk-ink);
+}
+html.bmn-glass-on body :is(#bmnMsg .bmn-ctl-ov, #bmnBoard .bmn-ctl-ov, #lgtt .bp-primary, #lgtt .bp-secondary, #lgtt .bp-shop, #lgtt .lgtt-switch, #lgttSettings .bmn-ctl-ov):not(.lg-glass)::before,
+html.bmn-glass-on body :is(#bmnMsg .bmn-ctl-ov, #bmnBoard .bmn-ctl-ov, #lgtt .bp-primary, #lgtt .bp-secondary, #lgtt .bp-shop, #lgttSettings .bmn-ctl-ov):not(.lg-glass)::after { display: none !important; }
+html.bmn-glass-on body #lgtt .lgtt-set-row .lgtt-opts, html.bmn-glass-on body #lgtt .lgtt-set-row .lgtt-switch { box-shadow: var(--sk-rim), 0 3px 9px rgba(0,0,0,.14) !important; }
+
+/* selected segment / chip = tinted glass */
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body :is(#bmnMsg .bm-chip.on, #bmnMsg .bm-seg button.on, #bmnMsg .bm-seg .on, #lgtt .lgtt-opts button.on, #bmnBoard .bd-tabs button.on) {
+  background: var(--sk-tint) !important; background-image: none !important; color: var(--sk-ink) !important;
+  box-shadow: var(--sk-rim) !important; border: 0 !important;
+}
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnBoard .bd-tabs button.on::after { display: none !important; }
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnBoard .bd-tabs button.on { border-radius: 999px; margin: 5px 6px; min-height: 34px; padding: 5px 4px; }
+html.bmn-glass-on body #bmnBoard .bd-tabs { border-bottom: 0 !important; padding: 0 4px; }
+
+/* toggle: clear track, glass thumb; on = tinted track */
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #lgtt .lgtt-switch { background: var(--sk-fill) !important; }
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #lgtt .lgtt-switch[aria-checked="true"] { background: var(--sk-tint-on) !important; }
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #lgtt .lgtt-switch::after, html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #lgtt .lgtt-switch.bmn-ctl-ov::after { display: block !important; background: rgba(255,255,255,.92) !important; box-shadow: inset 0 0 0 .5px #fff, 0 3px 8px rgba(0,0,0,.28) !important; }
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnMsg .bm-sw2 { background: var(--sk-fill) !important; }
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnMsg .bm-sw2[aria-checked="true"] { background: var(--sk-tint-on) !important; }
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnMsg .bm-sw2::after { background: rgba(255,255,255,.92) !important; box-shadow: inset 0 0 0 .5px #fff, 0 3px 8px rgba(0,0,0,.28) !important; }
+
+/* primary / accent buttons keep their colour but become tinted glass (no solid slab) */
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body :is(#bmnBoard .bd-fab, #bmnBoard .bd-btn.primary, #bmnBoard .bd-btn.pri, #lgtt .lgtt-btn.lgtt-primary:not(.lg-glass), #lgtt .bp-primary.lgtt-primary) {
+  background: linear-gradient(160deg, rgba(120,160,255,.62), rgba(80,80,230,.50)) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.6) !important; backdrop-filter: blur(8px) saturate(1.6) !important;
+  box-shadow: var(--sk-rim), 0 10px 24px rgba(60,80,220,.32) !important; color: #fff !important;
+}
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnBoard .bd-fab { width: 56px; height: 56px; }
+
+/* ---------- B. floating pieces over moving content: body + rim + shadow + blur ---------- */
+html.bmn-glass-on body :is(
+  #bmnMsg .bm-ctx-menu, #bmnMsg .bm-ctx-react, #bmnMsg .bm-sheetbox, #bmnMsg .bm-lightbar,
+  #bmnBoard .bd-nav, #bmnBoard .bd-pill, #bmnBoard .bd-sheet, #bmnBoard .bd-menu,
+  #lgtt .lgtt-menu, #lgtt .lgtt-modal-card, #lgtt aside.lgtt-sheet:not(.lg-glass)
+):not(.lg-glass) {
+  background: color-mix(in srgb, var(--sk-fill) 100%, transparent) !important; background-image: none !important;
+  -webkit-backdrop-filter: var(--sk-blur) !important; backdrop-filter: var(--sk-blur) !important;
+  border: 0 !important; box-shadow: var(--sk-rim), var(--sk-shadow) !important;
+}
+html.bmn-glass-on body :is(#bmnMsg .bm-ctx-menu, #bmnMsg .bm-ctx-react, #bmnBoard .bd-sheet, #bmnBoard .bd-menu, #lgtt .lgtt-menu, #lgtt .lgtt-modal-card, #lgtt aside.lgtt-sheet:not(.lg-glass), #bmnMsg .bm-sheetbox):not(.lg-glass) {
+  background: color-mix(in srgb, var(--sk-fill) 55%, rgba(20,22,30,.5)) !important;
+}
+html.bmn-glass-on[data-bmn-theme="light"] body :is(#bmnMsg .bm-ctx-menu, #bmnMsg .bm-ctx-react, #bmnBoard .bd-sheet, #bmnBoard .bd-menu, #lgtt .lgtt-menu, #lgtt .lgtt-modal-card, #lgtt aside.lgtt-sheet:not(.lg-glass), #bmnMsg .bm-sheetbox):not(.lg-glass) {
+  background: rgba(255,255,255,.66) !important;
+}
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body :is(#bmnMsg .bm-ctx-item, #lgtt .lgtt-menu button) { background: none !important; box-shadow: none !important; }
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body :is(#bmnMsg .bm-ctx-item:active, #lgtt .lgtt-menu button:active) { background: var(--sk-fill-2) !important; }
+
+/* Messages: context-menu reaction buttons and the long-press quick buttons */
+html.bmn-glass-on body #bmnMsg .bm-ctx-react button { background: none !important; box-shadow: none !important; }
+
+/* Board nav buttons: transparent, the active one is a tinted glass lens like the dock */
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnBoard .bd-nav button { background: none !important; box-shadow: none !important; }
+html.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnBoard .bd-nav button.on { background: var(--sk-tint) !important; box-shadow: var(--sk-rim) !important; border-radius: 26px; }
+html.bmn-glass-on body #bmnBoard .bd-nav { bottom: calc(var(--bd-safe-b) + 10px); }
+
+
+/* ---------- E. Settings toggles / tags (the engine's own switch) ---------- */
+html.bmn-glass-on.bmn-glass-on .lg-switch { --lg-track: var(--sk-fill); --lg-switch-on: rgba(48,209,150,.72); }
+html.bmn-glass-on.bmn-glass-on .lg-switch__track { box-shadow: var(--sk-rim) !important; }
+html.bmn-glass-on.bmn-glass-on .lg-switch__fill { background-color: rgba(48,209,150,.74) !important; box-shadow: var(--sk-rim) !important; background-image: none !important; }
+html.bmn-glass-on.bmn-glass-on .lg-switch__face { background: rgba(255,255,255,.94) !important; box-shadow: inset 0 0 0 .5px #fff, 0 3px 8px rgba(0,0,0,.24) !important; }
+html.bmn-glass-on.bmn-glass-on body #lgtt .bs-tag, html.bmn-glass-on.bmn-glass-on body #lgtt .lgtt-set-txt em {
+  background: var(--sk-fill) !important; color: var(--sk-ink) !important; border: 0 !important; box-shadow: var(--sk-rim) !important; border-radius: 999px;
+}
+
+/* ---------- C. Board full screen: header + tabs float over the timeline with a progressive blur, no solid band ---------- */
+html.bmn-glass-on body #bmnBoard { --bd-top-h: calc(var(--bd-safe-t) + 54px); --bd-tabs-h: 46px; }
+html.bmn-glass-on body #bmnBoard .bd-top { position: absolute; top: 0; left: 0; right: 0; background: none !important; z-index: 6; padding-top: calc(var(--bd-safe-t) + 2px); }
+html.bmn-glass-on body #bmnBoard .bd-tabs { position: absolute; top: var(--bd-top-h); left: 10px; right: 10px; z-index: 6; border-radius: 999px; background: var(--sk-fill) !important; -webkit-backdrop-filter: var(--sk-blur); backdrop-filter: var(--sk-blur); box-shadow: var(--sk-rim), var(--sk-shadow); }
+html.bmn-glass-on body #bmnBoard::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--bd-top-h) + 14px); z-index: 5; pointer-events: none;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--bd-bg) 70%, transparent), transparent);
+}
+html.bmn-glass-on body #bmnBoard .bd-scroll { position: absolute; inset: 0; padding-top: calc(var(--bd-top-h) + var(--bd-tabs-h) + 10px); }
+
+/* ---------- D. Profile: top buttons are glass; scrolling blurs the area under the status bar progressively ---------- */
+html.bmn-glass-on body #lgtt #lgttProfBar .lgtt-btn.lgtt-round {
+  background: var(--sk-fill) !important; background-image: none !important;
+  -webkit-backdrop-filter: var(--sk-blur) !important; backdrop-filter: var(--sk-blur) !important;
+  box-shadow: var(--sk-rim), var(--sk-shadow) !important; border: 0 !important;
+}
+html.bmn-glass-on[data-bmn-theme="light"] body #lgtt #lgttProfBar .lgtt-btn.lgtt-round:not(.lg-glass) { background: rgba(255,255,255,.55) !important; }
+html.bmn-glass-on body #lgtt #lgttProfScroll #lgttProfBar::before {
+  bottom: -26px; border-radius: 0 !important; box-shadow: none !important;
+  background: linear-gradient(180deg, rgba(8,10,20,.30), rgba(8,10,20,0)) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.4) !important; backdrop-filter: blur(16px) saturate(1.4) !important;
+  -webkit-mask-image: linear-gradient(#000 52%, transparent) !important; mask-image: linear-gradient(#000 52%, transparent) !important;
+}
+html.bmn-glass-on[data-bmn-theme="light"] body #lgtt #lgttProfScroll #lgttProfBar::before { background: linear-gradient(180deg, rgba(255,255,255,.46), rgba(255,255,255,0)) !important; }
+html.bmn-glass-on body #lgtt #lgttProfScroll #lgttProfBar { overflow: visible; }
+
+
+/* Profile action buttons (Edit profile / Share profile / Shop / Follow): these have long, high-specificity rules in bmn-front.css, so the skin repeats the chain */
+html.bmn-glass-on.bmn-glass-on body #lgtt #lgttProfHead.bp-head .bp-actions > :is(.bp-primary, .bp-secondary, .bp-shop):not(.lgtt-primary) {
+  background: var(--sk-fill) !important; background-image: none !important; color: var(--sk-ink) !important; border: 0 !important;
+  box-shadow: var(--sk-rim), var(--sk-shadow) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html.bmn-glass-on.bmn-glass-on body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-shop:not(.lgtt-primary) { background: color-mix(in srgb, var(--sk-fill) 100%, rgba(89,241,230,.16)) !important; }
+html.bmn-glass-on.bmn-glass-on body #lgtt #lgttProfHead.bp-head .bp-actions > .bp-primary.lgtt-primary {
+  background: linear-gradient(160deg, rgba(255,110,130,.66), rgba(214,31,61,.52)) !important; color: #fff !important; border: 0 !important;
+  box-shadow: var(--sk-rim), 0 10px 24px rgba(214,31,61,.30) !important; -webkit-backdrop-filter: blur(8px) saturate(1.6) !important; backdrop-filter: blur(8px) saturate(1.6) !important;
+}
+html.bmn-glass-on.bmn-glass-on body #lgtt #lgttProfHead.bp-head .bp-actions > :is(.bp-primary, .bp-secondary, .bp-shop) .lgtt-ico { color: currentColor !important; }
+
+/* Messages inbox shortcuts (Requests / Notifications / Broadcast...): their rule has two ids, so the skin repeats the chain */
+html.bmn-glass-on.bmn-glass-on body #bmnMsg.bm-v2 #bmListScroll > :is(.bmnn-act, .bc-entry):not(.lg-glass) {
+  background: var(--sk-fill) !important; background-image: none !important; border: 0 !important; color: var(--sk-ink);
+  box-shadow: var(--sk-rim), var(--sk-shadow) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+
+/* never an outline or a dark ring on any glass piece */
+html.bmn-glass-on body :is(#bmnMsg, #bmnBoard, #lgtt) .bmn-surface, html.bmn-glass-on body :is(#bmnMsg, #bmnBoard, #lgtt) .lg-glass { outline: 0 !important; }
+
+/* Settings hub tiles keep a faint cool body on light pages */
+html.bmn-glass-on[data-bmn-theme="light"] body #lgtt .bs-tile-in:not(.lg-glass) { background: rgba(236,240,248,.72) !important; }

@@ -28,7 +28,7 @@
   var mode = ''; try { var m = /[?&]lgsrefract=(on|off|debug)/.exec(location.search); if (m) { mode = m[1]; ls(KEY, m[1] === 'off' ? 'off' : null); } } catch (_) { }
   var ios = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
   var state = { on: false, why: 'init', hosts: 0, drawn: 0, frames: 0, ms: 0, fps: 0, video: false };
-  var hosts = [], map = new WeakMap(), scanT = 0, vcb = 0, raf = 0, rvfcVid = null, lastDraw = 0, slow = 0, costN = 0, costSum = 0, activeVid = null, running = false;
+  var busy = false, hosts = [], map = new WeakMap(), scanT = 0, vcb = 0, raf = 0, rvfcVid = null, lastDraw = 0, slow = 0, costN = 0, costSum = 0, activeVid = null, running = false;
   /* the studio bend is tuned for ~100 px shapes; on 36-56 px UI pieces it would sample from the far side of the piece. Real iOS bends the picture by about a quarter of the piece's short side. */
   var BEND_CAP = 0.24;
   var DPR = Math.min(2, Math.max(1, W.devicePixelRatio || 1));
@@ -189,7 +189,7 @@
   /* ---------- scheduling ---------- */
   function tick(now) {
     vcb = 0; raf = 0; if (!running) return;
-    if (!lastDraw || now - lastDraw >= 33) { lastDraw = now || performance.now(); frame(); }
+    if (!busy && (!lastDraw || now - lastDraw >= 40)) { lastDraw = now || performance.now(); frame(); }
     schedule();
   }
   function schedule() {
@@ -218,7 +218,12 @@
     D.addEventListener('visibilitychange', function () { later(50); });
     W.addEventListener('resize', function () { geoCache = {}; geoKeys = []; later(120); }); W.addEventListener('orientationchange', function () { later(300); });
     D.addEventListener('play', function () { later(80); }, true); D.addEventListener('loadeddata', function () { later(80); }, true); D.addEventListener('pause', function () { later(80); }, true);
-    setInterval(function () { if (!D.hidden) scan(); }, 900);                   /* feed swipes change the active video without a DOM event we can rely on */
+    /* a finger on the screen (swipe between videos, scroll) gets every frame: the ring is not repainted until it lifts */
+    var busyT = 0, hold = function () { busy = true; clearTimeout(busyT); }, rel = function () { clearTimeout(busyT); busyT = setTimeout(function () { busy = false; lastDraw = 0; }, 220); };
+    D.addEventListener('touchstart', hold, { passive: true, capture: true }); D.addEventListener('touchmove', hold, { passive: true, capture: true });
+    D.addEventListener('touchend', rel, { passive: true, capture: true }); D.addEventListener('touchcancel', rel, { passive: true, capture: true });
+    D.addEventListener('scroll', function () { hold(); rel(); }, { passive: true, capture: true });
+    setInterval(function () { if (!D.hidden && !busy) scan(); }, 900);                   /* feed swipes change the active video without a DOM event we can rely on */
     W.addEventListener('bmn-perf-level', function () { later(30); });
     scan();
     if (debug) { var bd = D.createElement('div'); bd.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:2147483647;font:10px/1.3 monospace;color:#0f0;background:#000a;padding:3px 5px;border-radius:4px;pointer-events:none'; D.body.appendChild(bd); setInterval(function () { bd.textContent = 'lgsrefract ' + state.why + ' hosts ' + state.hosts + ' drawn ' + state.drawn + ' ' + state.ms.toFixed(1) + 'ms'; }, 500); }
