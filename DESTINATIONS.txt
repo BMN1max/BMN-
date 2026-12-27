@@ -1,5 +1,15 @@
-Upload each file to the SAME path in the repo BMN1max/BMN-  (after Delivery 8 and 9)
-MODIFIED  bmn-glass/bmn-lgs.js
-MODIFIED  bmn-glass/bmn-lgs-apply.js
-MODIFIED  bmn-glass/bmn-lgs.css
-MODIFIED  version.json
+BMN Delivery 12 - where each file goes in the GitHub repo (upload only these)
+
+MODIFIED  index.html                              -> index.html
+MODIFIED  sw.js                                   -> sw.js
+MODIFIED  version.json                            -> version.json
+MODIFIED  bmn-messaging.js                        -> bmn-messaging.js
+NEW       bmn-glass/bmn-glass-skin.css            -> bmn-glass/bmn-glass-skin.css
+MODIFIED  bmn-glass/bmn-lgs.js                    -> bmn-glass/bmn-lgs.js
+MODIFIED  bmn-glass/bmn-lgs-apply.js              -> bmn-glass/bmn-lgs-apply.js
+MODIFIED  bmn-glass/bmn-lgs-refract.js            -> bmn-glass/bmn-lgs-refract.js
+NEW       tests/front/t_glass_skin.js             -> tests/front/t_glass_skin.js     (test only)
+MODIFIED  tests/front/t_camera_modes.js           -> tests/front/t_camera_modes.js   (test only)
+MODIFIED  tests/front/t_msg_actions.js            -> tests/front/t_msg_actions.js    (test only)
+
+No database change. No environment-variable change. Nothing else needs uploading.

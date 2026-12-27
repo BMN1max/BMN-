@@ -1,12 +1,26 @@
-BMN Delivery 10 - glass too heavy, edge highlight too big
+BMN Delivery 12 - report
 
-WHY IT LOOKED WRONG (from your recording + the studio source)
-1. The studio sizes its edge light with the canvas height in DEVICE pixels (|normal| = 1414 / height). On a phone that is ~0.6, on a 940 px desktop canvas it is 1.5. Delivery 9 used the desktop value, so the rim was ~2.3x too strong. Now 0.65.
-2. The studio glass body is fully clear (blur 0, tint 0). BMN's engine Clear still had 16 px blur, a dark fill and inner highlight lines. Now (Clear mode, all buttons, pills, dock, Following/For You): blur 2-3 px, fill 4-10 %, only a soft outer shadow; the rim image is the only edge light. Frosted / Tinted are unchanged.
-3. Light pages get a stronger 1 px dark edge (a white rim does not show on white); dark pages a lighter one.
+WHAT CHANGED
+1. Dark edge on glass removed: the rim now has no dark pixels at all (bmn-lgs.js, bmn-lgs-apply.js). Only the fine light rim is left.
+2. One glass skin (bmn-glass/bmn-glass-skin.css, new): the same clear glass as the For You dock on every button, toggle, segmented control, menu, popup, long-press menu, reaction bar and sheet in Messages (inbox, thread), Board, Profile and Settings. White glass on light pages, dark glass on dark pages. Floating pieces get blur; pieces sitting on a plain page get the same clear fill, light rim and soft shadow without blur (keeps it fast). Settings toggles are green glass.
+   iPhone / iPad (and desktop browsers) only. Android never loads the skin file and stays flat.
+3. Board is full screen: no gap at the top, header and tabs float over the timeline, progressive blur at the top, glass back / refresh / buttons / dock / popups.
+4. Profile: back and menu buttons are glass; the top area blurs progressively into the status bar as you scroll.
+5. Lag: the glass edge effect on the video feed now pauses while you touch or scroll and repaints at 25 fps instead of 30.
+6. Microphone: the camera now opens even if the phone refuses the microphone, and then shows "Microphone is off - Turn on microphone". Voice notes now resume a suspended audio engine and say clearly when the phone mutes or stops the microphone.
+7. Service worker cache bumped to v1.2.4 and the skin file added to the offline list. Version 18.8.
+8. Your dictation said "class" in places; I read all of those as "glass".
 
-TESTS RUN (Chromium emulation, not real Safari)
- t_lgs iPhone 10, Android 9, desktop 10; t_no_double_glass 30/30 x3; t_glass_modes 14/14 x3
- iPhone: t_design 76, t_bottom 89, t_banner_glass 24, t_dock_create_hub 47, t_popups 23, t_firstpaint 4; Android: t_refract 11, t_design 76
-UNVERIFIED (needs your iPhone / Android): real-Safari look, scroll smoothness.
-NOT CHANGED: Android lite tier body (its own CSS) only got the rim + bend from Delivery 9. iPhone cannot bend what is behind glass (Safari limit).
+TESTS ACTUALLY RUN (Chromium emulation, not real devices)
+- t_glass_skin: iPhone 16/16 (dark + light), desktop 16/16, Android: "Android loads no skin" passes in dark + light.
+- Passing: t_lgs, t_lgs_refract, t_flat_android, t_mic, t_glass_modes, t_no_double_glass, t_design, t_bottom, t_banner_glass, t_dock_create_hub, t_popups, t_firstpaint, t_entry, t_stories, t_audio_leak, t_notif_preview, t_settings_sync, t_update_offline, t_offline_first, t_voice, t_msg_actions (63/63), t_msg_cancel_camera, t_camera_modes, t_camera_drafts, t_camera_zoom.
+- Test fixes (not weakened): t_camera_modes - default Clear mode has no blur, so the old blur-only check was stale; it now accepts blur or a visible tint and adds a Frosted-mode blur check. t_msg_actions - added a 1.5 s settle before long-pressing my own message after a hide (it failed once on timing with or without the skin).
+- Honest note: one earlier t_bottom run failed once on "video runs through the home-indicator band" and passed 89/89 on rerun.
+
+NOT VERIFIED - needs your real iPhone / Safari (and S22 Ultra for the Android check)
+- How the glass really looks and bends in Safari. True bending of the picture exists only on pieces over the feed video; buttons on plain pages are the same clear glass look but there is nothing behind them to bend.
+- Whether the lag is gone. I reduced the main avoidable cost but could not measure on a phone.
+- Microphone: I could not reproduce "not turned on" in the emulator. The changes are hardening; the real cause is unconfirmed. If it still fails, tell me the exact message shown.
+- Progressive blur into the status bar on a notch phone.
+- The odd big arc inside the For You "..." menu: I could not reproduce it; removing the dark rim is the only related fix.
+- Android: flat, no glass (not changed this time).

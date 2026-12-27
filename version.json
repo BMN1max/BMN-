@@ -1,17 +1,19 @@
 {
-  "version": "18.7",
-  "released": "2026-12-26",
+  "version": "18.8",
+  "released": "2026-12-27",
   "name": "BMN Community",
   "notes": [
+    "Liquid Glass (iPhone / iPad): the dark edge around glass is gone — only a fine light rim remains.",
+    "Every button, toggle, segmented switch, menu, popup, sheet and long-press menu now uses the same clear glass as the For You dock: white glass on light pages, dark glass on dark pages (Messages, Board, Profile, Settings).",
+    "Board now fills the whole screen; its top bar, tabs, dock, buttons and popups are glass.",
+    "Profile: the back and menu buttons are glass, and the top area blurs smoothly into the status bar as you scroll.",
+    "Smoother scrolling on the video feed: glass edge effects pause while you touch or scroll.",
+    "Camera opens even if the microphone is refused and then offers 'Turn on microphone'; voice notes now explain when the phone has muted the microphone.",
     "Liquid Glass is now iPhone / iPad only. Android gets plain, solid, flat surfaces with no glass effects.",
     "iPhone: the picture behind glass is now really bent at the glass edge (refraction) on every glass piece that sits over the playing video.",
     "Liquid Glass edge light is now a hairline (about 1px, very faint) like the real iPhone.",
     "Liquid Glass: thinner edge light (sized like the reference on a phone) and a clear glass body (no heavy fill or blur, soft outer shadow only).",
     "Liquid Glass now uses the exact rim light of the Liquid Glass Studio reference (fresnel, glare, dark edge) on every glass piece, and on Android/desktop Chrome the exact bevel bend with its colour split.",
-    "BMN now saves itself for offline use on bmn.us.mw; if it has not been saved yet you see a BMN page instead of a browser error.",
-    "The Following / For You switch no longer shows a doubled outline in any Liquid Glass mode.",
-    "BMN now lives at bmn.us.mw; the old address forwards there and Google sign-in comes back to the same app.",
-    "A plain, social-style Log in / Sign in screen with a clear Continue with Google button.",
-    "New Settings option: Liquid Glass Clear, Frosted or Tinted (Clear is the default)."
+    "BMN now saves itself for offline use on bmn.us.mw; if it has not been saved yet you see a BMN page instead of a browser error."
   ]
 }

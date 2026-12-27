@@ -1257,9 +1257,11 @@
     rec.onstop = vnDone;
     rec.start(250);
     R.form.classList.add('vn-rec'); R.vnbar.hidden = false; R.vntime.textContent = '0:00'; note(''); haptic('tap');
+    /* the phone can hand back a microphone that is switched on but muted (another app or a call holds it): say so instead of recording silence */
+    try { var at = st.getAudioTracks && st.getAudioTracks()[0]; if (at) { at.addEventListener('mute', function () { if (VN.rec === rec) note('The microphone is muted by the phone. Close other apps that use it, then try again.', true); }); at.addEventListener('unmute', function () { if (VN.rec === rec) note(''); }); at.addEventListener('ended', function () { if (VN.rec === rec) { note('The microphone stopped. Tap the mic to record again.', true); vnStop(false); } }); } } catch (_) {}
     VN.tick = setInterval(function () { var sec = (Date.now() - VN.t0) / 1000; R.vntime.textContent = fmtDur(sec); if (sec >= 180) vnStop(true); }, 250);
     try { /* live level bars */
-      var AC = window.AudioContext || window.webkitAudioContext; VN.ac = new AC(); var src = VN.ac.createMediaStreamSource(st); VN.an = VN.ac.createAnalyser(); VN.an.fftSize = 64; src.connect(VN.an);
+      var AC = window.AudioContext || window.webkitAudioContext; VN.ac = new AC(); try { if (VN.ac.state === 'suspended' && VN.ac.resume) VN.ac.resume(); } catch (_) {} var src = VN.ac.createMediaStreamSource(st); VN.an = VN.ac.createAnalyser(); VN.an.fftSize = 64; src.connect(VN.an);
       var data = new Uint8Array(VN.an.frequencyBinCount); R.vnlv.innerHTML = new Array(28 + 1).join('<b></b>'); var bars = R.vnlv.children, n = 0;
       (function loop() { VN.raf = requestAnimationFrame(loop); if (++n % 3) return; VN.an.getByteFrequencyData(data); var lvl = 0, i; for (i = 0; i < data.length; i++) lvl += data[i]; lvl = Math.min(1, lvl / data.length / 110);
         for (i = 0; i < bars.length - 1; i++) bars[i].style.height = bars[i + 1].style.height || '4px'; bars[bars.length - 1].style.height = (4 + Math.round(lvl * 22)) + 'px'; })();

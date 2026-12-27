@@ -11255,7 +11255,7 @@ function openCamera(onFile,opts){
   async function getStream(){
     const v1={facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
     const tries=[{video:v1,audio:true},{video:{facingMode:{ideal:facing}},audio:true},{video:{facingMode:{ideal:facing}},audio:false}];
-    let last=null;for(const c of tries){try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){last=e;if(e&&e.name==='NotAllowedError'||e&&e.name==='SecurityError')break}}throw last}
+    let last=null;for(let k=0;k<tries.length;k++){const c=tries[k];try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){last=e;const no=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');/* camera allowed but microphone refused: open the camera without sound (the screen then offers 'Turn on microphone'); both refused: stop */if(no&&c.audio&&k<tries.length-1){k=tries.length-2;continue}if(no)break}}throw last}
   async function start(){
     stopStream();msg('');
     try{stream=await getStream()}catch(e){
@@ -12707,6 +12707,7 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <script src="/bmn-discover.js" defer></script>
 <link rel="stylesheet" href="/bmn-glass-modes.css">
 <link rel="stylesheet" href="/bmn-glass/bmn-lgs.css">
+<script>/* one glass look for every control outside the feed; never on Android (flat tier) */if(!window.__bmnFlat)document.write('<link rel="stylesheet" href="/bmn-glass/bmn-glass-skin.css" id="bmn-glass-skin">')</script>
 <script src="/bmn-glass/bmn-lgs-apply.js" defer></script>
 <script src="/bmn-glass/bmn-lgs-refract.js" defer></script>
 </body>
