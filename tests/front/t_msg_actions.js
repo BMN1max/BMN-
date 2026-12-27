@@ -90,7 +90,7 @@ const inThread = (p, t) => p.evaluate(x => { const own = e => { const c = e.clon
     check(T + 'Hide for me removes a received message from the chat on this device only', !(await inThread(p, 'Let me know')) && recv && !recv.deleted_by_recipient);
 
     // ---- edit / unsend / delete my own ----
-    await openMenu(p, cdp, 'Sure, Friday works'); const mine = await menu(p);
+    await sleep(1500); /* let the thread finish re-laying out after the hidden message leaves, so the long-press lands on the bubble */ await openMenu(p, cdp, 'Sure, Friday works'); const mine = await menu(p);
     check(T + 'my own message offers Edit, Delete for me and Unsend for everyone', ['Edit', 'Delete for me', 'Unsend for everyone', 'Reply', 'Copy', 'Forward'].every(x => mine.includes(x)) && !mine.includes('Report'), JSON.stringify(mine));
     await pick(p, 'Edit'); await p.fill('#bmInput', 'Sure, Friday works for me'); await p.evaluate(() => document.getElementById('bmSend').click()); await sleep(1200);
     rows = await msgs();
