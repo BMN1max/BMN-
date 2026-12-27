@@ -73,7 +73,8 @@
 #bmnMsg .bm-chip { min-height: 32px; padding: 0 14px; border-radius: 16px; font-size: 14px; font-weight: 600; color: var(--bm-sub); }
 #bmnMsg .bm-chip.on { background: var(--bm-mine); color: #fff; }
 #bmnMsg .bm-rows { display: flex; flex-direction: column; }
-#bmnMsg .bm-sw { position: relative; overflow: hidden; }
+#bmnMsg .bm-sw { position: relative; overflow: hidden; touch-action: pan-y; }
+#bmnMsg .bm-sw * { touch-action: pan-y; }   /* vertical = scroll the list, horizontal = the row's own swipe (Pin / Mute / Archive / Delete) */
 #bmnMsg .bm-sw + .bm-sw::before { content: ""; position: absolute; top: 0; left: 82px; right: 0; height: 1px; background: var(--bm-line); z-index: 2; pointer-events: none; }
 #bmnMsg .bm-sw-l, #bmnMsg .bm-sw-r { position: absolute; top: 0; bottom: 0; display: flex; }
 #bmnMsg .bm-sw-l { left: 0; width: 88px; } #bmnMsg .bm-sw-r { right: 0; }
@@ -510,9 +511,9 @@ html body #bmnMsg .bm-quick button:active { background: var(--bm-glass) !importa
 /* ======================================================================
  * Touching a conversation to scroll the list must not shrink the row.
  * A global `button:active { transform: scale(.965) }` was catching the row (it is a <button>), so the row shrank and the page
- * colour showed as a light edge around it. Rows only change colour while pressed; they never change size.
+ * colour showed as a light edge around it. Rows only change colour while pressed; they never change size. (A row being swiped carries an inline translateX and is left alone so Pin / Mute / Archive / Delete can slide out.)
  * ====================================================================== */
-html body #bmnMsg .bm-row, html body #bmnMsg .bm-row:active, html body #bmnMsg .bm-row:focus-visible,
+html body #bmnMsg .bm-row:not([style*="translateX"]), html body #bmnMsg .bm-row:not([style*="translateX"]):active, html body #bmnMsg .bm-row:not([style*="translateX"]):focus-visible,
 html body #bmnMsg .bm-rows > *, html body #bmnMsg .bm-rows > *:active { transform: none !important; scale: none !important; translate: none !important; }
 
 /* sheet / menu open: above the floating dock, and the dock ignores touches (fixes: New message -> Cancel opened the camera through the dock) */

@@ -1248,7 +1248,10 @@
     if (R.form.classList.contains('locked')) { note(R.lock.textContent, true); return; }
     if (navigator.onLine === false) { note('You are offline. Reconnect to send voice messages.', true); return; }
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { note('This browser cannot record audio. Update your browser, or try Safari / Chrome.', true); return; }
-    var st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    /* iPhone: other playing audio / video can make the microphone fail with a "busy" error, so pause them first and ask for the plainest microphone, then the tuned one */
+    try { document.querySelectorAll('video,audio').forEach(function (m) { if (!m.srcObject) { try { m.pause(); } catch (_) { } } }); } catch (_) { }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (_) { }
+    var st; try { try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e1) { if (e1 && /NotAllowed|Security|NotFound/i.test(e1.name || '')) throw e1; await new Promise(function (r) { setTimeout(r, 350); }); st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } }
     catch (e) { note(micWords(e), true); return; }
     var mime = vnPickMime(), rec;
     try { rec = new MediaRecorder(st, mime ? { mimeType: mime } : undefined); } catch (e2) { st.getTracks().forEach(function (t) { t.stop(); }); note('This device cannot record voice messages.', true); return; }

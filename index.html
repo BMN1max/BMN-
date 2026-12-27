@@ -6522,6 +6522,8 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
   .lgtt *, .lgtt *::before, .lgtt *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
+/* the old community tab strip (Series / Community / Following / For You) sits under the new app and flashed through while it loaded */
+body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-events:none!important}
 </style>
 
 <!-- =====================================================================
@@ -6637,6 +6639,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
             <div class="lgtt-tabs lgtt-glass" id="lgttTabs" role="tablist" aria-label="Feed">
               <i class="lgtt-tab-ind" aria-hidden="true"></i>
               <button type="button" role="tab" data-tab="following" aria-selected="false">Following</button>
+              <button type="button" role="tab" data-tab="friends" aria-selected="false">Friends</button>
               <button type="button" role="tab" data-tab="fyp" aria-selected="true" class="on">For You</button>
             </div>
             <button class="lgtt-btn lgtt-round lgtt-sm" type="button" data-act="goto-discover" aria-label="Search and discover"><svg class="lgtt-ico"><use href="#lgi-search"/></svg></button>
@@ -7017,7 +7020,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
      --------------------------------------------------------------- */
   const LS_KEY = 'lgtt:v1';
   const DEFAULTS = {
-    settings: { haptics: true, wobble: true, autoplay: true, sound: true, captions: true, dataSaver: false, reduceMotion: false, highContrast: false,
+    settings: { haptics: true, wobble: true, fitOriginal: true, refraction: true, autoplay: true, sound: true, captions: true, dataSaver: false, reduceMotion: false, highContrast: false,
                 private: false, suggest: true, activity: true, downloads: true, shopOnProfile: true, whoComment: 'everyone', whoMessage: 'friends', twoStep: false, loginAlerts: true,
                 textSize: 'default', boldText: false, glassMode: 'clear', uploadShrink: true,
                 notif: false, nLikes: true, nComments: true, nMentions: true, nReposts: true, nFollows: true, nMessages: true, nPreview: true, nSystem: true, language: 'English' },
@@ -7286,7 +7289,11 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
 
     const list = (m, b) => {
       let src = POSTS.filter(p => !S.notInterested[baseId(p.id)]);
-      if (m === 'following') src = src.filter(p => S.follows[p.u] || p.u === ME.id);
+      /* Following = videos from people I follow (not my own). Friends = people I follow who follow me back. */
+      const iFollow = id => !!(S.follows[id] || (window.bmnFollowing && window.bmnFollowing.has && window.bmnFollowing.has(id)));
+      const followsMe = id => !!(window.bmnFollowers && window.bmnFollowers.has && window.bmnFollowers.has(id));
+      if (m === 'following') src = src.filter(p => p.u !== ME.id && iFollow(p.u));
+      else if (m === 'friends') src = src.filter(p => p.u !== ME.id && iFollow(p.u) && followsMe(p.u));
       return src.map(p => Object.assign({}, p, { id: b ? p.id + '~' + b : p.id }));
     };
     const userOf = p => U[p.u] || { id: p.u, name: p.u, handle: p.u, hue: 200 };
@@ -7607,7 +7614,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     /* ---- build / modes / infinite scroll ---- */
     let settleT = 0;
     function build(m, startId) {
-      mode = m || mode; batch = 0; stopSpring();
+      mode = m || mode; batch = 0; stopSpring(); try { R.root.dataset.feedMode = mode; } catch (_) {}
       R.Track.innerHTML = ''; slides = []; posts = list(mode, 0);
       $$('#lgttTabs button', R.root).forEach(b => { const on = b.dataset.tab === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
       moveInd(R.Tabs);
@@ -7620,9 +7627,9 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         return;
       }
       if (!posts.length) {
-        const followingEmpty = mode === 'following';
-        const emptyTitle = followingEmpty ? 'Nothing here yet' : 'No videos yet';
-        const emptyText = followingEmpty ? 'Follow creators from For You to build your Following feed.' : 'Published videos from BMN Community will appear here when creators share them.';
+        const followingEmpty = mode === 'following' || mode === 'friends';
+        const emptyTitle = mode === 'friends' ? 'No friend videos yet' : followingEmpty ? 'Nothing here yet' : 'No videos yet';
+        const emptyText = mode === 'friends' ? 'Friends are people you follow who follow you back. Videos they post show up here.' : followingEmpty ? 'Follow creators from For You to build your Following feed.' : 'Published videos from BMN Community will appear here when creators share them.';
         const emptyAction = followingEmpty ? '<button type="button" class="lgtt-btn lgtt-pill lgtt-primary" data-act="tab" data-tab="fyp">Browse For You</button>' : '';
         const e = el('article', 'lgtt-slide is-empty', '<div class="lgtt-media"><div class="lgtt-scene k-aurora" style="--sa:#10142e;--sb:#2a2f66;--sc:#58aaff"><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i></div></div><div class="lgtt-empty" style="position:absolute;inset:0;z-index:3">' + ico(followingEmpty ? 'users' : 'play') + '<b>' + emptyTitle + '</b><span>' + emptyText + '</span>' + emptyAction + '</div>');
         e._post = null; slides = [e]; R.Track.appendChild(e); n = 1; idx = 0; pos = 0; layout(); activate(0, true); return;
@@ -8429,10 +8436,10 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
         { h: 'Motion & feel', rows: [T('haptics', 'vibrate', '#b18cff', '#58aaff', 'Haptic feedback', HAS_VIBRATE ? 'Short pulses on taps, double pulse on likes' : 'This browser has no Vibration API (iOS Safari) — a subtle visual pulse is used instead'), T('wobble', 'zap', '#59f1e6', '#58aaff', 'Glass wobble', 'Springy physical motion on glass panels'), T('reduceMotion', 'eyeoff', '#8a93b8', '#5a6290', 'Reduce motion', 'Calmer animations everywhere')] },
         { h: 'Text', rows: [O('textSize', 'type', '#ffd166', '#ff8a5c', 'Text size', 'Captions, comments, messages and bios', ['small', 'default', 'large']), T('boldText', 'type', '#b18cff', '#58aaff', 'Bold text', 'Heavier text in captions, comments and messages')] },
         { h: 'Liquid Glass', rows: [O('glassMode', 'sliders', '#59f1e6', '#58aaff', 'Glass style', 'Clear shows what is behind controls. Frosted blurs it. Tinted is darker and more solid. Alerts and sheets stay frosted.', ['clear', 'frosted', 'tinted'])] },
-        { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
+        { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('refraction', 'zap', '#59f1e6', '#58aaff', 'Glass refraction', 'Bends the video behind glass buttons. Turn off if your phone gets warm'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
         { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
-      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] }];
+      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('fitOriginal', 'play', '#3ddc84', '#59f1e6', 'Show videos in their own shape', 'Square and wide videos keep their shape instead of filling the whole screen'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] }];
       if (tab === 'data') return [
         { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
         { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
@@ -8637,7 +8644,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
       document.documentElement.classList.toggle('bmn-high-contrast', !!S.settings.highContrast);
       { const h = document.documentElement.classList, ts = S.settings.textSize;
         h.toggle('bmn-no-captions', S.settings.captions === false); h.toggle('bmn-bold-text', !!S.settings.boldText);
-        h.toggle('bmn-text-small', ts === 'small'); h.toggle('bmn-text-large', ts === 'large'); } R.root.classList.toggle('is-calm', calm()); R.root.classList.toggle('is-lite', !!S.settings.dataSaver);
+        h.toggle('bmn-text-small', ts === 'small'); h.toggle('bmn-text-large', ts === 'large'); h.toggle('bmn-no-refract', S.settings.refraction === false); h.toggle('bmn-fit-off', S.settings.fitOriginal === false); } R.root.classList.toggle('is-calm', calm()); R.root.classList.toggle('is-lite', !!S.settings.dataSaver);
       try { const want = !!S.settings.dataSaver; if (window.BMN_PERF && BMN_PERF.setMode && window.__bmnSaverApplied !== want) { const first = window.__bmnSaverApplied === undefined; window.__bmnSaverApplied = want; if (want) BMN_PERF.setMode('saver'); else if (!first && BMN_PERF.mode() === 'saver') BMN_PERF.setMode('auto'); } } catch (_) {}   /* the toggle now drives the performance governor (it used to change blur only) */
       $('use', R.Mute).setAttribute('href', '#lgi-' + (S.settings.sound ? 'vol' : 'mute')); R.Mute.setAttribute('aria-pressed', !S.settings.sound);
       Feed.muteChanged();
@@ -8819,6 +8826,7 @@ html:has(#bmnStudio.open) .lgtt-ambient i, html:has(#bmnStudio.open) .lgtt-scene
     profileId: () => Profile.id(),
     audioState: () => ({ active: Feed.activeVid(), blocked: Feed.isBlocked(), sound: !!S.settings.sound }),
     setView: (v, u) => Views.set(v, u),
+    setFeedMode: m => { Feed.build(m); try { R.root.dataset.feedMode = m; } catch (_) {} },
     openEdit: () => Edit.open(),
     openSettings: () => Settings.open(),
     getSetting: k => S.settings[k], setSetting: (k, v) => { S.settings[k] = v; save(); },   /* used by bmn-settings-sync.js */
@@ -9471,8 +9479,8 @@ const BI=()=>window.BMNRealInbox||{open(){},close(){},openChat(){}};
 function patchDock(){const dock=$('#lgttDock');if(!dock||dock.dataset.bmnFinalBound)return;dock.dataset.bmnFinalBound='1';dock.addEventListener('click',e=>{const b=e.target.closest('[data-dock]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const type=b.dataset.dock;
  if(type==='inbox'){if(!session()){if(window.requestCommunityAuth)window.requestCommunityAuth('inbox');return}setDock('inbox');BI().open();return}
  if(type==='profile'){if(!session()){if(window.requestCommunityAuth)window.requestCommunityAuth('profile');return}BI().close(true);setDock('profile');window.LGTT?.setView('profile');return}
- if(type==='feed'){BI().close(true);setDock('feed');window.LGTT?.setView('feed');return}
- if(type==='discover'){BI().close(true);setDock('discover');window.LGTT?.setView('discover');return}
+ if(type==='feed'){BI().close(true);window.LGTT?.setView('feed');try{const r=document.getElementById('lgtt');if(r&&r.dataset.feedMode==='friends')window.LGTT.setFeedMode('fyp')}catch(_){}setDock('feed');return}
+ if(type==='discover'){BI().close(true);window.LGTT?.setView('feed');window.LGTT?.setFeedMode&&window.LGTT.setFeedMode('friends');setDock('discover');return}
  if(type==='create'){if(!session()){if(window.requestCommunityAuth)window.requestCommunityAuth('create');return}if(typeof window.bmnOpenCamera==='function')window.bmnOpenCamera();else window.LGTT?.openCreate();return}},true)}
 function patchProfileMessage(){document.addEventListener('click',e=>{const b=e.target.closest('[data-act="message"],[data-act="profile-message"],#bmnProfileMessage');if(!b)return;e.preventDefault();e.stopImmediatePropagation();let id=b.dataset.u||b.dataset.userId||b.dataset.profileId||'';if(!session()){if(window.requestCommunityAuth)window.requestCommunityAuth('inbox');return}if(id==='bmn')id=session().id;setDock('inbox');BI().open();if(id)setTimeout(()=>BI().openChat(id),60)},true)}
 function boot(){patchDock();patchProfileMessage();}/* BMN Messaging: the inbox UI now lives in bmn-messaging.js; this module only keeps the dock + profile Message hooks */
@@ -11271,15 +11279,34 @@ function openCamera(onFile,opts){
   /* No audio track: say why and let the person turn the microphone on right here (no need to close the camera). Camera and microphone are
      separate permissions, so a camera that started without sound just means the microphone has not been allowed (yet). */
   function micOffNote(){msg('','<b>Microphone is off</b><br>Videos will have no sound until you turn it on.<br><button type="button" data-mic>Turn on microphone</button>')}
+  /* iPhone: the microphone can fail with a "not readable / abort" style error while the feed (or any other page audio) still holds the phone's audio.
+     So before asking again we pause every other player, hand the audio session to 'play-and-record', wait a moment, and try the
+     plain request first, then a request for the exact microphone the phone lists, then the plainest one. The real error name is shown so a report can say what the phone answered. */
+  async function micFreeUp(){
+    try{document.querySelectorAll('video,audio').forEach(m=>{if(m.srcObject)return;try{m.pause()}catch(_){}})}catch(_){}
+    try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(_){}
+    await new Promise(r=>setTimeout(r,260));
+  }
+  async function askMic(){
+    await micFreeUp();
+    const plans=[()=>({audio:true}),async()=>{let id='';try{const l=await navigator.mediaDevices.enumerateDevices();const m=l.find(x=>x.kind==='audioinput'&&x.deviceId);id=m?m.deviceId:''}catch(_){}return id?{audio:{deviceId:{ideal:id}}}:{audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}},()=>({audio:{echoCancellation:true,noiseSuppression:true}})];
+    let last=null;
+    for(let k=0;k<plans.length;k++){
+      try{const c=await plans[k]();return await navigator.mediaDevices.getUserMedia(c)}
+      catch(e){last=e;const n=e&&e.name||'';if(n==='NotAllowedError'||n==='SecurityError'||n==='NotFoundError')break;await new Promise(r=>setTimeout(r,350*(k+1)))}
+    }
+    throw last;
+  }
   async function enableMic(){
     if(!stream)return;
     try{
-      const a=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+      const a=await askMic();
       const t=a.getAudioTracks()[0]; if(!t){micOffNote();return}
       stream.addTrack(t); msg('Microphone on'); setTimeout(()=>{if(M.textContent==='Microphone on')msg('')},1300);
+      t.addEventListener('ended',()=>{msg('',"<b>The microphone stopped</b><br>The phone ended it (a call, Siri or another app). Tap to turn it back on.<br><button type=\"button\" data-mic>Turn on microphone</button>")});
     }catch(e){
       const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError');
-      const nm=e&&e.name||'';msg('',denied?'<b>Microphone is blocked</b><br>Allow the microphone for BMN: on iPhone open Settings, Safari, Microphone (or the site settings in Chrome), choose Ask or Allow, then come back.<br><button type="button" data-mic>Try again</button>':(/NotFound|DevicesNotFound/i.test(nm)?'<b>No microphone found</b><br>Your videos will have no sound.':'<b>The microphone could not start</b><br>'+(/NotReadable|Abort|TrackStart/i.test(nm)?'Another app may be using it. ':'')+'Tap to try again.<br><button type="button" data-mic>Try again</button>'));
+      const nm=e&&e.name||'';msg('',denied?'<b>Microphone is blocked</b><br>Allow the microphone for BMN: on iPhone open Settings, Safari, Microphone (or the site settings in Chrome), choose Ask or Allow, then come back.<br><button type="button" data-mic>Try again</button>':(/NotFound|DevicesNotFound/i.test(nm)?'<b>No microphone found</b><br>Your videos will have no sound.':'<b>The microphone could not start</b><br>'+(/NotReadable|Abort|TrackStart/i.test(nm)?'Another app may be using it (a call, Siri, a screen recording or Bluetooth). ':'')+'Tap to try again.'+(nm?'<br><small>Phone said: '+nm+'</small>':'')+'<br><button type="button" data-mic>Try again</button>'));
     }
   }
   M.addEventListener('click',e=>{if(e.target.closest('[data-mic]')){e.preventDefault();enableMic()}});
@@ -12709,6 +12736,9 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <link rel="stylesheet" href="/bmn-glass/bmn-lgs.css">
 <script>/* one glass look for every control outside the feed; never on Android (flat tier) */if(!window.__bmnFlat)document.write('<link rel="stylesheet" href="/bmn-glass/bmn-glass-skin.css" id="bmn-glass-skin">')</script>
 <script src="/bmn-glass/bmn-lgs-apply.js" defer></script>
+<script src="/bmn-feed-fit.js" defer></script>
 <script src="/bmn-glass/bmn-lgs-refract.js" defer></script>
 </body>
 </html>
+
+

@@ -264,7 +264,7 @@
     var v = S.view; R.title.textContent = titleFor(v);
     R.back.setAttribute('aria-label', S.stack.length ? 'Back' : 'Back to Community');
     R.tabs.hidden = v.type !== 'home';
-    $$('[data-mode]', R.tabs).forEach(function (b) { var on = b.dataset.mode === S.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $$('[data-mode]', R.tabs).forEach(function (b) { var on = b.dataset.mode === S.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); }); try { var ti = ['for_you', 'following', 'latest'].indexOf(S.mode); R.tabs.style.setProperty('--i', String(Math.max(0, ti))); } catch (_) { }
     var tab = isRoot(v) ? v.type : (S.stack[0] && S.stack[0].type) || 'home';
     var navIdx = -1; $$('[data-nav]', R.nav).forEach(function (b, i) { var on = b.dataset.nav === tab; if (on) navIdx = i; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     R.nav.style.setProperty('--i', String(Math.max(0, navIdx))); R.nav.classList.toggle('bd-nolens', navIdx < 0);   /* the glass lens slides to the active tab, like the For You dock */
@@ -738,7 +738,7 @@
     if (S.built) return;
     var root = D.createElement('section'); root.id = 'bmnBoard'; root.className = 'bd'; root.setAttribute('role', 'region'); root.setAttribute('aria-label', 'BMN Board'); root.hidden = true;
     root.innerHTML = '<header class="bd-top"><button type="button" class="bd-ib bd-glass" id="bdBack">' + IC.back + '</button><h1 class="bd-title" id="bdTitle">BMN Board</h1><button type="button" class="bd-me" id="bdMe"></button><button type="button" class="bd-ib bd-glass" id="bdRef" aria-label="Refresh">' + IC.refresh + '</button></header>'
-      + '<div class="bd-tabs" id="bdTabs" role="tablist"><button type="button" role="tab" data-mode="for_you">For You</button><button type="button" role="tab" data-mode="following">Following</button><button type="button" role="tab" data-mode="latest">Latest</button><i class="bd-ind"></i></div>'
+      + '<div class="bd-tabs" id="bdTabs" role="tablist"><i class="bd-lens" aria-hidden="true"></i><button type="button" role="tab" data-mode="for_you">For You</button><button type="button" role="tab" data-mode="following">Following</button><button type="button" role="tab" data-mode="latest">Latest</button><i class="bd-ind"></i></div>'
       + '<div class="bd-scroll" id="bdScroll" role="main" tabindex="-1"><div id="bdMain"></div></div>'
       + '<button type="button" class="bd-fab" id="bdFab" aria-label="Write a post">' + IC.pen + '</button>'
       + '<nav class="bd-nav bd-glass" id="bdNav" aria-label="Board sections"><i class="bd-lens" aria-hidden="true"></i>'
