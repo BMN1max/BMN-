@@ -84,7 +84,7 @@ test('B2 presign returns the existing upload contract and B2 playback URL', asyn
   assert.equal(res.body.upload_url, 'https://b2.example/signed');
   assert.match(res.body.media_url, /\/api\/media-b2\/play\?key=/);
   assert.equal(res.body.headers['Content-Type'], 'video/mp4');
-  assert.match(res.body.object_key, /^uploads\\/[0-9a-f-]+\\/[0-9a-f-]+\\.mp4$/i);
+  assert.match(res.body.object_key, /^uploads\/[0-9a-f-]+\/[0-9a-f-]+\.mp4$/i);
 });
 
 test('B2 presign rejects unsupported media types and oversized files', async () => {
