@@ -1,19 +1,13 @@
 {
-  "version": "18.9",
+  "version": "19.0",
   "released": "2026-12-27",
   "name": "BMN Community",
   "notes": [
-    "Videos now show in their own shape on the feed: square and wide videos are no longer stretched to full screen (Settings > Content can turn this off).",
-    "The like, comment, save, share and sound buttons no longer get a ring of bent video around them.",
-    "Settings lists are now solid classy panels; only buttons, segmented controls and toggles are glass.",
-    "Tap a feed or Board tab to slide the pill; press, hold and drag to expand the glass. Board tabs got the same lens as the dock.",
-    "Friends tab is now a full-screen feed of videos from people you follow who follow you back. Following shows only people you follow.",
-    "Inbox: your own story is always shown (no placeholder text) and swiping a chat left shows Mute, Archive and Delete.",
-    "Microphone: the camera and voice notes free the audio and retry; the phone's exact error is shown if it still fails.",
-    "New Settings: Show videos in their own shape, Glass refraction (turn off if your phone is warm).",
-    "Liquid Glass (iPhone / iPad): the dark edge around glass is gone — only a fine light rim remains.",
-    "Every button, toggle, segmented switch, menu, popup, sheet and long-press menu now uses the same clear glass as the For You dock: white glass on light pages, dark glass on dark pages (Messages, Board, Profile, Settings).",
-    "Board now fills the whole screen; its top bar, tabs, dock, buttons and popups are glass.",
-    "Profile: the back and menu buttons are glass, and the top area blurs smoothly into the status bar as you scroll."
+    "Settings pages are now flat iOS-style grouped lists: one card per group, straight rows, no per-row pills.",
+    "For You is mixed up for every person and every visit (videos you already watched go lower).",
+    "New: Watch history (Settings > Content), Pause watch history, and Continue watching: long videos resume where you stopped.",
+    "New: tap the sound button on a video to save the sound; Saved sounds lives in Settings > Content.",
+    "New: Loop this video on/off in the quick menu (press and hold a video).",
+    "Your profile is prepared in the background so it appears at once when you open it."
   ]
 }

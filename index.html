@@ -6639,7 +6639,6 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
             <div class="lgtt-tabs lgtt-glass" id="lgttTabs" role="tablist" aria-label="Feed">
               <i class="lgtt-tab-ind" aria-hidden="true"></i>
               <button type="button" role="tab" data-tab="following" aria-selected="false">Following</button>
-              <button type="button" role="tab" data-tab="friends" aria-selected="false">Friends</button>
               <button type="button" role="tab" data-tab="fyp" aria-selected="true" class="on">For You</button>
             </div>
             <button class="lgtt-btn lgtt-round lgtt-sm" type="button" data-act="goto-discover" aria-label="Search and discover"><svg class="lgtt-ico"><use href="#lgi-search"/></svg></button>
@@ -7020,7 +7019,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
      --------------------------------------------------------------- */
   const LS_KEY = 'lgtt:v1';
   const DEFAULTS = {
-    settings: { haptics: true, wobble: true, fitOriginal: true, refraction: true, autoplay: true, sound: true, captions: true, dataSaver: false, reduceMotion: false, highContrast: false,
+    settings: { haptics: true, wobble: true, fitOriginal: true, refraction: true, autoplay: true, pauseHistory: false, sound: true, captions: true, dataSaver: false, reduceMotion: false, highContrast: false,
                 private: false, suggest: true, activity: true, downloads: true, shopOnProfile: true, whoComment: 'everyone', whoMessage: 'friends', twoStep: false, loginAlerts: true,
                 textSize: 'default', boldText: false, glassMode: 'clear', uploadShrink: true,
                 notif: false, nLikes: true, nComments: true, nMentions: true, nReposts: true, nFollows: true, nMessages: true, nPreview: true, nSystem: true, language: 'English' },
@@ -7294,6 +7293,16 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
       const followsMe = id => !!(window.bmnFollowers && window.bmnFollowers.has && window.bmnFollowers.has(id));
       if (m === 'following') src = src.filter(p => p.u !== ME.id && iFollow(p.u));
       else if (m === 'friends') src = src.filter(p => p.u !== ME.id && iFollow(p.u) && followsMe(p.u));
+      /* For You: every person gets their own order, and a reload gives another one. Rank = a little freshness + people I follow / liked before + a random draw that is new each visit - videos I already watched. All from real posts. */
+      if (m === 'fyp') {
+        const seed = window.__bmnFeedSeed || (window.__bmnFeedSeed = Math.random().toString(36).slice(2));
+        const rnd = id => { let h = 2166136261; const t = seed + '|' + id; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
+        const seen = (window.BMNVX && BMNVX.watched) ? BMNVX.watched : () => false;
+        const n = src.length || 1, likedBy = {};
+        try { const L = window.cachedLikes || {}; src.forEach(p => { if (S.liked && S.liked[baseId(p.id)] || (S.likes && S.likes[baseId(p.id)])) likedBy[p.u] = 1; }); } catch (_) {}
+        const score = (p, i) => (1 - i / n) * 0.3 + rnd(baseId(p.id)) * 0.55 + (iFollow(p.u) ? 0.18 : 0) + (likedBy[p.u] ? 0.1 : 0) - (seen(baseId(p.id)) ? 0.6 : 0) - (p.u === ME.id ? 0.15 : 0);
+        src = src.map((p, i) => ({ p, k: score(p, i) })).sort((a, c) => c.k - a.k).map(x => x.p);
+      }
       return src.map(p => Object.assign({}, p, { id: b ? p.id + '~' + b : p.id }));
     };
     const userOf = p => U[p.u] || { id: p.u, name: p.u, handle: p.u, hue: 200 };
@@ -7413,13 +7422,14 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
     }
     function activate(i, first) {
       const prev = slides[idx];
-      if (prev && i !== idx) reset(prev);
+      if (prev && i !== idx) { try { document.dispatchEvent(new CustomEvent('bmn:feed-leave', { detail: { post: prev._post || null, vid: prev.vid || null } })); } catch (_) {} reset(prev); }
       idx = i;
       slides.forEach((s, j) => s.classList.toggle('is-active', j === i));
       const s = slides[i]; if (!s) return;
       s._paused = !S.settings.autoplay && !!s._post;
       s.classList.toggle('is-paused', s._paused); const f = $('.lgtt-ppflash', s); f && f.classList.toggle('hold', s._paused);
       if (s._post) ambient(s._post.scene);
+      try { document.dispatchEvent(new CustomEvent('bmn:feed-active', { detail: { post: s._post || null, vid: s.vid || null, slide: s, user: s._post ? userOf(s._post) : null } })); } catch (_) {}
       R.Top.classList.toggle('is-compact', i > 0);
       mediaWindow(i);
       applyPlayback();
@@ -7935,6 +7945,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         { label: 'Playback speed · 0.5×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 0.5; v.play().catch(() => {}); toast('Playback speed 0.5×', 'play'); } } },
         { label: 'Playback speed · 1×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 1; v.play().catch(() => {}); toast('Playback speed 1×', 'play'); } } },
         { label: 'Playback speed · 2×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 2; v.play().catch(() => {}); toast('Playback speed 2×', 'play'); } } },
+        ...(window.BMNVX ? BMNVX.menuItems(slide, p) : []),
         { label: S.reposted[b] ? 'Remove repost' : 'Repost to your profile', icon: 'repeat', fn: () => Feed.toggleRepost(p) },
         { label: 'Download video', icon: 'download', fn: () => { if (!p.src) return toast('No video file is available to download', 'info'); if (window.bmnSaveVideo) window.bmnSaveVideo(p.src, p.id); } },
         { label: 'Copy link', icon: 'link', fn: () => copyText(postUrl(p)).then(() => toast('Link copied', 'link')) },
@@ -8331,7 +8342,9 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
     function renderTabs() {
       const u = user(), tabs = [['posts', 'grid', 'Posts']].concat(u.me ? [['reposts', 'repeat', 'Reposts'], ['liked', 'heart', 'Liked'], ['saved', 'lock', 'Favourites']] : []);
       if (!tabs.some(t => t[0] === ptab)) ptab = 'posts';
-      R.ProfTabs.innerHTML = '<i class="lgtt-seg-ind"></i>' + tabs.map(t => '<button type="button" role="tab" class="' + (t[0] === ptab ? 'on' : '') + '" data-ptab="' + t[0] + '" aria-selected="' + (t[0] === ptab) + '" aria-label="' + t[2] + '">' + ico(t[1]) + '<span class="bp-tab-l">' + t[2] + '</span></button>').join('');
+      const tabsHTML = '<i class="lgtt-seg-ind"></i>' + tabs.map(t => '<button type="button" role="tab" class="' + (t[0] === ptab ? 'on' : '') + '" data-ptab="' + t[0] + '" aria-selected="' + (t[0] === ptab) + '" aria-label="' + t[2] + '">' + ico(t[1]) + '<span class="bp-tab-l">' + t[2] + '</span></button>').join('');
+      /* same tabs as last time: keep the existing nodes (no rebuild, so nothing blinks when the page is shown again) */
+      if (R.ProfTabs.__html !== tabsHTML || !R.ProfTabs.firstChild) { R.ProfTabs.innerHTML = tabsHTML; R.ProfTabs.__html = tabsHTML; }
       requestAnimationFrame(() => moveInd(R.ProfTabs));
     }
     function renderGrid() {
@@ -8365,7 +8378,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         R.ProfScroll.addEventListener('scroll', () => { y = R.ProfScroll.scrollTop; if (!raf) raf = requestAnimationFrame(apply); }, { passive: true });
       })();
     }
-    return { render, bind, user: () => user(), id: () => uid, refreshGrid: renderGrid, refreshHead: renderHead };
+    let warmUid = null; const origRender = render; function renderW(id, reset) { origRender(id, reset); warmUid = uid; }
+    return { render: renderW, bind, user: () => user(), id: () => uid, warm: id => warmUid === id, refreshGrid: renderGrid, refreshHead: renderHead };
   })();
 
   /* ---------------------------------------------------------------
@@ -8380,7 +8394,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
     const DEV = r => Object.assign(r, { tag: 'This device only', tagk: 'dev' });
     const NA = r => Object.assign(r, { tag: 'Not available yet', tagk: 'na' });
     /* privacy choices are stored on the account (public.user_settings) by bmn-settings-sync.js; only the ones the database enforces for other people carry no note */
-    const SYNC = (r, live) => live ? r : Object.assign(r, { tag: 'Saved to your account', tagk: 'dev' });
+    const SYNC = (r, live) => live ? r : Object.assign(r, { tag: 'Saved to your account', tagk: 'acct' });
     const AREAS = [
       { id: 'account', title: 'Account', icon: 'user', c1: '#58aaff', c2: '#9b6bff' },
       { id: 'privacy', title: 'Privacy & security', icon: 'shield', c1: '#3ddc84', c2: '#59f1e6' },
@@ -8439,7 +8453,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('refraction', 'zap', '#59f1e6', '#58aaff', 'Glass refraction', 'Bends the video behind glass buttons. Turn off if your phone gets warm'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
         { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
-      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('fitOriginal', 'play', '#3ddc84', '#59f1e6', 'Show videos in their own shape', 'Square and wide videos keep their shape instead of filling the whole screen'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] }];
+      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('fitOriginal', 'play', '#3ddc84', '#59f1e6', 'Show videos in their own shape', 'Square and wide videos keep their shape instead of filling the whole screen'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] },
+        { h: 'Your activity', rows: [L('vx-history', 'play', '#58aaff', '#9b6bff', 'Watch history', 'Videos you watched, and where long ones stopped', ''), T('pauseHistory', 'eyeoff', '#ffd166', '#ff8a5c', 'Pause watch history', 'New videos are not added while this is on'), L('vx-sounds', 'vol', '#59f1e6', '#58aaff', 'Saved sounds', 'Sounds you saved from videos', '')] }];
       if (tab === 'data') return [
         { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
         { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
@@ -8496,6 +8511,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
  if (id === 'logout') return Confirm.ask('Log out?', 'You will be signed out of BMN on this device.', 'Log out', () => { window.bmnSignOut && window.bmnSignOut(); });
  if (id === 'delete') return window.bmnDeleteAccount && window.bmnDeleteAccount();
  if (id === 'data') return window.bmnExportData && window.bmnExportData();
+ if (id === 'vx-history') return window.BMNVX && BMNVX.openHistory();
+ if (id === 'vx-sounds') return window.BMNVX && BMNVX.openSounds();
  if (id === 'freespace') return window.bmnFreeSpace && window.bmnFreeSpace();
  if (id === 'help' || id === 'policy' || id === 'terms') return window.bmnInfoSheet && window.bmnInfoSheet(id);
  if (id === 'clear') return Confirm.ask('Reset app preferences?', 'This clears favourites, filters and local preferences on this device. Your account and posts are not touched.', 'Reset', () => { resetData(); toast('Preferences reset', 'check'); }, true);
@@ -8564,7 +8581,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
       $$('.lgtt-dk[data-dock]', R.root).forEach(b => { const on = b.dataset.dock === v && (v !== 'profile' || (arg || ME.id) === ME.id); b.classList.toggle('on', on); });
       const i = DOCK_INDEX[v]; R.Lens.style.opacity = (v === 'profile' && arg && arg !== ME.id) || i == null ? 0 : 1; if (i != null) R.Lens.style.setProperty('--i', v === 'profile' && arg !== ME.id ? 0 : i);
       if (v === 'discover') Discover.render();
-      if (v === 'profile') Profile.render(arg || ME.id, true);
+      if (v === 'profile') { const pid = arg || ME.id; Profile.render(pid, !Profile.warm(pid)); }   /* already drawn for this person: update in place (no rebuild, no blank frame, scroll kept) */
       if (v === 'feed') { Feed.relayout(); }
       Feed.applyPlayback();
     },
@@ -8592,6 +8609,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         if (!R.root._built) { R.root._built = true; Feed.build('fyp', o.post); } else if (o.post) Feed.openPost(o.post);
         Views.set(o.view && o.view !== 'inbox' ? o.view : 'feed', o.uid);
         Feed.startClock(); Feed.relayout();
+        if (!window.__bmnProfWarm) { window.__bmnProfWarm = 1; (window.requestIdleCallback || (f => setTimeout(f, 1800)))(() => { try { if (ST.view === 'feed' && !Profile.warm(ME.id)) Profile.render(ME.id, true); } catch (_) {} }, { timeout: 5000 }); }   /* draw my profile once while idle so the first visit shows at once */
         requestAnimationFrame(() => { moveInd(R.Tabs); Feed.relayout(); });
         pushHist(); haptic('success');
         if (!S.hinted) { S.hinted = true; save(); R.Hint.classList.remove('show'); void R.Hint.offsetWidth; R.Hint.classList.add('show'); }
@@ -8674,7 +8692,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         case 'save': post && Feed.toggleSave(post); break;
         case 'share': post && Share.open(post); break;
         case 'repost': post && Feed.toggleRepost(post); break;
-        case 'sound': if (post && window.BMNShare) { const su = userFor(post.u); window.BMNShare.sound({ id: baseId(post.id), cap: post.cap, handle: su.handle, name: su.name, src: post.src }); } break;
+        case 'sound': if (post && window.BMNVX) { const sl = slideOfBase(baseId(post.id))[0]; BMNVX.openSound(post, userFor(post.u), sl); } else if (post && window.BMNShare) { const su = userFor(post.u); window.BMNShare.sound({ id: baseId(post.id), cap: post.cap, handle: su.handle, name: su.name, src: post.src }); } break;
         case 'follow': Feed.follow(a.dataset.u); break;
         case 'open-profile': Views.set('profile', a.dataset.u); break;
         case 'tag': Views.set('discover'); Discover.search('#' + a.dataset.tag); break;
@@ -12620,16 +12638,25 @@ html body #lgtt nav.lgtt-dock,html body #lgtt .lgtt-tabs,html body.community-mod
 html body #lgtt .lgtt-dock-lens,html body .bmn-dock-lens,html body #lgtt .lgtt-tab-ind{box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(0,0,0,.12)!important;filter:none!important}
 html body .dock-create,html body #lgtt .lgtt-plus-pill{box-shadow:0 3px 10px rgba(2,6,20,.22)!important}
 html body #lgtt .lgtt-dock::before,html body #lgtt .lgtt-dock::after,html body #lgtt .lgtt-tabs::before{border-radius:inherit}
-/* ===== 2. Settings: every row is its own rounded card (higher specificity: theme rules with !important were re-painting the old joined card) ===== */
-html body #lgtt .lgtt-set-group .lgtt-set-card.lgtt-set-card.lgtt-set-card{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
-  overflow:visible!important;display:flex!important;flex-direction:column;gap:8px;border-radius:0!important;padding:0!important}
+/* ===== 2. Settings: iOS-style grouped list. ONE rounded card per group, straight rows with hairline dividers (no per-row pills). Glass only on toggles, segmented controls and buttons. ===== */
+html body #lgtt .lgtt-set-group .lgtt-set-card.lgtt-set-card.lgtt-set-card:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2){background:#1c1c20!important;background-image:none!important;border:0!important;border-radius:22px!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:hidden!important;display:block!important;padding:0!important}
+html[data-bmn-theme="light"] body #lgtt .lgtt-set-group .lgtt-set-card.lgtt-set-card.lgtt-set-card:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2){background:#f2f2f7!important}
 html body #lgtt .lgtt-set-group .lgtt-set-card.lgtt-set-card::before,html body #lgtt .lgtt-set-group .lgtt-set-card.lgtt-set-card::after{display:none!important}
-html body #lgtt .lgtt-set-group .lgtt-set-row.lgtt-set-row{border:1px solid rgba(255,255,255,.2)!important;border-radius:22px!important;margin:0!important;padding:13px 15px;overflow:hidden;
-  background:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.07) 60%,rgba(120,160,255,.10))!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 5px rgba(2,6,20,.14)!important;-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3)}
-html body #lgtt .lgtt-set-group .lgtt-set-row.lgtt-set-row:last-child{border-bottom:1px solid rgba(255,255,255,.2)!important}
-html body #lgtt button.lgtt-set-row:active{transform:scale(.985)}
-html body #lgtt .lgtt-set-group .lgtt-set-prof.lgtt-set-prof{border:1px solid rgba(255,255,255,.22);border-radius:26px;background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+html body #lgtt .lgtt-set-group .lgtt-set-row.lgtt-set-row:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2){position:relative;border:0!important;border-radius:0!important;margin:0!important;padding:12px 16px!important;min-height:52px;overflow:visible;background:transparent!important;background-image:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body #lgtt .lgtt-set-group .lgtt-set-row.lgtt-set-row:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2):last-child{border:0!important}
+html body #lgtt .lgtt-set-group .lgtt-set-row.lgtt-set-row:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2)+.lgtt-set-row::before{content:"";display:block!important;position:absolute;left:16px;right:0;top:0;height:.5px;background:rgba(255,255,255,.14);pointer-events:none}
+html[data-bmn-theme="light"] body #lgtt .lgtt-set-group .lgtt-set-row.lgtt-set-row:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2)+.lgtt-set-row::before{background:rgba(60,60,67,.2)}
+html body #lgtt .lgtt-set-group button.lgtt-set-row.lgtt-set-row:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2):active{background:rgba(255,255,255,.07)!important;transform:none}
+html[data-bmn-theme="light"] body #lgtt .lgtt-set-group button.lgtt-set-row.lgtt-set-row:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2):active{background:rgba(60,60,67,.08)!important}
+html body #lgtt .lgtt-set-group .lgtt-set-row .lgtt-set-txt strong{font-size:16px;font-weight:500;line-height:1.25}
+html body #lgtt .lgtt-set-group .lgtt-set-row .lgtt-set-txt small{font-size:12.5px;line-height:1.3;opacity:.62}
+/* the small "Saved to your account" pill is gone from every row (the page footer says it once); "This device only" is a plain caption, never a pill */
+html body #lgtt .lgtt-set-txt .bs-tag-acct{display:none!important}
+html body #lgtt .lgtt-set-txt .bs-tag{display:block;margin:2px 0 0;padding:0;background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font-size:12px;font-style:normal;font-weight:400;opacity:.55;letter-spacing:0;text-transform:none}
+html body #lgtt .lgtt-set-group .lgtt-set-prof.lgtt-set-prof:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2){border:0!important;border-radius:22px!important;background:#1c1c20!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-bmn-theme="light"] body #lgtt .lgtt-set-group .lgtt-set-prof.lgtt-set-prof:not(.bmn-surface):not([data-bmn-seg]):not(.zz-set):not(.zz-set2){background:#f2f2f7!important}
+/* the liquid-glass layer paints a fill and a rim on every row: the list rows are flat (the card is the surface) */
+html.bmn-lq:not(.bmn-high-contrast) body #lgtt .lgtt-set-group .lgtt-set-card.lgtt-set-card .lgtt-set-row.lgtt-set-row.lgtt-set-row.lgtt-set-row:not(.bmn-surface):not([data-bmn-seg]):not(.zz1):not(.zz2){background:transparent!important;background-image:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html body #lgtt .lgtt-set-group>h4{margin:0 10px 8px}
 html body #lgtt .lgtt-set-group .lgtt-kw,html body #lgtt .lgtt-set-group .lgtt-kw-add{border-radius:20px}
 html body #lgtt .lgtt-set-group .lgtt-kw-add input{border-radius:999px}
@@ -12737,6 +12764,7 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <script>/* one glass look for every control outside the feed; never on Android (flat tier) */if(!window.__bmnFlat)document.write('<link rel="stylesheet" href="/bmn-glass/bmn-glass-skin.css" id="bmn-glass-skin">')</script>
 <script src="/bmn-glass/bmn-lgs-apply.js" defer></script>
 <script src="/bmn-feed-fit.js" defer></script>
+<script src="/bmn-video-extras.js" defer></script>
 <script src="/bmn-glass/bmn-lgs-refract.js" defer></script>
 </body>
 </html>
