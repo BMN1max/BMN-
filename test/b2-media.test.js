@@ -9,11 +9,13 @@ const { PassThrough } = require('node:stream');
 const routes = {};
 const signed = [];
 const sent = [];
-class Command { constructor(input) { this.input = input; } }
+class HeadBucketCommand { constructor(input) { this.input = input; } }
+class PutObjectCommand { constructor(input) { this.input = input; } }
+class GetObjectCommand { constructor(input) { this.input = input; } }
 const fakeClient = {
   send: async command => {
     sent.push(command.input);
-    if (command.constructor.name === 'GetObjectCommand') {
+    if (command instanceof GetObjectCommand) {
       const body = new PassThrough();
       setImmediate(() => body.end('B2 VIDEO'));
       return { ContentType: 'video/mp4', ContentLength: 8, Body: body };
@@ -28,7 +30,7 @@ const stubs = {
   }) },
   '@aws-sdk/client-s3': {
     S3Client: function () { return fakeClient; },
-    HeadBucketCommand: Command, PutObjectCommand: Command, GetObjectCommand: Command
+    HeadBucketCommand, PutObjectCommand, GetObjectCommand
   },
   '@aws-sdk/s3-request-presigner': {
     getSignedUrl: async (_client, command, options) => {
