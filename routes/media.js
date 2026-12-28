@@ -183,105 +183,104 @@ router.get('/r2-check', requireUser, async (req, res) => {
   }
 });
 
-// Generate an authenticated, temporary upload URL.
+// Generate an authenticated upload URL. New uploads are distributed across R2 and B2
+// using configurable weights. If the selected provider cannot sign, try the other provider.
+// The response shape remains compatible with the existing BMN upload screen.
+function getB2() {
+  const required = ['B2_KEY_ID', 'B2_APPLICATION_KEY', 'B2_BUCKET_NAME', 'B2_S3_ENDPOINT', 'B2_REGION'];
+  const missing = required.filter((key) => !process.env[key]);
+  if (missing.length) throw Object.assign(new Error(`Missing environment variables: ${missing.join(', ')}`), { configError: true });
+  return {
+    bucket: process.env.B2_BUCKET_NAME,
+    client: new S3Client({
+      region: process.env.B2_REGION,
+      endpoint: process.env.B2_S3_ENDPOINT,
+      forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+      credentials: { accessKeyId: process.env.B2_KEY_ID, secretAccessKey: process.env.B2_APPLICATION_KEY }
+    })
+  };
+}
+
+function providerWeights() {
+  const read = (name, fallback) => {
+    const value = Number(process.env[name]);
+    return Number.isFinite(value) && value >= 0 ? Math.min(100, value) : fallback;
+  };
+  return { r2: read('R2_UPLOAD_WEIGHT', 50), b2: read('B2_UPLOAD_WEIGHT', 50) };
+}
+
+function providerOrder() {
+  const weights = providerWeights();
+  const r2Ready = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'].every((key) => !!process.env[key]);
+  const b2Ready = ['B2_KEY_ID', 'B2_APPLICATION_KEY', 'B2_BUCKET_NAME', 'B2_S3_ENDPOINT', 'B2_REGION'].every((key) => !!process.env[key]);
+  const candidates = [];
+  if (r2Ready && weights.r2 > 0) candidates.push({ name: 'r2', weight: weights.r2 });
+  if (b2Ready && weights.b2 > 0) candidates.push({ name: 'b2', weight: weights.b2 });
+  if (!candidates.length) throw Object.assign(new Error('No media storage provider is configured with a positive upload weight.'), { configError: true });
+  if (candidates.length === 1) return candidates.map((x) => x.name);
+  const total = candidates.reduce((sum, x) => sum + x.weight, 0);
+  const roll = Math.random() * total;
+  const first = roll < candidates[0].weight ? candidates[0].name : candidates[1].name;
+  return [first, first === 'r2' ? 'b2' : 'r2'];
+}
+
+async function createProviderTicket(provider, req, userId, key, contentType, size, maxBytes) {
+  const isR2 = provider === 'r2';
+  const store = isR2 ? { client: getR2(), bucket: bucketName() } : getB2();
+  const commandInput = { Bucket: store.bucket, Key: key, ContentType: contentType };
+  const signLength = process.env[isR2 ? 'R2_SIGN_CONTENT_LENGTH' : 'B2_SIGN_CONTENT_LENGTH'];
+  if (String(signLength || '').toLowerCase() === 'true') commandInput.ContentLength = size;
+  const expiresIn = UPLOAD_URL_TTL();
+  const upload_url = await getSignedUrl(store.client, new PutObjectCommand(commandInput), { expiresIn });
+  const route = isR2 ? '/api/media/play' : '/api/media-b2/play';
+  const media_url = `${publicApiBase(req)}${route}?key=${encodeURIComponent(key)}`;
+  return {
+    upload_url, object_key: key, media_url, expires_in: expiresIn,
+    content_type: contentType, max_bytes: maxBytes,
+    headers: { 'Content-Type': contentType },
+    required_headers: { 'Content-Type': contentType },
+    storage: isR2 ? 'cloudflare-r2' : 'backblaze-b2'
+  };
+}
+
 router.post('/presign-video', requireUser, async (req, res) => {
   try {
     const { filename, size_bytes } = req.body || {};
     const content_type = normalizeContentType(req.body && req.body.content_type);
-
-    const maxBytes = intFromEnv(
-      'MAX_VIDEO_BYTES',
-      209715200,
-      1,
-      Number.MAX_SAFE_INTEGER
-    );
-
-    if (
-      typeof filename !== 'string' ||
-      !filename.trim() ||
-      filename.length > 240
-    ) {
-      return res.status(400).json({
-        error: 'A valid filename is required.'
-      });
+    const maxBytes = intFromEnv('MAX_VIDEO_BYTES', 209715200, 1, Number.MAX_SAFE_INTEGER);
+    if (typeof filename !== 'string' || !filename.trim() || filename.length > 240) {
+      return res.status(400).json({ error: 'A valid filename is required.' });
     }
-
     if (!allowedTypes.has(content_type)) {
-      return res.status(415).json({
-        error: 'Supported video types: MP4, MOV/QuickTime, and WebM.'
-      });
+      return res.status(415).json({ error: 'Supported video types: MP4, MOV/QuickTime, and WebM.' });
     }
-
     const size = Number(size_bytes);
-
     if (!Number.isSafeInteger(size) || size < 1 || size > maxBytes) {
-      return res.status(413).json({
-        error: `Video must be between 1 byte and ${Math.round(
-          maxBytes / 1048576
-        )} MiB.`
-      });
+      return res.status(413).json({ error: `Video must be between 1 byte and ${Math.round(maxBytes / 1048576)} MiB.` });
     }
-
-    // Ownership: the object key is always built from the verified Supabase user id,
-    // never from anything the client sends.
     if (!req.user || !uuidPattern.test(String(req.user.id))) {
       return res.status(401).json({ error: 'Could not verify your account.' });
     }
-
-    const ext =
-      content_type === 'video/quicktime'
-        ? 'mov'
-        : content_type === 'video/webm'
-          ? 'webm'
-          : 'mp4';
-
+    const ext = content_type === 'video/quicktime' ? 'mov' : content_type === 'video/webm' ? 'webm' : 'mp4';
     const key = `uploads/${req.user.id}/${randomUUID()}.${ext}`;
-
-    const s3 = getR2();
-
-    // Sign ONLY what a browser reliably sends: the host and Content-Type.
-    // - No Metadata: it becomes an x-amz-meta-* header the browser would have to replicate.
-    // - No ContentLength by default: browsers set Content-Length themselves and it can differ
-    //   from the declared size. Set R2_SIGN_CONTENT_LENGTH=true to bind it to the declared size.
-    const commandInput = {
-      Bucket: bucketName(),
-      Key: key,
-      ContentType: content_type
-    };
-
-    if (String(process.env.R2_SIGN_CONTENT_LENGTH || '').toLowerCase() === 'true') {
-      commandInput.ContentLength = size;
+    const order = providerOrder();
+    let lastError;
+    for (const provider of order) {
+      try {
+        const ticket = await createProviderTicket(provider, req, req.user.id, key, content_type, size, maxBytes);
+        return res.status(200).json(ticket);
+      } catch (error) {
+        lastError = error;
+        console.warn(`Media provider ${provider} could not prepare an upload; trying the next configured provider.`, error.configError ? error.message : (error.name || 'Error'));
+      }
     }
-
-    const expiresIn = UPLOAD_URL_TTL();
-
-    const upload_url = await getSignedUrl(
-      s3,
-      new PutObjectCommand(commandInput),
-      { expiresIn }
-    );
-
-    const media_url =
-      `${publicApiBase(req)}/api/media/play?key=${encodeURIComponent(key)}`;
-
-    return res.status(200).json({
-      upload_url,
-      object_key: key,
-      media_url,
-      expires_in: expiresIn,
-      content_type,
-      max_bytes: maxBytes,
-      headers: { 'Content-Type': content_type },
-      required_headers: { 'Content-Type': content_type },
-      storage: 'cloudflare-r2'
-    });
+    throw lastError || new Error('No media provider could prepare an upload.');
   } catch (error) {
-    console.error('R2 presigned upload setup failed:', error.message);
-
+    console.error('Distributed media upload setup failed:', error.configError ? error.message : (error.name || 'Error'));
     return res.status(503).json({
-      error: error.configError
-        ? error.message
-        : 'Secure R2 upload is temporarily unavailable.'
+      error: error.configError ? error.message : 'Secure video upload is temporarily unavailable on both storage providers.'
     });
   }
 });
