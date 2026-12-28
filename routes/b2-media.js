@@ -98,4 +98,95 @@ router.get('/play', async (req, res) => {
   }
 });
 
+
+function safeDownloadName(raw, key) {
+  const base = String(raw || '').replace(/[^a-z0-9._-]/gi, '').slice(0, 60);
+  const ext = (/\\.(mp4|mov|webm)$/i.exec(key) || [, 'mp4'])[1].toLowerCase();
+  const stem = base.replace(/\\.(mp4|mov|webm)$/i, '') || 'bmn-video';
+  return `${stem}.${ext}`;
+}
+
+const downloadHits = new Map();
+function downloadAllowed(req) {
+  const now = Date.now();
+  const ip = String(req.ip || 'x');
+  const entry = (downloadHits.get(ip) || []).filter(t => now - t < 60000);
+  if (entry.length >= 20) { downloadHits.set(ip, entry); return false; }
+  entry.push(now);
+  downloadHits.set(ip, entry);
+  if (downloadHits.size > 5000) {
+    for (const [k, v] of downloadHits) if (!v.some(t => now - t < 60000)) downloadHits.delete(k);
+  }
+  return true;
+}
+
+// Provider-matched download endpoints. These mirror the R2 paths while keeping B2 private.
+router.get('/download-link', async (req, res) => {
+  try {
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    if (!objectKeyPattern.test(key)) return res.status(400).json({ error: 'Invalid media key.' });
+    if (!downloadAllowed(req)) return res.status(429).json({ error: 'Too many downloads. Try again in a minute.' });
+    const name = safeDownloadName(req.query.name, key);
+    const { client, bucket } = config();
+    const url = await getSignedUrl(client, new GetObjectCommand({
+      Bucket: bucket, Key: key, ResponseContentDisposition: `attachment; filename="${name}"`
+    }), { expiresIn: 900 });
+    res.set('Cache-Control', 'private, no-store, max-age=0');
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, url);
+  } catch (error) {
+    console.error('B2 download URL setup failed:', error.configError ? error.message : (error.name || 'Error'));
+    return res.status(503).json({ error: 'Download is temporarily unavailable.' });
+  }
+});
+
+router.get('/download-url', requireUser, async (req, res) => {
+  try {
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    if (!objectKeyPattern.test(key)) return res.status(400).json({ error: 'Invalid media key.' });
+    const ownerId = key.split('/')[1];
+    if (!req.user || String(req.user.id).toLowerCase() !== ownerId.toLowerCase()) {
+      return res.status(403).json({ error: 'Only the original uploader can download this file.' });
+    }
+    const name = safeDownloadName(req.query.name, key);
+    const { client, bucket } = config();
+    const url = await getSignedUrl(client, new GetObjectCommand({
+      Bucket: bucket, Key: key,
+      ResponseContentDisposition: `attachment; filename="${name}"`,
+      ResponseContentType: 'application/octet-stream'
+    }), { expiresIn: 300 });
+    res.set('Cache-Control', 'private, no-store, max-age=0');
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.json({ url, filename: name, expires_in: 300 });
+  } catch (error) {
+    console.error('B2 original download setup failed:', error.configError ? error.message : (error.name || 'Error'));
+    return res.status(503).json({ error: 'Original download is temporarily unavailable.' });
+  }
+});
+
+router.get('/file', async (req, res) => {
+  try {
+    const key = typeof req.query.key === 'string' ? req.query.key : '';
+    if (!objectKeyPattern.test(key)) return res.status(400).json({ error: 'Invalid media key.' });
+    if (!downloadAllowed(req)) return res.status(429).json({ error: 'Too many downloads. Try again in a minute.' });
+    const { client, bucket } = config();
+    const out = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    const name = safeDownloadName(req.query.name, key);
+    res.status(200);
+    res.set('Content-Type', out.ContentType || 'video/mp4');
+    if (out.ContentLength != null) res.set('Content-Length', String(out.ContentLength));
+    res.set('Content-Disposition', `attachment; filename="${name}"`);
+    res.set('Cache-Control', 'private, no-store, max-age=0');
+    res.set('Referrer-Policy', 'no-referrer');
+    if (!out.Body || typeof out.Body.pipe !== 'function') return res.status(503).json({ error: 'Download is temporarily unavailable.' });
+    out.Body.on('error', () => { try { res.destroy(); } catch (_) {} });
+    req.on('close', () => { try { out.Body.destroy && out.Body.destroy(); } catch (_) {} });
+    return out.Body.pipe(res);
+  } catch (error) {
+    console.error('B2 file stream failed:', error.configError ? error.message : (error.name || 'Error'));
+    if (!res.headersSent) return res.status(503).json({ error: 'Download is temporarily unavailable.' });
+    try { res.destroy(); } catch (_) {}
+  }
+});
+
 module.exports = router;
