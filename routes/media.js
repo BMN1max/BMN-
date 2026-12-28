@@ -203,28 +203,7 @@ function getB2() {
   };
 }
 
-function providerWeights() {
-  const read = (name, fallback) => {
-    const value = Number(process.env[name]);
-    return Number.isFinite(value) && value >= 0 ? Math.min(100, value) : fallback;
-  };
-  return { r2: read('R2_UPLOAD_WEIGHT', 50), b2: read('B2_UPLOAD_WEIGHT', 50) };
-}
-
-function providerOrder() {
-  const weights = providerWeights();
-  const r2Ready = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'].every((key) => !!process.env[key]);
-  const b2Ready = ['B2_KEY_ID', 'B2_APPLICATION_KEY', 'B2_BUCKET_NAME', 'B2_S3_ENDPOINT', 'B2_REGION'].every((key) => !!process.env[key]);
-  const candidates = [];
-  if (r2Ready && weights.r2 > 0) candidates.push({ name: 'r2', weight: weights.r2 });
-  if (b2Ready && weights.b2 > 0) candidates.push({ name: 'b2', weight: weights.b2 });
-  if (!candidates.length) throw Object.assign(new Error('No media storage provider is configured with a positive upload weight.'), { configError: true });
-  if (candidates.length === 1) return candidates.map((x) => x.name);
-  const total = candidates.reduce((sum, x) => sum + x.weight, 0);
-  const roll = Math.random() * total;
-  const first = roll < candidates[0].weight ? candidates[0].name : candidates[1].name;
-  return [first, first === 'r2' ? 'b2' : 'r2'];
-}
+const { providerOrder } = require('../lib/media-provider-selection');
 
 async function createProviderTicket(provider, req, userId, key, contentType, size, maxBytes) {
   const isR2 = provider === 'r2';
