@@ -2398,7 +2398,9 @@ function bmnDeriveTitle(caption,file,external){const c=String(caption||'').split
 try{window.bmnDeriveTitle=bmnDeriveTitle}catch(_){}
 /* Tries the documented schema first (title + caption + content + video_url), then falls back ONLY on missing-column errors.
    RLS / NOT NULL / auth errors are never retried, so they surface honestly. */
-async function bmnInsertPost(client,uid,title,caption,mediaUrl,thumbnailUrl=null){
+async function bmnInsertPost(client,uid,title,caption,mediaUrl,thumbnailUrl=null,extra=null){
+  /* publishing options (schedule / trial): one exact insert, never the old fallbacks - a failed schedule must not turn into an instant public post */
+  if(extra&&Object.keys(extra).length){const row={user_id:uid,title,caption,content:caption,video_url:mediaUrl,...(thumbnailUrl?{thumbnail_url:thumbnailUrl}:{}),...extra};const res=await client.from('posts').insert(row);return res.error?{error:res.error}:{error:null,row}}
   const withThumb=thumbnailUrl?[
     {user_id:uid,title,caption,content:caption,video_url:mediaUrl,thumbnail_url:thumbnailUrl},
     {user_id:uid,title,caption,video_url:mediaUrl,thumbnail_url:thumbnailUrl},
@@ -8454,7 +8456,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
       if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('fitOriginal', 'play', '#3ddc84', '#59f1e6', 'Show videos in their own shape', 'Square and wide videos keep their shape instead of filling the whole screen'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] },
-        { h: 'Your activity', rows: [L('vx-history', 'play', '#58aaff', '#9b6bff', 'Watch history', 'Videos you watched, and where long ones stopped', ''), T('pauseHistory', 'eyeoff', '#ffd166', '#ff8a5c', 'Pause watch history', 'New videos are not added while this is on'), L('vx-sounds', 'vol', '#59f1e6', '#58aaff', 'Saved sounds', 'Sounds you saved from videos', '')] }];
+        { h: 'Your activity', rows: [L('vx-history', 'play', '#58aaff', '#9b6bff', 'Watch history', 'Videos you watched, and where long ones stopped', ''), T('pauseHistory', 'eyeoff', '#ffd166', '#ff8a5c', 'Pause watch history', 'New videos are not added while this is on'), L('vx-sounds', 'vol', '#59f1e6', '#58aaff', 'Saved sounds', 'Sounds you saved from videos', '')].concat((window.BMNVX && BMNVX.known('lists')) ? [L('vx-lists', 'play', '#ff7ab6', '#9b6bff', 'Playlists and series', 'Your playlists and series, in order', '')] : []) }];
       if (tab === 'data') return [
         { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
         { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
@@ -8513,6 +8515,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
  if (id === 'data') return window.bmnExportData && window.bmnExportData();
  if (id === 'vx-history') return window.BMNVX && BMNVX.openHistory();
  if (id === 'vx-sounds') return window.BMNVX && BMNVX.openSounds();
+ if (id === 'vx-lists') return window.BMNVX && BMNVX.openLists();
  if (id === 'freespace') return window.bmnFreeSpace && window.bmnFreeSpace();
  if (id === 'help' || id === 'policy' || id === 'terms') return window.bmnInfoSheet && window.bmnInfoSheet(id);
  if (id === 'clear') return Confirm.ask('Reset app preferences?', 'This clears favourites, filters and local preferences on this device. Your account and posts are not touched.', 'Reset', () => { resetData(); toast('Preferences reset', 'check'); }, true);
@@ -8834,7 +8837,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
     open: o => Overlay.open(typeof o === 'string' ? { view: o } : o), close: () => Overlay.close(),
     openStory: uid => Overlay.open({ story: uid }), openProfile: uid => Overlay.open({ view: 'profile', uid }), openInbox: () => { if (window.BMNRealInbox) { window.BMNRealInbox.open(); if (window.bmnSetDock) window.bmnSetDock('inbox'); } else Overlay.open({ view: 'inbox' }); }, openSelfChat: () => { if (window.BMNRealInbox) { window.BMNRealInbox.open(); const id = window.bmnSession && window.bmnSession.user && window.bmnSession.user.id; if (id) setTimeout(() => window.BMNRealInbox.openChat(id), 60); } else Dm.openWith(ME.id); },
     /** Replace the demo videos: [{id,u:'bmn',cap,music,dur,likes,comments,saves,shares, src:'https://…mp4', scene:{…}}] */
-    setPosts(arr) { POSTS = (Array.isArray(arr) ? arr : []).filter(p => p && p.src && p.id).map(p => Object.assign({ likes: 0, comments: 0, saves: 0, shares: 0, dur: 15, scene: SC.s1 }, p)); Feed.build(Feed.mode()); Discover.render(); },
+    setPosts(arr) { POSTS = (Array.isArray(arr) ? arr : []).filter(p => p && p.src && p.id && (!window.BMNVX || BMNVX.visible(p))).map(p => Object.assign({ likes: 0, comments: 0, saves: 0, shares: 0, dur: 15, scene: SC.s1 }, p)); Feed.build(Feed.mode()); Discover.render(); },
     /** Add / update a creator: LGTT.setUser({id:'abc',name:'Abc',handle:'abc',hue:200,followers:10}) */
     setUser(u) { if (u && u.id) U[u.id] = Object.assign({ hue: 210, followers: null, following: null, likes: null }, U[u.id] || {}, u); },
     refreshProfile() { if (ST.view === 'profile') Profile.render(Profile.id()); },
@@ -8994,7 +8997,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
      const likes=Object.prototype.hasOwnProperty.call(window.cachedLikes||{},p.id)?Number(window.cachedLikes[p.id]):(window.__bmnLikesOk?0:null);
      const comments=Array.isArray((window.cachedComments||{})[p.id])?(window.cachedComments[p.id].length):(window.__bmnCommentsOk?0:null);
      const currentId=String(window.bmnSession?.user?.id||'');
-     return {id,u:(currentId&&String(p.user_id||'')===currentId)?'bmn':String(p.user_id||''),cap,music:'',dur:null,likes,comments,saves:null,shares:null,src:video?raw:'',poster:/^(https?:\/\/|blob:|data:)/i.test(String(p.thumbnail_display_url||''))?String(p.thumbnail_display_url):'',scene:{k:'aurora',a:'#111827',b:'#24324a',c:'#5a8dd8',g:'',kin:[]},created_at:p.created_at,realMediaType:mediaType,authorName:author.display_name||author.username||'BMN Community member'};
+     return {id,_st:String(p.status||''),_trial:p.trial===true,_at:p.publish_at||null,u:(currentId&&String(p.user_id||'')===currentId)?'bmn':String(p.user_id||''),cap,music:'',dur:null,likes,comments,saves:null,shares:null,src:video?raw:'',poster:/^(https?:\/\/|blob:|data:)/i.test(String(p.thumbnail_display_url||''))?String(p.thumbnail_display_url):'',scene:{k:'aurora',a:'#111827',b:'#24324a',c:'#5a8dd8',g:'',kin:[]},created_at:p.created_at,realMediaType:mediaType,authorName:author.display_name||author.username||'BMN Community member'};
    }).filter(p=>p.src);
    if(!mapped.length&&(window.__bmnHadPosts||!window.__bmnFeedSettled)){return}
   if(mapped.length){window.__bmnLastMapped=mapped;window.__bmnHadPosts=true;try{window.bmnCacheFeed&&window.bmnCacheFeed(mapped)}catch(_){}}
@@ -12089,6 +12092,7 @@ function build(){
  +'<div class="cv-card cv-glass" data-trimcard><h4>Trim</h4><div class="cv-row"><span>Start <b data-ts>0:00</b></span><span>End <b data-te>0:00</b></span></div><input type="range" data-trim="s" min="0" max="1" step="0.1" value="0" aria-label="Trim start"><input type="range" data-trim="e" min="0" max="1" step="0.1" value="1" aria-label="Trim end"><div class="cv-status" data-trimnote></div></div>'
  +'<div class="cv-card cv-glass"><h4>Framing</h4><div class="cv-chips" role="group" aria-label="Aspect ratio"><button type="button" class="cv-chip" data-aspect="original" aria-pressed="true">Original</button><button type="button" class="cv-chip" data-aspect="portrait" aria-pressed="false">Portrait 9:16</button><button type="button" class="cv-chip" data-aspect="square" aria-pressed="false">Square 1:1</button></div></div>'
  +'<div class="cv-card cv-glass"><h4>Details</h4><input class="cv-in" data-cap maxlength="150" placeholder="Write a caption…" aria-label="Caption" enterkeyhint="done"><textarea class="cv-ta" data-desc maxlength="2800" placeholder="Optional description" aria-label="Description"></textarea></div>'
+ +'<div class="cv-card cv-glass" data-vx-pub hidden><h4>When to publish</h4><label class="cv-row" style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin:6px 0"><span>Schedule for later</span><input class="cv-in" type="datetime-local" data-sched aria-label="Publish date and time" style="max-width:210px"></label><label class="cv-row" style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin:6px 0"><span>Trial: show to a small audience first<small style="display:block;opacity:.6">About 1 in 10 viewers see it in For You until you remove the trial.</small></span><input type="checkbox" data-trial aria-label="Trial publishing"></label></div>'
  +'<div class="cv-chips"><label class="cv-chip" style="position:relative;display:inline-flex;align-items:center;overflow:hidden">Replace media<input type="file" accept="image/*,video/*" data-in="library" style="position:absolute;inset:0;opacity:0;font-size:0"></label></div>'
  +'<div class="cv-prog"><div class="cv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="cv-row"><span class="cv-status" data-phase></span><button type="button" class="cv-pill" data-act="cancelup">Cancel upload</button></div></div>'
  +'<div class="cv-status" data-status role="status" aria-live="polite"></div></div></div>'
@@ -12110,7 +12114,7 @@ function installGuards(){
  window.addEventListener('popstate',e=>{if(editorOpen()){e.stopImmediatePropagation();attemptBack(true)}},true);
 }
 /* ---------- open / close ---------- */
-function show(mode){build();installGuards();root.classList.remove('chooser','editor');root.classList.add('open',mode);document.documentElement.style.overscrollBehavior='none';
+function show(mode){build();installGuards();try{window.BMNVX&&BMNVX.schema().then(ok=>{const c=root&&root.querySelector('[data-vx-pub]');if(c)c.hidden=!ok})}catch(_){}root.classList.remove('chooser','editor');root.classList.add('open',mode);document.documentElement.style.overscrollBehavior='none';
  if(mode==='editor'){try{history.pushState({bmnCV:1},'')}catch(_){}}}
 function hide(){if(!root)return;root.classList.remove('open','chooser','editor','busy');document.documentElement.style.overscrollBehavior=''}
 function openChooser(){if(!SB()){toast('Community is still connecting. Try again in a moment.');}
@@ -12146,7 +12150,7 @@ function reset(keepText){
  try{if(S.url)URL.revokeObjectURL(S.url)}catch(_){}
  S.file=null;S.url='';S.kind='';S.dur=0;S.start=0;S.end=0;S.aspect='original';S.uploaded=null;S.vw=S.vh=0;
  if(vid){try{vid.pause()}catch(_){}vid=null}
- if(root){const fr=$('.cv-frame');fr&&fr.querySelectorAll('video,img').forEach(n=>n.remove());if(!keepText){$('[data-cap]').value='';$('[data-desc]').value=''}status('');root.classList.remove('busy');
+ if(root){const fr=$('.cv-frame');fr&&fr.querySelectorAll('video,img').forEach(n=>n.remove());if(!keepText){$('[data-cap]').value='';$('[data-desc]').value='';const sc=$('[data-sched]'),tr=$('[data-trial]');if(sc)sc.value='';if(tr)tr.checked=false}status('');root.classList.remove('busy');
   root.querySelectorAll('[data-aspect]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.aspect==='original')))}
 }
 function renderStage(){
@@ -12341,11 +12345,13 @@ async function publish(){
   if(S.cancel)throw new Error('cancelled');
   prog(.97,'Saving post');
   const {media,thumb:th}=S.uploaded;
-  const res=await bmnInsertPost(sb,sess.user.id,bmnDeriveTitle(text,S.uploaded.file,''),text,media,th);
+  const extra={};let schedAt=null;
+  {const pc=$('[data-vx-pub]');if(pc&&!pc.hidden){const sv=$('[data-sched]').value;if(sv){schedAt=new Date(sv);if(!(schedAt.getTime()>Date.now()+60000))throw new Error('Pick a time at least a minute from now, or clear the schedule to publish now.');extra.status='scheduled';extra.publish_at=schedAt.toISOString()}if($('[data-trial]').checked)extra.trial=true}}
+  const res=await bmnInsertPost(sb,sess.user.id,bmnDeriveTitle(text,S.uploaded.file,''),text,media,th,extra);
   if(res&&res.error){throw res.error}
   created=true;S.published=true;prog(1,'Published');
   clearDraft();
-  toast('Your post is live on BMN.');
+  toast(schedAt?('Scheduled for '+schedAt.toLocaleString([], {dateStyle:'medium',timeStyle:'short'})+'.'):extra.trial?'Your trial post is live for a small audience.':'Your post is live on BMN.');
   const keep=S.url;reset();hide();
   try{await loadCommunityPosts()}catch(_){}
   try{window.dispatchEvent(new CustomEvent('bmn:post-published'));window.LGTT&&LGTT.refreshProfile&&LGTT.refreshProfile();window.LGTT&&LGTT.patchCounts&&LGTT.patchCounts()}catch(_){}

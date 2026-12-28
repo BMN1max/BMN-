@@ -60,6 +60,8 @@
     '.vx-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;color:inherit;padding:12px 14px;position:relative;font:inherit}.vx-row+.vx-row::before{content:"";position:absolute;left:14px;right:0;top:0;height:.5px;background:rgba(255,255,255,.14)}.vx-row:active{background:rgba(255,255,255,.07)}' +
     '.vx-t{flex:1;min-width:0}.vx-t strong{display:block;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vx-t small{display:block;opacity:.6;font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.vx-x{flex:none;border:0;background:rgba(255,255,255,.1);color:inherit;width:30px;height:30px;border-radius:50%;font-size:16px;line-height:1}.vx-bar{height:3px;border-radius:2px;background:rgba(255,255,255,.15);margin-top:6px;overflow:hidden}.vx-bar i{display:block;height:100%;background:#7aa2ff}' +
+
+    '.vx-in{flex:1;min-width:0;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px}.vx-btns{display:flex;gap:8px;padding:10px 14px}.vx-btns button{flex:1;border:0;border-radius:12px;padding:11px 8px;font:inherit;font-weight:600;background:rgba(122,162,255,.22);color:#c9d8ff}html[data-bmn-theme="light"] .vx-in{border-color:rgba(60,60,67,.25);background:#fff}html[data-bmn-theme="light"] .vx-btns button{color:#1a4fd6}' +
     '.vx-empty{padding:30px 18px;text-align:center;opacity:.65}.vx-danger{color:#ff6b6b}.vx-act{color:#9db4ff;font-weight:600}' +
     'html[data-bmn-theme="light"] .vx-sheet{background:#fff;color:#111}html[data-bmn-theme="light"] .vx-card{background:#f2f2f7}html[data-bmn-theme="light"] .vx-row+.vx-row::before{background:rgba(60,60,67,.2)}html[data-bmn-theme="light"] .vx-x{background:rgba(60,60,67,.12)}html[data-bmn-theme="light"] .vx-grab{background:rgba(60,60,67,.3)}';
   function css() { if (D.getElementById('vxCss')) return; var s = D.createElement('style'); s.id = 'vxCss'; s.textContent = CSS; D.head.appendChild(s); }
@@ -131,13 +133,167 @@
     };
   }
 
+
+  /* ---------- chapters: timestamps written in the caption, e.g. "0:00 Intro" ---------- */
+  function parseChapters(text) {
+    var out = [], seen = {};
+    String(text || '').split(/\r?\n/).forEach(function (ln) {
+      var m = /^\s*(?:[-\u2022*]\s*)?(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\s*(?:[-\u2013\u2014:\u00b7.)]\s*)?(.{1,60})$/.exec(ln);
+      if (!m) return;
+      if (+m[3] > 59 || (m[1] && +m[2] > 59)) return;
+      var t = (m[1] ? +m[1] * 3600 : 0) + (+m[2]) * 60 + (+m[3]), title = m[4].trim();
+      if (!title || seen[t]) return; seen[t] = 1; out.push({ t: t, title: title });
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    return out.length >= 2 ? out : [];
+  }
+  function openChapters(slide, p) {
+    var v = slide && slide.querySelector ? slide.querySelector('video') : null, all = parseChapters(p && p.cap);
+    if (!v || !all.length) return;
+    var dur = isFinite(v.duration) ? v.duration : 0, list = all.filter(function (c) { return !dur || c.t < dur; });
+    var sc = sheet('Chapters', function () {
+      var now = v.currentTime || 0, curI = -1; list.forEach(function (c, i) { if (c.t <= now + 0.3) curI = i; });
+      return '<div class="vx-card">' + list.map(function (c, i) { return '<button type="button" class="vx-row" data-vx="seek" data-id="' + i + '"><span class="vx-t"><strong' + (i === curI ? ' class="vx-act"' : '') + '>' + esc(c.title) + '</strong><small>' + mmss(c.t) + (i === curI ? ' \u00b7 playing now' : '') + '</small></span></button>'; }).join('') + '</div>';
+    });
+    sc.__act = function (a, id) {
+      if (a !== 'seek') return;
+      var c = list[+id]; if (!c) return true;
+      try { v.currentTime = c.t; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (_) { }
+      close(); return true;
+    };
+  }
+
+  /* ---------- playlists + series (need the V1 tables; hidden until they exist) ---------- */
+  function me() { return (W.bmnSession && W.bmnSession.user && W.bmnSession.user.id) || ''; }
+  function lists() {
+    if (listsP) return listsP;
+    var c = sbc(); if (!c) return Promise.resolve(false);
+    listsP = Promise.resolve(c.from('playlists').select('id').limit(1)).then(function (r) { return !!(r && !r.error); }, function () { return false; })
+      .then(function (ok) { if (ok) return Promise.resolve(sbc().from('playlist_items').select('post_id').limit(1)).then(function (r) { return !!(r && !r.error); }, function () { return false; }); return false; });
+    listsP.then(function (ok) { listsOk = !!ok; if (!ok) listsP = null; });
+    return listsP;
+  }
+  function known(k) { return k === 'lists' ? listsOk : k === 'pub' ? pubOk : false; }
+  function errText(r) { return (r && r.error && (r.error.message || r.error.code)) || 'Try again.'; }
+  function myLists() {
+    var c = sbc(), id = me(); if (!c || !id) return Promise.resolve([]);
+    return Promise.resolve(c.from('playlists').select('id,title,kind,visibility,created_at').eq('owner_id', id).order('created_at', { ascending: false })).then(function (r) {
+      var rows = (r && r.data) || []; if (!rows.length) return [];
+      return Promise.resolve(c.from('playlist_items').select('playlist_id,post_id,position').in('playlist_id', rows.map(function (x) { return x.id; }))).then(function (ir) {
+        var n = {}; ((ir && ir.data) || []).forEach(function (it) { n[it.playlist_id] = (n[it.playlist_id] || 0) + 1; });
+        rows.forEach(function (x) { x.n = n[x.id] || 0; }); return rows;
+      });
+    });
+  }
+  function addToList(listId, postId) {
+    var c = sbc();
+    return Promise.resolve(c.from('playlist_items').select('post_id,position').eq('playlist_id', listId)).then(function (r) {
+      var rows = (r && r.data) || [], top = 0, i;
+      for (i = 0; i < rows.length; i++) { if (rows[i].post_id === postId) return { error: { code: '23505' } }; top = Math.max(top, Number(rows[i].position) || 0); }
+      return c.from('playlist_items').insert({ playlist_id: listId, post_id: postId, position: top + 1 });
+    }).then(function (r) { if (r && r.error) { if (r.error.code === '23505') return 'dup'; throw new Error(errText(r)); } return 'ok'; });
+  }
+  function openAddTo(slide, p) {
+    var b = base(p.id), own = p.u === 'bmn', rowsCache = [];
+    var sc = sheet('Add to playlist or series', function () { return '<div class="vx-empty">Loading\u2026</div>'; });
+    var body = sc.querySelector('.vx-body');
+    function paint() {
+      var shown = rowsCache.filter(function (x) { return x.kind === 'playlist' || own; });
+      body.innerHTML = (shown.length ? '<div class="vx-card">' + shown.map(function (x) { return '<button type="button" class="vx-row" data-vx="add" data-id="' + esc(x.id) + '"><span class="vx-t"><strong>' + esc(x.title) + '</strong><small>' + (x.kind === 'series' ? 'Series' : 'Playlist') + ' \u00b7 ' + x.n + (x.n === 1 ? ' video' : ' videos') + '</small></span></button>'; }).join('') + '</div>' : '<div class="vx-empty">You have no ' + (own ? 'playlists or series' : 'playlists') + ' yet. Make one below.</div>') +
+        '<div class="vx-sec">New</div><div class="vx-card"><div class="vx-row"><input class="vx-in" data-vx-name maxlength="80" placeholder="Name" aria-label="Name"></div></div><div class="vx-btns"><button type="button" data-vx="mk-playlist">New playlist</button>' + (own ? '<button type="button" data-vx="mk-series">New series</button>' : '') + '</div>' + (own ? '' : '<div class="vx-sec">Series can only hold your own videos.</div>');
+    }
+    myLists().then(function (rows) { rowsCache = rows; paint(); }, function () { body.innerHTML = '<div class="vx-empty">Could not load your lists. Check your connection.</div>'; });
+    sc.__act = function (a, id) {
+      if (a === 'add') { addToList(id, b).then(function (s) { toast(s === 'dup' ? 'Already in this list' : 'Added'); close(); }, function (e) { toast('Could not add: ' + e.message); }); return true; }
+      if (a === 'mk-playlist' || a === 'mk-series') {
+        var inp = sc.querySelector('[data-vx-name]'), name = inp ? inp.value.trim() : ''; if (!name) { toast('Give it a name first'); return true; }
+        var kind = a === 'mk-series' ? 'series' : 'playlist';
+        Promise.resolve(sbc().from('playlists').insert({ owner_id: me(), title: name.slice(0, 80), kind: kind }).select().single()).then(function (r) {
+          if (!r || r.error || !r.data) throw new Error(errText(r));
+          return addToList(r.data.id, b);
+        }).then(function () { toast((kind === 'series' ? 'Series' : 'Playlist') + ' created'); close(); }, function (e) { toast('Could not create: ' + e.message); });
+        return true;
+      }
+    };
+  }
+  function openLists() {
+    var rowsCache = null;
+    var sc = sheet('Playlists and series', function () { return '<div class="vx-empty">Loading\u2026</div>'; });
+    var body = sc.querySelector('.vx-body');
+    function paint() {
+      if (!rowsCache.length) { body.innerHTML = '<div class="vx-empty">Press and hold a video, then choose Add to playlist or series.</div>'; return; }
+      body.innerHTML = '<div class="vx-card">' + rowsCache.map(function (x) { return '<button type="button" class="vx-row" data-vx="list" data-id="' + esc(x.id) + '"><span class="vx-t"><strong>' + esc(x.title) + '</strong><small>' + (x.kind === 'series' ? 'Series' : 'Playlist') + ' \u00b7 ' + x.n + (x.n === 1 ? ' video' : ' videos') + '</small></span></button>'; }).join('') + '</div>';
+    }
+    myLists().then(function (rows) { rowsCache = rows; paint(); }, function () { body.innerHTML = '<div class="vx-empty">Could not load your lists. Check your connection.</div>'; });
+    sc.__act = function (a, id) { if (a === 'list') { openList(id); return true; } };
+  }
+  function openList(listId) {
+    var c = sbc(), info = null, items = [], caps = {};
+    var sc = sheet('Playlist', function () { return '<div class="vx-empty">Loading\u2026</div>'; });
+    var body = sc.querySelector('.vx-body'), head = sc.querySelector('.vx-h b');
+    function paint() {
+      if (!info) { body.innerHTML = '<div class="vx-empty">This list could not be opened.</div>'; return; }
+      var ser = info.kind === 'series'; head.textContent = info.title;
+      body.innerHTML = '<div class="vx-card"><button type="button" class="vx-row" data-vx="back"><span class="vx-t"><strong>\u2039 All playlists and series</strong></span></button></div>' +
+        (items.length ? '<div class="vx-sec">' + (ser ? 'Episodes in order' : 'Videos') + '</div><div class="vx-card">' + items.map(function (it, i) { return '<div class="vx-row"><button type="button" class="vx-row" style="padding:0;flex:1;min-width:0" data-vx="open" data-id="' + esc(it.post_id) + '"><span class="vx-t"><strong>' + (ser ? 'Episode ' + (i + 1) : (i + 1) + '.') + ' \u00b7 ' + esc(caps[it.post_id] || 'Video') + '</strong></span></button><button type="button" class="vx-x" data-vx="rm" data-id="' + esc(it.post_id) + '" aria-label="Remove">\u00d7</button></div>'; }).join('') + '</div>' : '<div class="vx-empty">Nothing here yet.</div>') +
+        '<div class="vx-card" style="margin-top:14px"><button type="button" class="vx-row vx-danger" data-vx="del">Delete this ' + (ser ? 'series' : 'playlist') + '</button></div>';
+    }
+    Promise.resolve(c.from('playlists').select('id,title,kind').eq('id', listId).maybeSingle()).then(function (r) {
+      info = r && r.data; if (!info) return;
+      return Promise.resolve(c.from('playlist_items').select('post_id,position').eq('playlist_id', listId).order('position', { ascending: true })).then(function (ir) {
+        items = (ir && ir.data) || []; if (!items.length) return;
+        return Promise.resolve(c.from('posts').select('id,caption,title').in('id', items.map(function (x) { return x.post_id; }))).then(function (pr) { ((pr && pr.data) || []).forEach(function (x) { caps[x.id] = String(x.caption || x.title || '').slice(0, 70); }); });
+      });
+    }).then(paint, function () { body.innerHTML = '<div class="vx-empty">Could not load this list. Check your connection.</div>'; });
+    sc.__act = function (a, id) {
+      if (a === 'back') { openLists(); return true; }
+      if (a === 'open') { openPost(id); return true; }
+      if (a === 'rm') { Promise.resolve(c.from('playlist_items').delete().eq('playlist_id', listId).eq('post_id', id)).then(function (r) { if (r && r.error) throw new Error(errText(r)); items = items.filter(function (x) { return x.post_id !== id; }); paint(); }, function (e) { toast('Could not remove: ' + e.message); }); return true; }
+      if (a === 'del') { if (!W.confirm('Delete this list? The videos stay on BMN.')) return true; Promise.resolve(c.from('playlists').delete().eq('id', listId)).then(function (r) { if (r && r.error) throw new Error(errText(r)); toast('Deleted'); openLists(); }, function (e) { toast('Could not delete: ' + e.message); }); return true; }
+    };
+  }
+  setTimeout(function () { lists(); schema(); }, 3500);
+
   /* ---------- quick menu items (long-press on a video) ---------- */
   function menuItems(slide, p) {
     var v = slide && slide.querySelector ? slide.querySelector('video') : null, u = (cur && cur.id === base(p.id)) ? cur.user : null, items = [];
     if (v) items.push({ label: 'Loop this video · ' + (v.loop ? 'On' : 'Off'), icon: 'repeat', fn: function () { v.loop = !v.loop; toast(v.loop ? 'Looping this video' : 'Plays once, then stops at the end'); } });
+    if (v && parseChapters(p.cap).length) items.push({ label: 'Chapters \u00b7 ' + parseChapters(p.cap).length, icon: 'play', fn: function () { openChapters(slide, p); } });
+    if (listsOk && me()) items.push({ label: 'Add to playlist or series', icon: 'bookmark', fn: function () { openAddTo(slide, p); } });
     items.push({ label: isSaved(p) ? 'Remove saved sound' : 'Save sound', icon: 'bookmark', fn: function () { toggleSound(p, u); } });
     return items;
   }
 
-  W.BMNVX = { watched: watched, menuItems: menuItems, openSound: openSound, openHistory: openHistory, openSounds: openSounds, _db: db, _close: close };
+
+  /* ---------- publishing options: schema probe, visibility, due-post publisher ---------- */
+  var schemaP = null, pubOk = false, listsOk = false, listsP = null;
+  function sbc() { return W.bmnSupabase || null; }
+  /* true only when the database really has posts.publish_at and posts.trial (the V1 migration was applied); never guessed */
+  function schema() {
+    if (schemaP) return schemaP;
+    var c = sbc(); if (!c) return Promise.resolve(false);   /* not cached: the client may appear later */
+    schemaP = Promise.resolve(c.from('posts').select('publish_at,trial').limit(1)).then(function (r) { return !!(r && !r.error); }, function () { return false; });
+    schemaP.then(function (ok) { pubOk = !!ok; if (!ok) schemaP = null; });  /* retry next time if it was a network blip or not migrated yet */
+    return schemaP;
+  }
+  /* scheduled posts never show in the feed; a trial post is shown to its owner and to roughly 1 in 10 viewers, stable per viewer */
+  function hash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function visible(p) {
+    if (!p) return false;
+    if (p._st === 'scheduled') return false;
+    if (p._trial && p.u !== 'bmn') { var me = (W.bmnSession && W.bmnSession.user && W.bmnSession.user.id) || 'anon'; return hash(String(p.id) + '|' + me) % 10 === 0; }
+    return true;
+  }
+  /* flips posts whose time has come (server function; harmless when it is not installed) */
+  var lastDue = 0;
+  function publishDue() {
+    var c = sbc(); if (!c || !W.bmnSession || Date.now() - lastDue < 30000) return Promise.resolve(0);
+    lastDue = Date.now();
+    return schema().then(function (ok) { if (!ok) return 0; return Promise.resolve(c.rpc('bmn_publish_due_posts')).then(function (r) { return r && !r.error ? Number(r.data || 0) : 0; }, function () { return 0; }); });
+  }
+  W.addEventListener('online', function () { publishDue(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) publishDue(); });
+  setTimeout(function () { publishDue().then(function (n) { if (n > 0 && W.loadCommunityPosts) { try { W.loadCommunityPosts(); } catch (_) {} } }); }, 4000);
+
+  W.BMNVX = { _reset: function () { schemaP = null; listsP = null; pubOk = false; listsOk = false; }, known: known, lists: lists, parseChapters: parseChapters, openLists: openLists, openChapters: openChapters, schema: schema, visible: visible, publishDue: publishDue, watched: watched, menuItems: menuItems, openSound: openSound, openHistory: openHistory, openSounds: openSounds, _db: db, _close: close };
 })();

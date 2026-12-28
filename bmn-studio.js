@@ -423,6 +423,7 @@
       + '<div class="st-pub-body" data-pubbody><div class="st-mini"><img data-pubprev alt=""><div><b data-pubsum></b><div class="st-note" data-pubfmt></div></div></div>'
       + '<div class="st-card st-glass"><h4>Details</h4><input class="st-in" data-cap maxlength="150" placeholder="Write a caption…" aria-label="Caption" enterkeyhint="done"><textarea class="st-ta" data-desc maxlength="2800" placeholder="Optional description" aria-label="Description"></textarea></div>'
       + '<div class="st-card st-glass"><h4>Hashtags</h4><div class="st-tags" data-tags></div><div style="display:flex;gap:8px"><input class="st-in" data-tagin maxlength="30" placeholder="Add a hashtag" aria-label="Add a hashtag" enterkeyhint="done" autocapitalize="none" autocorrect="off"><button type="button" class="st-pill" data-act="addtag" aria-label="Add hashtag">' + I.plus + '</button></div><div class="st-note">Hashtags are saved in your caption, where BMN already finds them for Discover.</div></div>'
+      + '<div class="st-card st-glass" data-vx-pub hidden><h4>When to publish</h4><label style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin:6px 0"><span>Schedule for later</span><input class="st-in" type="datetime-local" data-sched aria-label="Publish date and time" style="max-width:210px"></label><label style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin:6px 0"><span>Trial: show to a small audience first<small style="display:block;opacity:.6">About 1 in 10 viewers see it in For You until you remove the trial.</small></span><input type="checkbox" data-trial aria-label="Trial publishing"></label></div>'
       + '<div class="st-card st-glass" data-covercard><h4>Cover</h4><div class="st-covers" data-covers></div><div class="st-note" data-covernote></div></div>'
       + '<div class="st-card st-glass"><h4>Not ready yet?</h4><button type="button" class="st-pill" data-act="savedraft">Save draft</button><div class="st-note">Keeps your clips, edits, caption and cover so you can finish later from Create &rarr; Drafts. Music files are not kept in drafts.</div></div>'
       + '<div class="st-card st-glass st-dr-card"><h4>Not ready yet?</h4><button type="button" class="st-pill" data-act="savedraft">Save draft</button><div class="st-note">Keeps your clips, edits, caption and cover so you can finish later from Create &rarr; Drafts. Music files are not kept in drafts.</div></div>'
@@ -756,6 +757,15 @@
     var how = isPristine() ? 'Your original file is uploaded as it is.' : (k === 'photo' ? 'Your edits are applied to the photo before it uploads.' : 'Your edits are applied by this device while it prepares the video (about ' + fmtT(tl) + '). Keep BMN open until it finishes.');
     $('[data-pubfmt]').textContent = how + (!isPristine() && k === 'video' && !canRecord() ? ' This browser cannot prepare edited video.' : '');
     $('[data-covercard]').hidden = k === 'photo'; buildCovers();
+    try { W.BMNVX && BMNVX.schema().then(function (ok) { var c = $('[data-vx-pub]'); if (c) c.hidden = !ok; }); } catch (_) { }
+  }
+  /* schedule / trial choices; a bad time stops here, before any upload starts */
+  function pubOptions() {
+    var o = { extra: {}, at: null, err: '' }, c = $('[data-vx-pub]'); if (!c || c.hidden) return o;
+    var v = $('[data-sched]').value;
+    if (v) { var d = new Date(v); if (isNaN(d.getTime()) || d.getTime() < Date.now() + 60000) { o.err = 'Pick a time at least a minute from now, or clear the schedule to publish now.'; return o; } o.at = d; o.extra.status = 'scheduled'; o.extra.publish_at = d.toISOString(); }
+    if ($('[data-trial]').checked) o.extra.trial = true;
+    return o;
   }
   async function buildCovers() {
     var tok = ++covering; if (outKind() === 'photo') { prevFrame(); return; }
@@ -791,6 +801,7 @@
     var kind = outKind(), pristine = isPristine();
     if (kind === 'video' && !pristine && !canRecord()) { status('This browser cannot prepare an edited video. Remove your edits to post the original, or use Chrome/Safari on a newer device.', true); return; }
     if (kind === 'video' && !pristine && totalLen() > MAX_TOTAL) { status('Edited videos can be up to ' + fmtT(MAX_TOTAL) + ' long here. Yours is ' + fmtT(totalLen()) + '. Trim it or remove a clip.', true); return; }
+    var popt = pubOptions(); if (popt.err) { status(popt.err, true); return; }
     var text = [S.caption.trim(), S.desc.trim(), S.tags.map(function (t) { return '#' + t; }).join(' ')].filter(Boolean).join('\n\n');
     busyPub = true; root.classList.add('busy'); $('[data-act="publish"]').disabled = true; $('[data-act="toedit2"]').disabled = true; status('');
     ctlPub = { cancel: false, prog: function (p) { prog(p * .5, 'Preparing video'); } };
@@ -821,11 +832,12 @@
       }
       if (ctlPub.cancel) throw new Error('cancelled');
       prog(.97, 'Saving post');
-      var res = await bmnInsertPost(sb, sess.user.id, bmnDeriveTitle(text, S.up.file, ''), text, S.up.media, S.up.thumb);
+      var res = await bmnInsertPost(sb, sess.user.id, bmnDeriveTitle(text, S.up.file, ''), text, S.up.media, S.up.thumb, popt.extra);
       if (res && res.error) throw res.error;
       if (S.draftId) dropDraftRow(S.draftId);
       prog(1, 'Published'); var tm = 0;
-      clearDraft(); closeStudio(true); note('Your post is live on BMN.');
+      clearDraft(); closeStudio(true); note(popt.at ? ('Scheduled for ' + popt.at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '.') : popt.extra.trial ? 'Your trial post is live for a small audience.' : 'Your post is live on BMN.');
+      try { var sc = $('[data-sched]'), tr = $('[data-trial]'); if (sc) sc.value = ''; if (tr) tr.checked = false; } catch (_) { }
       try { await loadCommunityPosts(); } catch (_) { }
       try { W.dispatchEvent(new CustomEvent('bmn:post-published')); W.LGTT && LGTT.refreshProfile && LGTT.refreshProfile(); W.LGTT && LGTT.patchCounts && LGTT.patchCounts(); } catch (_) { }
       W.__cvAllowFeed = true; try { W.LGTT && LGTT.setView && LGTT.setView('feed'); } catch (_) { } W.__cvAllowFeed = false;
