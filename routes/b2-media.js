@@ -101,8 +101,8 @@ router.get('/play', async (req, res) => {
 
 function safeDownloadName(raw, key) {
   const base = String(raw || '').replace(/[^a-z0-9._-]/gi, '').slice(0, 60);
-  const ext = (/\\.(mp4|mov|webm)$/i.exec(key) || [, 'mp4'])[1].toLowerCase();
-  const stem = base.replace(/\\.(mp4|mov|webm)$/i, '') || 'bmn-video';
+  const ext = (/\.(mp4|mov|webm)$/i.exec(key) || [, 'mp4'])[1].toLowerCase();
+  const stem = base.replace(/\.(mp4|mov|webm)$/i, '') || 'bmn-video';
   return `${stem}.${ext}`;
 }
 
