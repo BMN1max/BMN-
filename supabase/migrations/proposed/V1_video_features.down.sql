@@ -1,3 +1,4 @@
+DROP FUNCTION IF EXISTS public.bmn_publish_due_posts();
 -- Rollback for V1_video_features.sql (removes the new tables and columns; existing posts are untouched)
 DROP TABLE IF EXISTS public.favourite_sounds, public.sounds, public.playlist_items, public.playlists;
 ALTER TABLE public.profiles DROP COLUMN IF EXISTS region;

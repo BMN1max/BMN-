@@ -86,3 +86,14 @@ DROP POLICY IF EXISTS sounds_write ON public.sounds;
 CREATE POLICY sounds_write ON public.sounds FOR ALL USING (owner_id = auth.uid()) WITH CHECK (owner_id = auth.uid());
 DROP POLICY IF EXISTS favourite_sounds_own ON public.favourite_sounds;
 CREATE POLICY favourite_sounds_own ON public.favourite_sounds FOR ALL USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+-- Scheduled posts go live when their time has come. Any signed-in visitor's app calls this when it opens; it only ever flips rows whose publish_at has already passed.
+CREATE OR REPLACE FUNCTION public.bmn_publish_due_posts() RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE n integer;
+BEGIN
+  UPDATE public.posts SET status = 'published', created_at = now(), updated_at = now() WHERE status = 'scheduled' AND publish_at IS NOT NULL AND publish_at <= now();
+  GET DIAGNOSTICS n = ROW_COUNT; RETURN n;
+END $$;
+REVOKE ALL ON FUNCTION public.bmn_publish_due_posts() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.bmn_publish_due_posts() TO authenticated;
