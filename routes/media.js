@@ -229,6 +229,8 @@ function providerOrder() {
 async function createProviderTicket(provider, req, userId, key, contentType, size, maxBytes) {
   const isR2 = provider === 'r2';
   const store = isR2 ? { client: getR2(), bucket: bucketName() } : getB2();
+  // Verify real bucket access before issuing a ticket; signing alone does not prove credentials work.
+  await store.client.send(new HeadBucketCommand({ Bucket: store.bucket }));
   const commandInput = { Bucket: store.bucket, Key: key, ContentType: contentType };
   const signLength = process.env[isR2 ? 'R2_SIGN_CONTENT_LENGTH' : 'B2_SIGN_CONTENT_LENGTH'];
   if (String(signLength || '').toLowerCase() === 'true') commandInput.ContentLength = size;
