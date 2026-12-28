@@ -40,7 +40,7 @@ const { seedMessages, U } = require('./msg_seed.js');
   check('history lists both, newest first', JSON.stringify(r.hist2) === '["p2","p1"]', JSON.stringify(r.hist2));
   check('watched() knows batch ids too', r.watched === true);
   check('Pause watch history stops new entries', r.paused === false);
-  check('quick menu has Loop and Save sound', r.menu.length === 2 && /Loop this video/.test(r.menu[0]) && /sound/i.test(r.menu[1]), JSON.stringify(r.menu));
+  check('quick menu has Loop and Save sound', /Loop this video/.test(r.menu[0]) && /sound/i.test(r.menu[r.menu.length - 1]) && r.menu.every(l => /^(Loop this video|Chapters|Add to playlist or series|Save sound|Remove saved sound)/.test(l))  /* the playlist item appears only once the tables exist (the fixture has them) */, JSON.stringify(r.menu));
   check('Loop item turns looping off', r.loopAfter === false, String(r.loopAfter));
   /* ---- sheets ---- */
   const sh = await p.evaluate(async () => {
