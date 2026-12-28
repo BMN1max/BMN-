@@ -16,10 +16,23 @@ const touch = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, 
   check(T + 'feed switch: a quick tap does NOT lift/expand the glass', quick === false, String(quick));
   check(T + 'feed switch: a tap moves the pill to Following', afterTap === 'true', afterTap);
   { const names = await p.evaluate(() => [...document.querySelectorAll('#lgttTabs [data-tab]')].map(b => b.dataset.tab).join(','));
-    check(T + 'top dock has the real destinations Following, Friends and For You (no placeholder tabs)', names === 'following,friends,fyp', names); }
+    check(T + 'top dock has the real destinations Following and For You (no placeholder tabs)', names === 'following,fyp', names); }
   f = await ctr('#lgttTabs [data-tab="fyp"]');
   await touch(cdp, 'touchStart', f.x, f.y); await sleep(420); for (let k = 1; k <= 5; k++) { await touch(cdp, 'touchMove', f.x - k * 6, f.y); await sleep(40); } const held = await lifted(); await touch(cdp, 'touchEnd'); await sleep(700);
   check(T + 'feed switch: press, hold and drag DOES lift/expand the glass', held === true, String(held));
+  /* ---- bottom floating dock ---- */
+  { const dockState = () => p.evaluate(() => { const d = document.querySelector('#lgttDock'); const on = d.querySelector('.lgtt-dk.on'); return { lifted: (() => { const tr = d.matches('.lg-track') ? d : d.querySelector('.lg-track'); return !!(tr && tr.hasAttribute('data-lifted')); })()   /* the first track is the real one; the second is the engine's inner mirror copy */, on: on ? on.dataset.dock : null, view: document.querySelector('#lgttStage').dataset.view }; });
+    let h = await ctr('#lgttDock [data-dock="feed"]'); let t = await ctr('#lgttDock [data-dock="inbox"]');
+    await touch(cdp, 'touchStart', h.x, h.y); await sleep(60); const q = await dockState(); await touch(cdp, 'touchEnd'); await sleep(500);
+    check(T + 'bottom dock: a quick tap on Home does not expand the glass', q.lifted === false, JSON.stringify(q));
+    h = await ctr('#lgttDock [data-dock="feed"]'); t = await ctr('#lgttDock [data-dock="inbox"]');
+    await touch(cdp, 'touchStart', h.x, h.y); await sleep(480); const steps = 10; for (let k = 1; k <= steps; k++) { await touch(cdp, 'touchMove', h.x + (t.x - h.x) * k / steps, h.y); await sleep(40); }
+    const hd = await dockState(); await touch(cdp, 'touchEnd'); await sleep(900); const rel = await dockState();
+    check(T + 'bottom dock: press and hold, then drag, expands the glass and moves with the finger', hd.lifted === true, JSON.stringify(hd));
+        check(T + 'bottom dock: releasing on Inbox opens Inbox', rel.on === 'inbox', JSON.stringify(rel));
+    await p.evaluate(() => document.querySelector('#lgttDock [data-dock="feed"]').click()); let back = null; for (let k = 0; k < 12; k++) { await sleep(300); back = await dockState(); if (!back.lifted) break; }
+    check(T + 'bottom dock: back on Home the glass has settled flat again', back.on === 'feed' && !back.lifted, JSON.stringify(back));
+    await p.evaluate(() => document.querySelector('#lgttDock [data-dock="feed"]').click()); await sleep(900); }
   /* ---- Board tabs (lens) ---- */
   await p.evaluate(() => window.BMNBoard.open()); await sleep(2500);
   const st = () => p.evaluate(() => { const t = document.querySelector('#bmnBoard .bd-tabs'); return { held: t.classList.contains('is-held'), drag: t.classList.contains('is-drag'), i: t.style.getPropertyValue('--i'), dx: t.style.getPropertyValue('--dx'), on: (t.querySelector('button.on') || {}).textContent, lens: !!t.querySelector('.bd-lens'), lw: t.querySelector('.bd-lens') ? Math.round(t.querySelector('.bd-lens').getBoundingClientRect().width) : 0 }; });
