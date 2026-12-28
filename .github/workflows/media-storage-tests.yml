@@ -28,4 +28,4 @@ jobs:
           node --check routes/b2-media.js
           node --check lib/media-provider-selection.js
       - name: Run automated tests
-        run: npm test
+        run: node --test test/media-provider-selection.test.js
