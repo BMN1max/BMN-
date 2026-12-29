@@ -107,7 +107,9 @@ app.use('/api/media', twoFactorGuard, (req, res, next) => (
   req.path === '/play' ? mediaPlaybackLimiter(req, res, next) : mediaUploadLimiter(req, res, next)
 ), mediaRouter);
 // Backblaze B2 is mounted separately so it can be configured and tested without changing R2 playback.
-app.use('/api/media-b2', twoFactorGuard, mediaUploadLimiter, b2MediaRouter);
+app.use('/api/media-b2', twoFactorGuard, (req, res, next) => (
+  req.path === '/play' ? mediaPlaybackLimiter(req, res, next) : mediaUploadLimiter(req, res, next)
+), b2MediaRouter);
 app.use('/api/monetization', twoFactorGuard, rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }), tipsRouter);
 // Shop (/api/shop/*): listings with a link, price and photo; automatic checks on words, links and (optionally) photos before anything goes live.
 // Mounted defensively. Until shop/001_shop.up.sql has been applied (needs the owner's approval) every route answers 503 "opening soon".
