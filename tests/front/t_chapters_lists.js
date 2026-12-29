@@ -21,6 +21,7 @@ const DB = 'http://localhost:8130';
     const post = { id: 'c1', cap: '0:00 Intro\n0:30 Middle\n1:05 Past the end', src: 'x.mp4' };
     const items = X.menuItems(fake, post); out.menu = items.map(i => i.label);
     items.find(i => /^Chapters/.test(i.label)).fn(); await new Promise(r => setTimeout(r, 400));
+    { const sh = document.querySelector('.vx-sheet'), r = sh.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + 40); out.seen = r.width > 200 && !!(top && top.closest('.vx-scrim')); }
     out.rows = [...document.querySelectorAll('.vx-sheet [data-vx="seek"]')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
     document.querySelectorAll('.vx-sheet [data-vx="seek"]')[1].click(); await new Promise(r => setTimeout(r, 450));
     out.t = t; out.closed = !document.querySelector('.vx-scrim'); 
@@ -34,6 +35,7 @@ const DB = 'http://localhost:8130';
   check('chapters: seconds above 59 are rejected', c.bad === 0);
   check('chapters: duplicate times are collapsed', c.dup === 2, String(c.dup));
   check('chapters: the long-press menu offers Chapters with the count', c.menu.includes('Chapters · 3'), JSON.stringify(c.menu));
+  check('chapters: the sheet is really visible on screen', c.seen === true);
   check('chapters: a chapter past the end of the video is not listed', c.rows.length === 2, JSON.stringify(c.rows));
   check('chapters: tapping a chapter jumps there, plays, and closes the sheet', c.t === 30 && c.played === true && c.closed === true, JSON.stringify({ t: c.t, p: c.played, c: c.closed }));
   check('chapters: no menu item when the caption has no timestamps', !c.menuNone.some(l => /^Chapters/.test(l)), JSON.stringify(c.menuNone));

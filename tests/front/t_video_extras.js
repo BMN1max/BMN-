@@ -40,13 +40,14 @@ const { seedMessages, U } = require('./msg_seed.js');
   check('history lists both, newest first', JSON.stringify(r.hist2) === '["p2","p1"]', JSON.stringify(r.hist2));
   check('watched() knows batch ids too', r.watched === true);
   check('Pause watch history stops new entries', r.paused === false);
-  check('quick menu has Loop and Save sound', /Loop this video/.test(r.menu[0]) && /sound/i.test(r.menu[r.menu.length - 1]) && r.menu.every(l => /^(Loop this video|Chapters|Add to playlist or series|Save sound|Remove saved sound)/.test(l))  /* the playlist item appears only once the tables exist (the fixture has them) */, JSON.stringify(r.menu));
+  check('quick menu has Loop and Save sound', /Loop this video/.test(r.menu[0]) && /sound/i.test(r.menu[r.menu.length - 1]) && r.menu.every(l => /^(Loop this video|Chapters|Add to playlist or series|Save to collection|Save sound|Remove saved sound)/.test(l))  /* the playlist item appears only once the tables exist (the fixture has them) */, JSON.stringify(r.menu));
   check('Loop item turns looping off', r.loopAfter === false, String(r.loopAfter));
   /* ---- sheets ---- */
   const sh = await p.evaluate(async () => {
     const X = window.BMNVX, out = {}; X.openHistory(); await new Promise(r => setTimeout(r, 400));
     out.histRows = document.querySelectorAll('.vx-sheet .vx-row').length; out.contSec = /Continue watching/.test(document.querySelector('.vx-sheet').textContent);
     const z = getComputedStyle(document.querySelector('.vx-scrim')).zIndex; out.z = +z;
+    { const sh = document.querySelector('.vx-sheet'), r = sh.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(60, r.height / 2)); out.seen = r.width > 200 && r.height > 100 && !!(top && top.closest('.vx-scrim')); out.disp = getComputedStyle(document.querySelector('.vx-scrim')).display; }
     document.querySelector('[data-vx="clear"]').click(); await new Promise(r => setTimeout(r, 200)); out.cleared = /Videos you watch will show up here/.test(document.querySelector('.vx-sheet').textContent) && X._db().hist.length === 0;
     X._close(); await new Promise(r => setTimeout(r, 400));
     X.openSound({ id: 's9', cap: 'Song', src: 'x.mp4' }, { name: 'Bo', handle: 'bo' }); await new Promise(r => setTimeout(r, 300));
@@ -56,6 +57,7 @@ const { seedMessages, U } = require('./msg_seed.js');
     return out;
   });
   check('history sheet shows the watched videos', sh.histRows >= 3, String(sh.histRows));
+  check('history sheet is REALLY on screen and on top (not hidden by the community-app rule)', sh.seen === true, String(sh.disp));
   check('history sheet is above the app', sh.z >= 2147483000, String(sh.z));
   check('Clear watch history empties it', sh.cleared === true);
   check('Save sound keeps the sound', JSON.stringify(sh.saved) === '["s9"]', JSON.stringify(sh.saved));
@@ -63,5 +65,16 @@ const { seedMessages, U } = require('./msg_seed.js');
   /* ---- settings ---- */
   const st = await p.evaluate(async () => { window.LGTT.openSettings(); await new Promise(r => setTimeout(r, 900)); const t = document.querySelector('.bs-tile[data-area="content"]'); if (!t) return { tile: false }; t.click(); await new Promise(r => setTimeout(r, 700)); const tx = document.querySelector('#lgttSettings').textContent; return { tile: true, hist: /Watch history/.test(tx), pause: /Pause watch history/.test(tx), snd: /Saved sounds/.test(tx) }; });
   check('Settings → Content has Watch history, Pause watch history and Saved sounds', st.tile && st.hist && st.pause && st.snd, JSON.stringify(st));
+  /* ---- the Settings rows themselves open the sheets (this was broken: the sheet was created but hidden) ---- */
+  const touch = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  const cdp = await u.ctx.newCDPSession(p);
+  await p.evaluate(async () => { window.LGTT.openSettings(); await new Promise(r => setTimeout(r, 800)); document.querySelector('#lgttSetBody .bs-tile[data-area="content"]').click(); await new Promise(r => setTimeout(r, 500)); });
+  for (const id of ['vx-history', 'vx-sounds']) {
+    const c = await p.evaluate(id => { const e = document.querySelector('#lgttSetBody [data-link="' + id + '"]'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
+    await touch(cdp, 'touchStart', c.x, c.y); await sleep(60); await touch(cdp, 'touchEnd'); await sleep(900);
+    const vis = await p.evaluate(() => { const sh = document.querySelector('.vx-sheet'); if (!sh) return false; const r = sh.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(60, r.height / 2)); return r.width > 200 && r.height > 100 && !!(top && top.closest('.vx-scrim')); });
+    check('Settings row "' + id + '" opens a visible sheet when tapped with a finger', vis === true);
+    await p.evaluate(() => window.BMNVX._close()); await sleep(400);
+  }
   await u.ctx.close(); summary(); process.exit(0);
 })();
