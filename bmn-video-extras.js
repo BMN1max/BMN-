@@ -8,7 +8,7 @@
   function uid() { try { return (W.bmnSession && W.bmnSession.user && W.bmnSession.user.id) || 'guest'; } catch (_) { return 'guest'; } }
   function key() { return 'bmn.vx.v1.' + uid(); }
   var mem = null, memKey = '';
-  function db() { var k = key(); if (mem && memKey === k) return mem; try { mem = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { mem = null; } mem = mem || {}; mem.hist = mem.hist || []; mem.pos = mem.pos || {}; mem.sounds = mem.sounds || []; memKey = k; return mem; }
+  function db() { var k = key(); if (mem && memKey === k) return mem; try { mem = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { mem = null; } mem = mem || {}; mem.hist = mem.hist || []; mem.pos = mem.pos || {}; mem.sounds = mem.sounds || []; mem.cols = mem.cols || []; mem.tune = mem.tune || { more: [], less: [] }; memKey = k; return mem; }
   function save() { try { localStorage.setItem(key(), JSON.stringify(mem)); } catch (_) { } }
   function base(id) { return String(id || '').split('~')[0]; }
   function lg() { return W.LGTT || null; }
@@ -53,7 +53,8 @@
   D.addEventListener('visibilitychange', function () { if (D.hidden && cur) savePos(cur); });
 
   /* ---------- sheet ---------- */
-  var CSS = '.vx-scrim{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}.vx-scrim.on{opacity:1}' +
+  var CSS = /* the site hides every direct child of body except #lgtt while the community app is open, so this sheet needs its own exemption (the :not(#x) parts raise specificity) */ 'html.bmn-community-app body>.vx-scrim:not(#vx1):not(#vx2){display:flex!important;visibility:visible!important;pointer-events:auto!important}' +
+    '.vx-scrim{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}.vx-scrim.on{opacity:1}' +
     '.vx-sheet{width:min(560px,100%);max-height:84vh;display:flex;flex-direction:column;background:#1c1c20;color:#f5f6fa;border-radius:26px 26px 0 0;padding:8px 0 calc(14px + env(safe-area-inset-bottom));transform:translateY(40px);transition:transform .32s cubic-bezier(.2,1.25,.4,1);font:15px/1.3 -apple-system,system-ui,sans-serif}.vx-scrim.on .vx-sheet{transform:none}' +
     '.vx-grab{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:2px auto 8px}.vx-h{display:flex;align-items:center;justify-content:space-between;padding:4px 18px 10px}.vx-h b{font-size:19px;font-weight:650}.vx-h button{border:0;background:rgba(120,140,255,.2);color:#9db4ff;font:600 15px system-ui;padding:7px 14px;border-radius:999px}' +
     '.vx-body{overflow:auto;-webkit-overflow-scrolling:touch;padding:0 14px}.vx-sec{font-size:13px;opacity:.6;margin:12px 6px 6px}.vx-card{background:rgba(255,255,255,.06);border-radius:18px;overflow:hidden}' +
@@ -254,12 +255,117 @@
   }
   setTimeout(function () { lists(); schema(); }, 3500);
 
+  /* ---------- Tune your feed: plain-language "more of / less of" (device-side, used by the For You ranking) ---------- */
+  var LESS_RX = /\b(fewer|less|no more|stop showing|stop|don'?t show|do not show|don'?t want|do not want|hide|without|not interested in|sick of|tired of|avoid|remove|skip)\b/;
+  var MORE_RX = /\b(more|show me|i want|i like|i love|i'?m into|add|prefer|give me|looking for|into)\b/;
+  var CUT_RX = /\b(fewer|less|no more|stop showing|stop|don'?t show|do not show|don'?t want|do not want|hide|without|not interested in|sick of|tired of|avoid|remove|skip|more|show me|i want|i like|i love|i'?m into|add|prefer|give me|looking for|into|of|videos?|posts?|content|please|to see|see|the|a|an|some|about|stuff|things|lots|really|in my feed|my feed|from|me|i|with|on)\b/g;
+  function stem(w) { w = String(w || '').toLowerCase().replace(/[^a-z0-9\u00c0-\uffff]/g, ''); return w.length > 4 && /s$/.test(w) && !/ss$/.test(w) ? w.slice(0, -1) : w; }
+  function toks(s, raw) { return String(s || '').toLowerCase().replace(/#/g, ' ').split(/[^a-z0-9\u00c0-\uffff]+/).map(raw ? function (w) { return w; } : stem).filter(function (w) { return w.length > 1; }); }
+  /* "Show me more Nigerian comedy and fewer football videos" -> { more: ['nigerian comedy'], less: ['football'] } */
+  function parseTune(text) {
+    var out = { more: [], less: [] }, last = 'more';
+    String(text || '').toLowerCase().replace(/\u2019/g, "'").split(/[,;.\n]+|\s+and\s+|\s+but\s+|\s+then\s+/).forEach(function (cl) {
+      cl = cl.trim(); if (!cl) return;
+      var pol = LESS_RX.test(cl) ? 'less' : MORE_RX.test(cl) ? 'more' : last; last = pol;
+      var phrase = toks(cl.replace(CUT_RX, ' '), true).join(' ').trim();
+      if (phrase.length < 2 || phrase.length > 40) return;
+      if (out[pol].indexOf(phrase) < 0) out[pol].push(phrase);
+    });
+    return out;
+  }
+  function tuneData() { var d = db(); d.tune = d.tune || { more: [], less: [] }; d.tune.more = d.tune.more || []; d.tune.less = d.tune.less || []; return d.tune; }
+  function addTune(text) {
+    var t = tuneData(), r = parseTune(text), n = 0;
+    ['more', 'less'].forEach(function (k) {
+      var o = k === 'more' ? 'less' : 'more';
+      r[k].forEach(function (ph) { t[o] = t[o].filter(function (x) { return x !== ph; }); if (t[k].indexOf(ph) < 0) { t[k].unshift(ph); n++; } });
+      if (t[k].length > 12) t[k].length = 12;
+    });
+    if (n) save(); return n;
+  }
+  function wordHit(t, words) {
+    var i, w; for (i = 0; i < words.length; i++) { w = words[i]; if (w === t) return true; if (t.length >= 5 && w.length >= 5 && (w.indexOf(t) === 0 || t.indexOf(w) === 0)) return true; }
+    return false;
+  }
+  /* how much this video fits what the person asked for: positive = more, negative = less; 0 when nothing matches or nothing was asked */
+  function tuneScore(p, u) {
+    var t = tuneData(); if (!t.more.length && !t.less.length) return 0;
+    var words = toks([p && p.cap, p && p.title, p && p.music, u && u.name, u && u.handle].join(' ')); if (!words.length) return 0;
+    function ratio(ph) { var ts = toks(ph), hit = 0; ts.forEach(function (x) { if (wordHit(x, words)) hit++; }); return ts.length ? hit / ts.length : 0; }
+    var s = 0; t.more.forEach(function (ph) { s += 0.35 * ratio(ph); }); t.less.forEach(function (ph) { s -= 0.9 * ratio(ph); });
+    return Math.max(-1.2, Math.min(0.8, s));
+  }
+  function tuned() { try { D.dispatchEvent(new CustomEvent('bmn:feed-tuned')); } catch (_) { } }
+  function openTune() {
+    var sc = sheet('Tune your feed', function () {
+      var t = tuneData(), chip = function (k, ph) { return '<span class="vx-row" style="display:inline-flex;width:auto;margin:4px 6px 4px 0;padding:6px 8px 6px 12px;border-radius:16px;background:rgba(255,255,255,.1)"><span class="vx-t">' + esc(ph) + '</span><button type="button" class="vx-x" style="width:24px;height:24px;font-size:14px" data-vx="rm-' + k + '" data-id="' + esc(ph) + '" aria-label="Remove ' + esc(ph) + '">\u00d7</button></span>'; };
+      return '<div class="vx-sec">Tell BMN what you want in For You, in your own words.</div><div class="vx-card"><div class="vx-row"><input class="vx-in" data-vx-tune maxlength="140" placeholder="More Nigerian comedy, fewer football videos" aria-label="What do you want to see"></div></div>' +
+        '<div class="vx-btns"><button type="button" data-vx="tune-add">Apply</button></div>' +
+        '<div class="vx-sec">More of</div>' + (t.more.length ? '<div style="padding:0 6px">' + t.more.map(function (x) { return chip('more', x); }).join('') + '</div>' : '<div class="vx-sec" style="margin-top:0">Nothing yet</div>') +
+        '<div class="vx-sec">Less of</div>' + (t.less.length ? '<div style="padding:0 6px">' + t.less.map(function (x) { return chip('less', x); }).join('') + '</div>' : '<div class="vx-sec" style="margin-top:0">Nothing yet</div>') +
+        '<div class="vx-sec">It matches words in video captions and creator names. It only changes the order of For You on this device.</div>' +
+        ((t.more.length || t.less.length) ? '<div class="vx-card" style="margin-top:14px"><button type="button" class="vx-row vx-danger" data-vx="tune-reset">Reset my feed</button></div>' : '');
+    });
+    sc.__act = function (a, id, paint) {
+      var t = tuneData();
+      if (a === 'tune-add') { var inp = sc.querySelector('[data-vx-tune]'), v = inp ? inp.value.trim() : ''; if (!v) { toast('Type what you want to see more or less of'); return true; } var n = addTune(v); if (!n) { toast('I could not find a topic in that. Try: more cooking, fewer news'); return true; } paint(); toast('Feed updated'); tuned(); return true; }
+      if (a === 'rm-more' || a === 'rm-less') { var k = a.slice(3); t[k] = t[k].filter(function (x) { return x !== id; }); save(); paint(); tuned(); return true; }
+      if (a === 'tune-reset') { t.more = []; t.less = []; save(); paint(); toast('Feed reset'); tuned(); return true; }
+    };
+  }
+
+  /* ---------- Collections: your own named groups of videos (kept on this device) ---------- */
+  function cols() { var d = db(); d.cols = d.cols || []; return d.cols; }
+  function colOf(id) { return cols().filter(function (c) { return c.id === id; })[0]; }
+  function inCol(c, b) { return c.items.some(function (x) { return x.id === b; }); }
+  function newCol(title) { var c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: String(title).slice(0, 60), ts: Date.now(), items: [] }; cols().unshift(c); if (cols().length > 40) cols().length = 40; save(); return c; }
+  function addItem(c, p, u) { var b = base(p.id); if (inCol(c, b)) return false; c.items.unshift({ id: b, ts: Date.now(), cap: String(p.cap || '').slice(0, 100), name: (u && (u.name || u.handle)) || '' }); save(); return true; }
+  function openAddCol(p, u) {
+    var b = base(p.id);
+    var sc = sheet('Save to collection', function () {
+      var all = cols();
+      return (all.length ? '<div class="vx-card">' + all.map(function (c) { var on = inCol(c, b); return '<button type="button" class="vx-row" data-vx="tog" data-id="' + esc(c.id) + '"><span class="vx-t"><strong>' + esc(c.title) + '</strong><small>' + c.items.length + (c.items.length === 1 ? ' video' : ' videos') + '</small></span><span class="vx-act">' + (on ? 'Saved \u2713' : 'Save') + '</span></button>'; }).join('') + '</div>' : '<div class="vx-empty">You have no collections yet. Make one below.</div>') +
+        '<div class="vx-sec">New collection</div><div class="vx-card"><div class="vx-row"><input class="vx-in" data-vx-name maxlength="60" placeholder="Name" aria-label="Collection name"></div></div><div class="vx-btns"><button type="button" data-vx="mk">Create and save</button></div><div class="vx-sec">Collections are kept on this device.</div>';
+    });
+    sc.__act = function (a, id, paint) {
+      if (a === 'tog') { var c = colOf(id); if (!c) return true; if (inCol(c, b)) { c.items = c.items.filter(function (x) { return x.id !== b; }); save(); toast('Removed from ' + c.title); } else { addItem(c, p, u); toast('Saved to ' + c.title); } paint(); return true; }
+      if (a === 'mk') { var inp = sc.querySelector('[data-vx-name]'), name = inp ? inp.value.trim() : ''; if (!name) { toast('Give it a name first'); return true; } var c2 = newCol(name); addItem(c2, p, u); toast('Saved to ' + c2.title); paint(); return true; }
+    };
+  }
+  function openCols() {
+    var sc = sheet('Collections', function () {
+      var all = cols();
+      return (all.length ? '<div class="vx-card">' + all.map(function (c) { return '<button type="button" class="vx-row" data-vx="col" data-id="' + esc(c.id) + '"><span class="vx-t"><strong>' + esc(c.title) + '</strong><small>' + c.items.length + (c.items.length === 1 ? ' video' : ' videos') + '</small></span></button>'; }).join('') + '</div>' : '<div class="vx-empty">Press and hold a video, then choose Save to collection.</div>') +
+        '<div class="vx-sec">New collection</div><div class="vx-card"><div class="vx-row"><input class="vx-in" data-vx-name maxlength="60" placeholder="Name" aria-label="Collection name"></div></div><div class="vx-btns"><button type="button" data-vx="mk">Create</button></div><div class="vx-sec">Collections are kept on this device.</div>';
+    });
+    sc.__act = function (a, id, paint) {
+      if (a === 'col') { openCol(id); return true; }
+      if (a === 'mk') { var inp = sc.querySelector('[data-vx-name]'), name = inp ? inp.value.trim() : ''; if (!name) { toast('Give it a name first'); return true; } newCol(name); paint(); return true; }
+    };
+  }
+  function openCol(id) {
+    var sc = sheet('Collection', function () {
+      var c = colOf(id); if (!c) return '<div class="vx-empty">This collection is gone.</div>';
+      return '<div class="vx-card"><button type="button" class="vx-row" data-vx="back"><span class="vx-t"><strong>\u2039 All collections</strong></span></button></div><div class="vx-sec">' + esc(c.title) + '</div>' +
+        (c.items.length ? '<div class="vx-card">' + c.items.map(function (it) { return '<div class="vx-row"><button type="button" class="vx-row" style="padding:0;flex:1;min-width:0" data-vx="open" data-id="' + esc(it.id) + '"><span class="vx-t"><strong>' + esc(it.cap || 'Video') + '</strong><small>' + esc(it.name) + '</small></span></button><button type="button" class="vx-x" data-vx="rm" data-id="' + esc(it.id) + '" aria-label="Remove">\u00d7</button></div>'; }).join('') + '</div>' : '<div class="vx-empty">Empty. Press and hold a video, then choose Save to collection.</div>') +
+        '<div class="vx-card" style="margin-top:14px"><button type="button" class="vx-row vx-danger" data-vx="del">Delete this collection</button></div>';
+    });
+    sc.__act = function (a, vid, paint) {
+      var c = colOf(id);
+      if (a === 'back') { openCols(); return true; }
+      if (a === 'open') { openPost(vid); return true; }
+      if (a === 'rm' && c) { c.items = c.items.filter(function (x) { return x.id !== vid; }); save(); paint(); return true; }
+      if (a === 'del' && c) { if (!W.confirm('Delete this collection? The videos stay on BMN.')) return true; var all = cols(), i = all.indexOf(c); if (i >= 0) all.splice(i, 1); save(); toast('Deleted'); openCols(); return true; }
+    };
+  }
+
   /* ---------- quick menu items (long-press on a video) ---------- */
   function menuItems(slide, p) {
     var v = slide && slide.querySelector ? slide.querySelector('video') : null, u = (cur && cur.id === base(p.id)) ? cur.user : null, items = [];
     if (v) items.push({ label: 'Loop this video · ' + (v.loop ? 'On' : 'Off'), icon: 'repeat', fn: function () { v.loop = !v.loop; toast(v.loop ? 'Looping this video' : 'Plays once, then stops at the end'); } });
     if (v && parseChapters(p.cap).length) items.push({ label: 'Chapters \u00b7 ' + parseChapters(p.cap).length, icon: 'play', fn: function () { openChapters(slide, p); } });
     if (listsOk && me()) items.push({ label: 'Add to playlist or series', icon: 'bookmark', fn: function () { openAddTo(slide, p); } });
+    if (me()) items.push({ label: 'Save to collection', icon: 'bookmark', fn: function () { openAddCol(p, u); } });
     items.push({ label: isSaved(p) ? 'Remove saved sound' : 'Save sound', icon: 'bookmark', fn: function () { toggleSound(p, u); } });
     return items;
   }
@@ -295,5 +401,5 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) publishDue(); });
   setTimeout(function () { publishDue().then(function (n) { if (n > 0 && W.loadCommunityPosts) { try { W.loadCommunityPosts(); } catch (_) {} } }); }, 4000);
 
-  W.BMNVX = { _reset: function () { schemaP = null; listsP = null; pubOk = false; listsOk = false; }, known: known, lists: lists, parseChapters: parseChapters, openLists: openLists, openChapters: openChapters, schema: schema, visible: visible, publishDue: publishDue, watched: watched, menuItems: menuItems, openSound: openSound, openHistory: openHistory, openSounds: openSounds, _db: db, _close: close };
+  W.BMNVX = { _reset: function () { schemaP = null; listsP = null; pubOk = false; listsOk = false; }, known: known, lists: lists, parseChapters: parseChapters, openLists: openLists, openChapters: openChapters, schema: schema, visible: visible, publishDue: publishDue, watched: watched, menuItems: menuItems, openSound: openSound, openHistory: openHistory, openSounds: openSounds, openTune: openTune, openCols: openCols, parseTune: parseTune, tuneScore: tuneScore, addTune: addTune, _db: db, _close: close };
 })();

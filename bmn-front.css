@@ -636,3 +636,36 @@ html.bmn-bold-text #lgtt :is(.lgtt-cap, .lgtt-cm-body, .bp-bio, .lgtt-bio), html
 #lgttSetBody { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; contain: layout paint; }
 html.bmn-reduce-motion #lgttSettings .lgtt-set-group { animation: none; }
 .bp-head .bp-stats { justify-content: flex-start; }
+
+/* =====================================================================================================
+   PROFILE v4 cover edges (fixes the hard line across the cover and the hard-edged blur bar)
+   1) The top scrim had its colour stops out of order (56px, then 48% of a 104px cover = 50px), so the browser drew a HARD STEP at 56px.
+      It is now one smooth, eased fade from the top edge to the middle of the cover.
+   2) The blur that appears when you scroll was a rounded bar with a 1px line. It is now a scroll-edge blur: strongest at the very top,
+      fading out smoothly below the bar, no line, no corners.
+   ===================================================================================================== */
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img::before {
+  background: linear-gradient(180deg, rgba(0,0,0,.52) 0, rgba(0,0,0,.42) 16%, rgba(0,0,0,.28) 34%, rgba(0,0,0,.14) 52%, rgba(0,0,0,.05) 70%, rgba(0,0,0,0) 100%);
+}
+html.bmn-front body #lgtt #lgttProfHead .bp-cover.has-img::after {
+  background: linear-gradient(180deg, transparent 30%,
+    color-mix(in srgb, var(--bp-fade, #070811) 8%, transparent) 46%,
+    color-mix(in srgb, var(--bp-fade, #070811) 26%, transparent) 60%,
+    color-mix(in srgb, var(--bp-fade, #070811) 55%, transparent) 76%,
+    color-mix(in srgb, var(--bp-fade, #070811) 86%, transparent) 90%,
+    var(--bp-fade, #070811) 100%);
+}
+html.bmn-front body #lgtt #lgttProfScroll #lgttProfBar { border-radius: 0; }
+html.bmn-front body #lgtt #lgttProfScroll #lgttProfBar::before {
+  inset: 0 0 -28px 0; border-radius: 0; box-shadow: none;
+  background: linear-gradient(180deg, rgba(8,10,20,.58) 0, rgba(8,10,20,.40) 50%, rgba(8,10,20,0) 100%);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 48%, rgba(0,0,0,.72) 62%, rgba(0,0,0,.34) 80%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 48%, rgba(0,0,0,.72) 62%, rgba(0,0,0,.34) 80%, transparent 100%);
+}
+html.bmn-front body #lgtt.lgtt-founder-profile #lgttProfScroll #lgttProfBar::before { background: linear-gradient(180deg, rgba(28,4,9,.62) 0, rgba(28,4,9,.42) 50%, rgba(28,4,9,0) 100%); }
+html[data-bmn-theme="light"].bmn-front body #lgtt #lgttProfScroll #lgttProfBar::before { background: linear-gradient(180deg, rgba(243,245,251,.70) 0, rgba(243,245,251,.46) 50%, rgba(243,245,251,0) 100%); }
+html.bmn-front.bmn-lite body #lgtt #lgttProfScroll #lgttProfBar::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(180deg, rgba(8,10,20,.92) 0, rgba(8,10,20,.8) 60%, rgba(8,10,20,0) 100%); }
+/* the fade must end in exactly the page colour (it ended in #070811 / #f3f5fb while the page is #000 / #fff, which left a visible edge under the cover) */
+#lgtt:not(.lgtt-founder-profile) #lgttProfHead.bp-head { --bp-fade: #000; }
+html[data-bmn-theme="light"] #lgtt:not(.lgtt-founder-profile) #lgttProfHead.bp-head { --bp-fade: #fff; }

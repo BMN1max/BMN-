@@ -1,12 +1,12 @@
 {
-  "version": "19.1",
-  "released": "2026-12-28",
+  "version": "19.2",
+  "released": "2026-12-29",
   "name": "BMN Community",
   "notes": [
-    "New: schedule a post for later, and trial posts that show to a small audience first (appear after the database update).",
-    "New: video chapters. Write timestamps like 0:30 Intro in a caption, then press and hold the video and choose Chapters.",
-    "New: playlists and series. Press and hold a video, choose Add to playlist or series (appear after the database update).",
-    "Top tabs stay Following and For You. Settings pages are flat iOS-style lists.",
-    "For You is mixed up for every person and every visit; Watch history, Continue watching, Loop and Saved sounds are in place."
+    "Fixed: Watch history, Saved sounds, Playlists and Chapters now really open when you tap them.",
+    "New: Tune your feed. Type what you want more or less of (for example more comedy, fewer football) and For You follows it.",
+    "New: Collections. Press and hold a video, choose Save to collection. They are kept on this device.",
+    "New gestures: double-tap the left or right side to skip 10 seconds, swipe right for the previous video, pull down to refresh, tap Home again to go back to the first video. Each has a switch in Settings.",
+    "Profile cover now fades smoothly into the page."
   ]
 }

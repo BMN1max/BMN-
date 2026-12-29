@@ -6190,6 +6190,9 @@ html.lgtt-open body { overscroll-behavior: none; }
 .lgtt-prog:hover .lgtt-prog-track, .lgtt-prog.is-seek .lgtt-prog-track { height: 8px; } .lgtt-prog:hover .lgtt-prog-thumb, .lgtt-prog.is-seek .lgtt-prog-thumb { transform: scale(1); }
 .lgtt-prog-time { position: absolute; right: 0; bottom: 20px; font: 700 11px/1 ui-monospace, Menlo, monospace; color: #fff; opacity: 0; transition: opacity .25s; text-shadow: 0 1px 4px #000; }
 .lgtt-prog.is-seek .lgtt-prog-time { opacity: 1; }
+/* double-tap side skip indicator */
+.lgtt-skip{position:absolute;z-index:7;transform:translate(-50%,-50%);padding:10px 16px;border-radius:999px;background:rgba(20,20,26,.62);color:#fff;font:700 15px/1 -apple-system,system-ui,sans-serif;pointer-events:none;animation:lgttSkip .7s ease-out forwards;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+@keyframes lgttSkip{0%{opacity:0;transform:translate(-50%,-50%) scale(.8)}20%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
 /* double-tap heart burst */
 .lgtt-burst { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; pointer-events: none; z-index: 8; }
 .lgtt-burst .h { position: absolute; inset: 0; color: #ff4d7d; filter: drop-shadow(0 6px 22px rgba(255,45,111,.85)); animation: lgttHeart .95s var(--lg-spring) forwards; } .lgtt-burst .h svg { width: 100%; height: 100%; fill: currentColor; stroke: none; }
@@ -7021,7 +7024,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
      --------------------------------------------------------------- */
   const LS_KEY = 'lgtt:v1';
   const DEFAULTS = {
-    settings: { haptics: true, wobble: true, fitOriginal: true, refraction: true, autoplay: true, pauseHistory: false, sound: true, captions: true, dataSaver: false, reduceMotion: false, highContrast: false,
+    settings: { haptics: true, wobble: true, fitOriginal: true, refraction: true, autoplay: true, pauseHistory: false, edgeSkip: true, swipeBack: true, pullRefresh: true, sound: true, captions: true, dataSaver: false, reduceMotion: false, highContrast: false,
                 private: false, suggest: true, activity: true, downloads: true, shopOnProfile: true, whoComment: 'everyone', whoMessage: 'friends', twoStep: false, loginAlerts: true,
                 textSize: 'default', boldText: false, glassMode: 'clear', uploadShrink: true,
                 notif: false, nLikes: true, nComments: true, nMentions: true, nReposts: true, nFollows: true, nMessages: true, nPreview: true, nSystem: true, language: 'English' },
@@ -7302,7 +7305,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         const seen = (window.BMNVX && BMNVX.watched) ? BMNVX.watched : () => false;
         const n = src.length || 1, likedBy = {};
         try { const L = window.cachedLikes || {}; src.forEach(p => { if (S.liked && S.liked[baseId(p.id)] || (S.likes && S.likes[baseId(p.id)])) likedBy[p.u] = 1; }); } catch (_) {}
-        const score = (p, i) => (1 - i / n) * 0.3 + rnd(baseId(p.id)) * 0.55 + (iFollow(p.u) ? 0.18 : 0) + (likedBy[p.u] ? 0.1 : 0) - (seen(baseId(p.id)) ? 0.6 : 0) - (p.u === ME.id ? 0.15 : 0);
+        const tuneOf = p => { try { return (window.BMNVX && BMNVX.tuneScore) ? BMNVX.tuneScore(p, U[p.u]) : 0; } catch (_) { return 0; } };
+        const score = (p, i) => (1 - i / n) * 0.3 + rnd(baseId(p.id)) * 0.55 + (iFollow(p.u) ? 0.18 : 0) + (likedBy[p.u] ? 0.1 : 0) - (seen(baseId(p.id)) ? 0.6 : 0) - (p.u === ME.id ? 0.15 : 0) + tuneOf(p);
         src = src.map((p, i) => ({ p, k: score(p, i) })).sort((a, c) => c.k - a.k).map(x => x.p);
       }
       return src.map(p => Object.assign({}, p, { id: b ? p.id + '~' + b : p.id }));
@@ -7553,6 +7557,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
       if (!d.moved) { tap(e); return; }
       if (d.horiz) {
         if (d.dx < -70 && slides[idx] && slides[idx]._post) { haptic('snap'); wobble(R.Feed, { amp: 1, rot: 0.4 }); Views.openProfile(slides[idx]._post.u); }
+        else if (d.dx > 90 && d.x0 > 30 && S.settings.swipeBack !== false && idx > 0) { haptic('snap'); go(-1); }
         return;
       }
       const pts = d.pts, last = pts[pts.length - 1]; let v = 0;
@@ -7562,7 +7567,16 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
       if (Math.abs(vIdx) > 0.7 || Math.abs(frac) > 0.2) target = d.idx0 + Math.sign(Math.abs(vIdx) > 0.7 ? vIdx : frac);
       target = clamp(target, 0, n - 1);
       if (target === d.idx0 && (pos < 0 || pos > n - 1)) { wobble(R.Top, { amp: 0.7 }); }
+      const pulled = d.idx0 === 0 && pos < -0.14 && S.settings.pullRefresh !== false;
       snap(target, vIdx);
+      if (pulled) refreshFeed();
+    }
+    let refreshing = false;
+    /* pull down on the first video: fetch the newest posts again and re-mix For You */
+    async function refreshFeed() {
+      if (refreshing) return; refreshing = true; haptic('success'); toast('Refreshing\u2026', 'zap');
+      try { window.__bmnFeedSeed = Math.random().toString(36).slice(2); if (window.loadCommunityPosts) await window.loadCommunityPosts(); else build(mode); } catch (_) { try { build(mode); } catch (__) { } }
+      setTimeout(() => { refreshing = false; }, 1200);
     }
     function cancel(e) { const d = drag; if (!d || e.pointerId !== d.id) return; drag = null; clearTimeout(d.lp); R.Feed.classList.remove('is-drag'); snap(idx, 0); }
     function tap(e) {
@@ -7571,8 +7585,22 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
       lastTap = { t: now, x, y };
       tapTimer = setTimeout(() => { lastTap = null; togglePlay(); }, 262);
     }
+    function skipBy(s, sec, x, y) {
+      const v = s.vid; if (!v) return false;
+      const dur = isFinite(v.duration) ? v.duration : 0; let t = (v.currentTime || 0) + sec; t = dur ? clamp(t, 0, Math.max(0, dur - 0.05)) : Math.max(0, t);
+      try { v.currentTime = t; } catch (_) { return false; }
+      s._t = t; haptic('tick');
+      const r = R.Feed.getBoundingClientRect(), b = el('div', 'lgtt-skip ' + (sec < 0 ? 'back' : 'fwd'), '<b>' + (sec < 0 ? '\u22121' : '+1') + '0s</b>');
+      b.style.top = (y - r.top) + 'px'; b.style.left = (sec < 0 ? '12%' : '88%'); s.appendChild(b); setTimeout(() => b.remove(), 700);
+      return true;
+    }
     function doubleTap(x, y) {
       const s = slides[idx]; if (!s || !s._post) return;
+      if (S.settings.edgeSkip !== false && s.vid) {
+        const r = R.Feed.getBoundingClientRect(), f = (x - r.left) / Math.max(1, r.width);
+        if (f < 0.28 && skipBy(s, -10, x, y)) return;
+        if (f > 0.7 && skipBy(s, 10, x, y)) return;
+      }
       setLike(s._post, true, true);
       const r = R.Feed.getBoundingClientRect(), b = el('div', 'lgtt-burst');
       b.style.left = (x - r.left) + 'px'; b.style.top = (y - r.top) + 'px';
@@ -8455,8 +8483,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         { h: 'Readability & performance', rows: [T('highContrast', 'sliders', '#59f1e6', '#58aaff', 'High contrast', 'Stronger borders and more solid glass so text is easier to read'), T('refraction', 'zap', '#59f1e6', '#58aaff', 'Glass refraction', 'Bends the video behind glass buttons. Turn off if your phone gets warm'), T('dataSaver', 'download', '#3ddc84', '#59f1e6', 'Cool & light mode', 'Fewer effects so your phone stays cooler and smoother')] },
         { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
-      if (tab === 'content') return [{ h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('fitOriginal', 'play', '#3ddc84', '#59f1e6', 'Show videos in their own shape', 'Square and wide videos keep their shape instead of filling the whole screen'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] },
-        { h: 'Your activity', rows: [L('vx-history', 'play', '#58aaff', '#9b6bff', 'Watch history', 'Videos you watched, and where long ones stopped', ''), T('pauseHistory', 'eyeoff', '#ffd166', '#ff8a5c', 'Pause watch history', 'New videos are not added while this is on'), L('vx-sounds', 'vol', '#59f1e6', '#58aaff', 'Saved sounds', 'Sounds you saved from videos', '')].concat((window.BMNVX && BMNVX.known('lists')) ? [L('vx-lists', 'play', '#ff7ab6', '#9b6bff', 'Playlists and series', 'Your playlists and series, in order', '')] : []) }];
+      if (tab === 'content') return [{ h: 'Gestures', rows: [T('edgeSkip', 'play', '#58aaff', '#9b6bff', 'Double-tap the sides to skip', 'Double-tap the left side to go back 10 seconds and the right side to go forward 10. Double-tap the middle to like'), T('swipeBack', 'play', '#59f1e6', '#58aaff', 'Swipe right for the previous video', 'Swipe right on a video to go back to the one before. Swipe left still opens the creator'), T('pullRefresh', 'zap', '#3ddc84', '#59f1e6', 'Pull down to refresh', 'Pull down on the first video to refresh For You')] }, { h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('fitOriginal', 'play', '#3ddc84', '#59f1e6', 'Show videos in their own shape', 'Square and wide videos keep their shape instead of filling the whole screen'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] },
+        { h: 'Your feed', rows: [L('vx-tune', 'sliders', '#9b6bff', '#58aaff', 'Tune your feed', 'Say what you want more or less of in For You', '')] }, { h: 'Your activity', rows: [L('vx-history', 'play', '#58aaff', '#9b6bff', 'Watch history', 'Videos you watched, and where long ones stopped', ''), T('pauseHistory', 'eyeoff', '#ffd166', '#ff8a5c', 'Pause watch history', 'New videos are not added while this is on'), L('vx-sounds', 'vol', '#59f1e6', '#58aaff', 'Saved sounds', 'Sounds you saved from videos', ''), L('vx-cols', 'bookmark', '#ffd166', '#ff8a5c', 'Collections', 'Your own groups of videos, kept on this device', '')].concat((window.BMNVX && BMNVX.known('lists')) ? [L('vx-lists', 'play', '#ff7ab6', '#9b6bff', 'Playlists and series', 'Your playlists and series, in order', '')] : []) }];
       if (tab === 'data') return [
         { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
         { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
@@ -8515,6 +8543,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
  if (id === 'data') return window.bmnExportData && window.bmnExportData();
  if (id === 'vx-history') return window.BMNVX && BMNVX.openHistory();
  if (id === 'vx-sounds') return window.BMNVX && BMNVX.openSounds();
+ if (id === 'vx-tune') return window.BMNVX && BMNVX.openTune();
+ if (id === 'vx-cols') return window.BMNVX && BMNVX.openCols();
  if (id === 'vx-lists') return window.BMNVX && BMNVX.openLists();
  if (id === 'freespace') return window.bmnFreeSpace && window.bmnFreeSpace();
  if (id === 'help' || id === 'policy' || id === 'terms') return window.bmnInfoSheet && window.bmnInfoSheet(id);
@@ -8841,6 +8871,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
     /** Add / update a creator: LGTT.setUser({id:'abc',name:'Abc',handle:'abc',hue:200,followers:10}) */
     setUser(u) { if (u && u.id) U[u.id] = Object.assign({ hue: 210, followers: null, following: null, likes: null }, U[u.id] || {}, u); },
     refreshProfile() { if (ST.view === 'profile') Profile.render(Profile.id()); },
+    /* tapping Home while already on the feed: back to the first video (true if it did) */
+    toTop() { if (ST.view === 'feed' && !stack.length && Feed.idx() > 0) { haptic('tap'); Feed.go(-Feed.idx()); return true; } return false; },
     patchCounts() { Feed.refreshAll(); },
     loadReposts() { return Feed.loadReposts(); },
     closeAll() { closeAllLayers(); },
@@ -9500,7 +9532,7 @@ const BI=()=>window.BMNRealInbox||{open(){},close(){},openChat(){}};
 function patchDock(){const dock=$('#lgttDock');if(!dock||dock.dataset.bmnFinalBound)return;dock.dataset.bmnFinalBound='1';dock.addEventListener('click',e=>{const b=e.target.closest('[data-dock]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const type=b.dataset.dock;
  if(type==='inbox'){if(!session()){if(window.requestCommunityAuth)window.requestCommunityAuth('inbox');return}setDock('inbox');BI().open();return}
  if(type==='profile'){if(!session()){if(window.requestCommunityAuth)window.requestCommunityAuth('profile');return}BI().close(true);setDock('profile');window.LGTT?.setView('profile');return}
- if(type==='feed'){BI().close(true);window.LGTT?.setView('feed');try{const r=document.getElementById('lgtt');if(r&&r.dataset.feedMode==='friends')window.LGTT.setFeedMode('fyp')}catch(_){}setDock('feed');return}
+ if(type==='feed'){if(window.LGTT&&window.LGTT.toTop&&window.LGTT.toTop())return;BI().close(true);window.LGTT?.setView('feed');try{const r=document.getElementById('lgtt');if(r&&r.dataset.feedMode==='friends')window.LGTT.setFeedMode('fyp')}catch(_){}setDock('feed');return}
  if(type==='discover'){BI().close(true);window.LGTT?.setView('feed');window.LGTT?.setFeedMode&&window.LGTT.setFeedMode('friends');setDock('discover');return}
  if(type==='create'){if(!session()){if(window.requestCommunityAuth)window.requestCommunityAuth('create');return}if(typeof window.bmnOpenCamera==='function')window.bmnOpenCamera();else window.LGTT?.openCreate();return}},true)}
 function patchProfileMessage(){document.addEventListener('click',e=>{const b=e.target.closest('[data-act="message"],[data-act="profile-message"],#bmnProfileMessage');if(!b)return;e.preventDefault();e.stopImmediatePropagation();let id=b.dataset.u||b.dataset.userId||b.dataset.profileId||'';if(!session()){if(window.requestCommunityAuth)window.requestCommunityAuth('inbox');return}if(id==='bmn')id=session().id;setDock('inbox');BI().open();if(id)setTimeout(()=>BI().openChat(id),60)},true)}
