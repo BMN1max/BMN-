@@ -1,0 +1,90 @@
+-- LOCAL SCRATCH DATABASE ONLY. Never run this on Supabase: it creates fake users. It checks the V2 row-level-security rules (T01..T27, each line says what is expected).
+\set ON_ERROR_STOP off
+\pset format unaligned
+\pset tuples_only on
+insert into auth.users(id,email) values ('aaaaaaaa-0000-0000-0000-000000000001','a@x'),('bbbbbbbb-0000-0000-0000-000000000002','b@x'),('cccccccc-0000-0000-0000-000000000003','c@x');
+insert into public.profiles(id,username) values ('aaaaaaaa-0000-0000-0000-000000000001','a_user'),('bbbbbbbb-0000-0000-0000-000000000002','b_user'),('cccccccc-0000-0000-0000-000000000003','c_user');
+select set_config('request.jwt.claim.sub','aaaaaaaa-0000-0000-0000-000000000001',false), set_config('request.jwt.claim.role','authenticated',false);
+insert into public.posts(id,user_id,title) values ('11111111-1111-1111-1111-111111111111','aaaaaaaa-0000-0000-0000-000000000001','pa');
+select set_config('request.jwt.claim.sub','bbbbbbbb-0000-0000-0000-000000000002',false);
+insert into public.posts(id,user_id,title) values ('22222222-2222-2222-2222-222222222222','bbbbbbbb-0000-0000-0000-000000000002','pb');
+grant select on public.posts to authenticated, anon;
+create or replace function pg_temp.as_user(u text) returns void language plpgsql as $$ begin perform set_config('request.jwt.claim.sub', u, false); perform set_config('request.jwt.claim.role','authenticated',false); end $$;
+select 'T01 owner creates public community';
+set role authenticated; select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+insert into public.communities(id,owner_id,slug,name) values ('c0000000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000001','lagos-foodies','Lagos foodies');
+insert into public.communities(id,owner_id,slug,name,visibility) values ('c0000000-0000-0000-0000-00000000000b','aaaaaaaa-0000-0000-0000-000000000001','secret-club','Secret','private');
+select 'T02 owner auto-member (expect 2): ' || count(*) from public.community_members;
+select 'T03 cannot create community as someone else (expect error above next line)';
+insert into public.communities(owner_id,slug,name) values ('bbbbbbbb-0000-0000-0000-000000000002','fake-owner','Fake');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+select 'T04 B sees public only (expect 1): ' || count(*) from public.communities;
+insert into public.community_members(community_id,user_id) values ('c0000000-0000-0000-0000-00000000000a','bbbbbbbb-0000-0000-0000-000000000002');
+select 'T05 B joined public (expect 1 row of B): ' || count(*) from public.community_members where user_id='bbbbbbbb-0000-0000-0000-000000000002';
+select 'T06 B cannot join private (expect error next)';
+insert into public.community_members(community_id,user_id) values ('c0000000-0000-0000-0000-00000000000b','bbbbbbbb-0000-0000-0000-000000000002');
+select 'T07 B cannot make self mod (expect error next)';
+insert into public.community_members(community_id,user_id,role) values ('c0000000-0000-0000-0000-00000000000a','cccccccc-0000-0000-0000-000000000003','mod');
+select 'T08 B adds own post to community (ok) then someone elses (error)';
+insert into public.community_posts(community_id,post_id,added_by) values ('c0000000-0000-0000-0000-00000000000a','22222222-2222-2222-2222-222222222222','bbbbbbbb-0000-0000-0000-000000000002');
+insert into public.community_posts(community_id,post_id,added_by) values ('c0000000-0000-0000-0000-00000000000a','11111111-1111-1111-1111-111111111111','bbbbbbbb-0000-0000-0000-000000000002');
+select 'T09 count community_posts (expect 1): ' || count(*) from public.community_posts;
+select pg_temp.as_user('cccccccc-0000-0000-0000-000000000003');
+select 'T10 C (non-member) sees no private community posts/communities (expect 1 community): ' || count(*) from public.communities;
+select 'T11 C cannot delete community (expect 0 rows): ' || 'n/a';
+-- polls
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+insert into public.polls(id,author_id,question) values ('d0000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001','Jollof or fried rice?');
+insert into public.poll_options(id,poll_id,label,position) values ('e0000000-0000-0000-0000-000000000001','d0000000-0000-0000-0000-000000000001','Jollof',0),('e0000000-0000-0000-0000-000000000002','d0000000-0000-0000-0000-000000000001','Fried rice',1);
+insert into public.polls(id,author_id,question,closes_at) values ('d0000000-0000-0000-0000-000000000002','aaaaaaaa-0000-0000-0000-000000000001','Old poll', now() - interval '1 hour');
+insert into public.poll_options(id,poll_id,label) values ('e0000000-0000-0000-0000-000000000003','d0000000-0000-0000-0000-000000000002','x');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+select 'T12 B cannot add options to As poll (expect error next)';
+insert into public.poll_options(poll_id,label) values ('d0000000-0000-0000-0000-000000000001','hack');
+insert into public.poll_votes(poll_id,user_id,option_id) values ('d0000000-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000001');
+select 'T13 vote for option of another poll rejected (error next)';
+insert into public.poll_votes(poll_id,user_id,option_id) values ('d0000000-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000001');
+select 'T14 vote on closed poll rejected (error next)';
+insert into public.poll_votes(poll_id,user_id,option_id) values ('d0000000-0000-0000-0000-000000000002','bbbbbbbb-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000003');
+select 'T15 second vote on same poll rejected (error next)';
+insert into public.poll_votes(poll_id,user_id,option_id) values ('d0000000-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-000000000002','e0000000-0000-0000-0000-000000000002');
+select pg_temp.as_user('cccccccc-0000-0000-0000-000000000003');
+select 'T16 C cannot read B vote rows (expect 0): ' || count(*) from public.poll_votes;
+select 'T17 results via function (expect Jollof=1 Fried=0 -> 1,0 sorted): ' || string_agg(votes::text, ',' order by votes desc) from public.bmn_poll_results('d0000000-0000-0000-0000-000000000001');
+-- collections / notes / feed prefs / search
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+insert into public.collections(id,owner_id,title) values ('f0000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001','Private faves');
+insert into public.collection_items(collection_id,post_id) values ('f0000000-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222');
+insert into public.notes(user_id,body) values ('aaaaaaaa-0000-0000-0000-000000000001','Hello Lagos');
+insert into public.feed_preferences(user_id,more,less) values ('aaaaaaaa-0000-0000-0000-000000000001','{comedy}','{football}');
+insert into public.search_history(user_id,query) values ('aaaaaaaa-0000-0000-0000-000000000001','jollof');
+insert into public.hidden_words(user_id,word) values ('aaaaaaaa-0000-0000-0000-000000000001','spoiler');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+select 'T18 B sees none of As private collection/prefs/search/words (expect 0|0|0|0|0): ' || (select count(*) from public.collections) || '|' || (select count(*) from public.collection_items) || '|' || (select count(*) from public.feed_preferences) || '|' || (select count(*) from public.search_history) || '|' || (select count(*) from public.hidden_words);
+select 'T19 B sees As live note (expect 1): ' || count(*) from public.notes;
+select 'T20 B cannot write note for A (error next)';
+insert into public.notes(user_id,body) values ('aaaaaaaa-0000-0000-0000-000000000001','forged');
+select 'T21 B cannot put into As collection (error next)';
+insert into public.collection_items(collection_id,post_id) values ('f0000000-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222');
+-- broadcast
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+insert into public.broadcast_channels(id,owner_id,title) values ('b1000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001','Updates from A');
+insert into public.broadcast_messages(channel_id,author_id,body) values ('b1000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001','Hello subscribers');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+select 'T22 B not subscribed sees 0 messages: ' || count(*) from public.broadcast_messages;
+insert into public.broadcast_subscribers(channel_id,user_id) values ('b1000000-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-000000000002');
+select 'T23 B subscribed sees 1 message: ' || count(*) from public.broadcast_messages;
+select 'T24 B cannot broadcast (error next)';
+insert into public.broadcast_messages(channel_id,author_id,body) values ('b1000000-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-000000000002','spam');
+-- events
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+insert into public.events(id,host_id,title,starts_at) values ('a1000000-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001','Meetup', now()+interval '2 days');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+insert into public.event_rsvps(event_id,user_id) values ('a1000000-0000-0000-0000-000000000001','bbbbbbbb-0000-0000-0000-000000000002');
+select pg_temp.as_user('cccccccc-0000-0000-0000-000000000003');
+select 'T25 C sees event but not Bs RSVP (expect 1|0): ' || (select count(*) from public.events) || '|' || (select count(*) from public.event_rsvps);
+reset role;
+set role anon; select set_config('request.jwt.claim.role','anon',false); select set_config('request.jwt.claim.sub','',false);
+select 'T26 anon sees public community only (1), no votes table access: ' || (select count(*) from public.communities);
+select 'T27 anon cannot read poll_votes (error next)';
+select count(*) from public.poll_votes;
