@@ -1,0 +1,51 @@
+-- LOCAL SCRATCH DATABASE ONLY. Never run this on Supabase: it creates fake users. Checks the V3 row-level-security rules (R01..R22, each line says what is expected).
+\set ON_ERROR_STOP off
+\pset format unaligned
+\pset tuples_only on
+insert into auth.users(id,email) values ('aaaaaaaa-0000-0000-0000-000000000001','a@x'),('bbbbbbbb-0000-0000-0000-000000000002','b@x');
+create or replace function pg_temp.as_user(u text) returns void language plpgsql as $$ begin perform set_config('request.jwt.claim.sub', u, false); perform set_config('request.jwt.claim.role','authenticated',false); end $$;
+set role authenticated; select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select 'R01 author creates a draft and a published book';
+insert into public.reads_books(id,author_id,title,about,tags,status,published_at) values ('b0000000-0000-0000-0000-00000000000a','aaaaaaaa-0000-0000-0000-000000000001','Lagos Nights','A love story','{romance,drama}','published',now());
+insert into public.reads_books(id,author_id,title,status) values ('b0000000-0000-0000-0000-00000000000b','aaaaaaaa-0000-0000-0000-000000000001','Secret draft','draft');
+insert into public.reads_chapters(book_id,no,title,body,status) values ('b0000000-0000-0000-0000-00000000000a',1,'One','Hello','published'),('b0000000-0000-0000-0000-00000000000a',2,'Two (draft)','Soon','draft'),('b0000000-0000-0000-0000-00000000000b',1,'D1','x','published');
+select 'R02 author sees both books (expect 2): ' || count(*) from public.reads_books;
+select 'R03 author sees all 3 chapters (expect 3): ' || count(*) from public.reads_chapters;
+select 'R04 cannot publish as someone else (expect error next)';
+insert into public.reads_books(author_id,title) values ('bbbbbbbb-0000-0000-0000-000000000002','Fake');
+select 'R05 more than 8 tags rejected (expect error next)';
+insert into public.reads_books(author_id,title,tags) values ('aaaaaaaa-0000-0000-0000-000000000001','Too many','{a,b,c,d,e,f,g,h,i}');
+select 'R06 duplicate chapter number rejected (expect error next)';
+insert into public.reads_chapters(book_id,no,title) values ('b0000000-0000-0000-0000-00000000000a',1,'Dup');
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+select 'R07 reader sees only the published book (expect 1): ' || count(*) from public.reads_books;
+select 'R08 reader sees only published chapter of published book (expect 1): ' || count(*) from public.reads_chapters;
+select 'R09 reader cannot add a chapter to someone elses book (expect error next)';
+insert into public.reads_chapters(book_id,no,title) values ('b0000000-0000-0000-0000-00000000000a',3,'Hijack');
+select 'R10 reader cannot edit the book (expect 0 rows updated)';
+with u as (update public.reads_books set title='Hacked' where id='b0000000-0000-0000-0000-00000000000a' returning 1) select 'updated rows: ' || count(*) from u;
+select 'R11 reader cannot delete the book (expect 0 rows deleted)';
+with d as (delete from public.reads_books where id='b0000000-0000-0000-0000-00000000000a' returning 1) select 'deleted rows: ' || count(*) from d;
+select 'R12 reader saves to library and likes the published book (ok)';
+insert into public.reads_library(user_id,book_id,last_no) values ('bbbbbbbb-0000-0000-0000-000000000002','b0000000-0000-0000-0000-00000000000a',1);
+insert into public.reads_likes(user_id,book_id) values ('bbbbbbbb-0000-0000-0000-000000000002','b0000000-0000-0000-0000-00000000000a');
+select 'R13 cannot add a DRAFT book to library (expect error next)';
+insert into public.reads_library(user_id,book_id) values ('bbbbbbbb-0000-0000-0000-000000000002','b0000000-0000-0000-0000-00000000000b');
+select 'R14 cannot like for someone else (expect error next)';
+insert into public.reads_likes(user_id,book_id) values ('aaaaaaaa-0000-0000-0000-000000000001','b0000000-0000-0000-0000-00000000000a');
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select 'R15 author cannot see readers library rows (expect 0): ' || count(*) from public.reads_library;
+select 'R16 like total through the function (expect 1): ' || coalesce(sum(likes),0) from public.reads_like_counts(array['b0000000-0000-0000-0000-00000000000a','b0000000-0000-0000-0000-00000000000b']::uuid[]);
+select 'R17 author publishes chapter 2 and edits book (ok, expect 1 updated)';
+with u as (update public.reads_chapters set status='published' where book_id='b0000000-0000-0000-0000-00000000000a' and no=2 returning 1) select 'updated: ' || count(*) from u;
+reset role; set role anon; select set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claim.role','anon',false);
+select 'R18 visitor (not signed in) sees 1 published book: ' || count(*) from public.reads_books;
+select 'R19 visitor sees 2 published chapters: ' || count(*) from public.reads_chapters;
+select 'R20 visitor cannot write (expect error next)';
+insert into public.reads_books(author_id,title) values ('aaaaaaaa-0000-0000-0000-000000000001','anon');
+select 'R21 visitor cannot read library (expect error next)';
+select count(*) from public.reads_library;
+reset role; set role authenticated; select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+select 'R22 deleting the book removes its chapters, library rows and likes';
+delete from public.reads_books where id='b0000000-0000-0000-0000-00000000000a';
+reset role; select 'remaining chapters/likes/library (expect 1/0/0): ' || (select count(*) from public.reads_chapters) || '/' || (select count(*) from public.reads_likes) || '/' || (select count(*) from public.reads_library);
