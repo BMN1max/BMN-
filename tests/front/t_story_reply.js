@@ -1,0 +1,56 @@
+/* Story replies (real messages) + quick reactions + swipe between people's stories. Chromium EMULATION + fixture backend. TEST ONLY. */
+const { newUser, check, sleep, summary } = require('../lib.js');
+const { seedMessages, U } = require('./msg_seed.js');
+const DEV = process.env.DEVICE || 'iphone', T = DEV + ' ';
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const iso = m => new Date(Date.now() + m * 60000).toISOString();
+const st = (id, user, o) => Object.assign({ id: 'a0000000-0000-4000-8000-0000000000' + id, user_id: user, kind: 'photo', media_ref: PNG, caption: '', audience: 'public', created_at: iso(-30), expires_at: iso(60 * 20) }, o || {});
+const touch = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+(async () => {
+  await seedMessages({ long: 0, extra: { bmn_stories: [st('01', U.B, { caption: 'Hello from B' }), st('02', U.C, { caption: 'Hello from C', created_at: iso(-10) }), st('03', U.A, { caption: 'mine' })] } });
+  const u = await newUser(U.A, { settle: 3200, theme: 'dark', scheme: 'dark', device: DEV === 'iphone' ? undefined : DEV }), p = u.p, cdp = await u.ctx.newCDPSession(p);
+  await p.evaluate(() => document.querySelector('#lgttDock [data-dock="inbox"]').click());
+  for (let i = 0; i < 20 && !(await p.evaluate(() => !!document.querySelector('#bmsInboxRow .bms-item[data-bms-u]'))); i++) await sleep(500);
+  const view = () => p.evaluate(() => { const e = document.getElementById('bmsView'); if (!e || !e.classList.contains('on')) return null; const r = e.getBoundingClientRect(), f = e.querySelector('.bsv-reply'), fr = f && f.getBoundingClientRect(); const top = f && document.elementFromPoint(fr.left + 40, fr.top + fr.height / 2); return { who: e.querySelector('.bsv-who b').textContent, cap: e.querySelector('.bsv-cap').textContent, form: !!f, formSeen: !!(top && top.closest('.bsv-reply')), quick: e.querySelectorAll('[data-bsv-q]').length, own: !!e.querySelector('[data-bsv="seen"]'), sendDisabled: f ? e.querySelector('.bsv-send').disabled : null, paused: window.BMNStories._view ? window.BMNStories._view().paused : null }; });
+  await p.evaluate(b => document.querySelector('#bmsInboxRow [data-bms-u="' + b + '"]').click(), U.B); await sleep(900);
+  let s = await view();
+  check(T + 'R1: another person\'s story has a reply box and 6 quick reactions, really on screen', !!s && s.form && s.formSeen && s.quick === 6, JSON.stringify(s));
+  check(T + 'R2: Send is disabled until something is typed', s.sendDisabled === true);
+  const inp = await p.evaluate(() => { const i = document.querySelector('#bmsView .bsv-in'), r = i.getBoundingClientRect(); return { x: r.left + 30, y: r.top + r.height / 2 }; });
+  await touch(cdp, 'touchStart', inp.x, inp.y); await sleep(50); await touch(cdp, 'touchEnd'); await sleep(400);
+  const pz = await p.evaluate(() => ({ foc: document.activeElement && document.activeElement.classList.contains('bsv-in'), paused: document.getElementById('bmsView').classList.contains('held') }));
+  check(T + 'R3: tapping the box focuses it and pauses the story while you type', pz.foc && pz.paused, JSON.stringify(pz));
+  await p.fill('#bmsView .bsv-in', 'Love this!'); await sleep(200);
+  check(T + 'R4: typing enables Send', (await view()).sendDisabled === false);
+  await p.evaluate(() => document.querySelector('#bmsView .bsv-send').click()); await sleep(1200);
+  let msgs = await p.evaluate(async () => (await window.bmnSupabase.from('messages').select('sender_id,recipient_id,content,metadata').order('created_at', { ascending: false }).limit(5)).data);
+  const m = msgs.find(x => /Replied to your story/.test(x.content));
+  check(T + 'R5: the reply is a real message from me to B, with the text, and points at the story', !!m && m.sender_id === U.A && m.recipient_id === U.B && /Love this!/.test(m.content) && m.metadata && m.metadata.story_reply && /000001$/.test(m.metadata.story_reply.story_id), JSON.stringify(m));
+  check(T + 'R6: the box is cleared and the story plays on after sending', await p.evaluate(() => document.querySelector('#bmsView .bsv-in').value === '' && !document.getElementById('bmsView').classList.contains('held')));
+  await p.evaluate(() => document.querySelector('#bmsView [data-bsv-q="\u{1F525}"]').click()); await sleep(1000);
+  msgs = await p.evaluate(async () => (await window.bmnSupabase.from('messages').select('sender_id,recipient_id,content').order('created_at', { ascending: false }).limit(5)).data);
+  check(T + 'R7: a quick reaction is sent as a message too', msgs.some(x => /Reacted to your story/.test(x.content) && x.content.includes('\u{1F525}') && x.recipient_id === U.B), JSON.stringify(msgs.slice(0, 2)));
+  await p.evaluate(() => document.querySelector('#bmsView [data-bsv="close"]').click()); await sleep(600);
+  await p.evaluate(c => document.querySelector('#bmsInboxRow [data-bms-u="' + c + '"]').click(), U.C); await sleep(900);
+  // swipe left = next person (C is before B in the order)
+  const geo = await p.evaluate(() => { const r = document.querySelector('#bmsView .bsv-stage').getBoundingClientRect(); return { l: r.left, w: r.width, t: r.top, h: r.height }; });
+  const swipe = async (x0, x1, y) => { await touch(cdp, 'touchStart', x0, y); for (let i = 1; i <= 8; i++) { await touch(cdp, 'touchMove', x0 + (x1 - x0) * i / 8, y); await sleep(14); } await touch(cdp, 'touchEnd'); await sleep(700); };
+  const first = (await view()).who;
+  await swipe(geo.l + geo.w * 0.8, geo.l + geo.w * 0.15, geo.t + geo.h * 0.4);
+  s = await view();
+  check(T + 'R8: swiping left moves to the next person\'s story', !!s && s.who !== first && /Hello from B/.test(s.cap), JSON.stringify({ first, now: s && s.who, cap: s && s.cap }));
+  const second = s.who;
+  await swipe(geo.l + geo.w * 0.2, geo.l + geo.w * 0.85, geo.t + geo.h * 0.4);
+  s = await view();
+  check(T + 'R9: swiping right goes back to the previous person', !!s && s.who === first, JSON.stringify({ first, second, now: s && s.who }));
+  const edge = await (async () => { await swipe(geo.l + geo.w * 0.8, geo.l + geo.w * 0.15, geo.t + geo.h * 0.4); await swipe(geo.l + geo.w * 0.8, geo.l + geo.w * 0.15, geo.t + geo.h * 0.4); return view(); })();
+  check(T + 'R9b: swiping left past the last person closes the viewer', edge === null, JSON.stringify(edge));
+  await p.evaluate(c => document.querySelector('#bmsInboxRow [data-bms-u="' + c + '"]').click(), U.C); await sleep(900);
+  check(T + 'R10: a swipe is not mistaken for a tap or a hold (story not paused afterwards)', !(await p.evaluate(() => document.getElementById('bmsView').classList.contains('held'))));
+  // close, then own story has no reply box
+  await p.evaluate(() => document.querySelector('#bmsView [data-bsv="close"]').click()); await sleep(500);
+  await p.evaluate(a => document.querySelector('#bmsInboxRow [data-bms-u="' + a + '"]').click(), U.A); await sleep(900);
+  s = await view();
+  check(T + 'R11: on your own story there is no reply box (you see who watched instead)', !!s && s.own && !s.form, JSON.stringify(s));
+  await u.ctx.close(); summary(); process.exit(0);
+})();
