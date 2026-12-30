@@ -6275,6 +6275,21 @@ html.lgtt-open body { overscroll-behavior: none; }
 .lgtt-modal.is-open .lgtt-modal-card, .lgtt-modal.is-open .lgtt-menu { transform: none; }
 .lgtt-modal-card h3 { margin: 0 0 6px; font-size: 18px; font-weight: 800; } .lgtt-modal-card p { margin: 0 0 16px; font-size: 13.5px; color: var(--lg-fg-2); }
 .lgtt-modal-actions { display: flex; gap: 10px; } .lgtt-modal-actions .lgtt-btn { flex: 1; }
+.lgtt-actions { max-height: min(62%, 540px); }
+html #lgtt .lgtt-sheet.lgtt-actions { max-height: min(62%, 540px) !important; }
+.lgtt-act-quick { display: grid; gap: 10px; padding: 4px 2px 12px; }
+.lgtt-act-quick .row { display: flex; gap: 6px; align-items: center; }
+.lgtt-act-quick .lbl { flex: none; width: 64px; font-size: 12.5px; color: var(--lg-fg-3); }
+.lgtt-act-chip { flex: 1; min-width: 0; border: 0; border-radius: 14px; padding: 10px 4px; font: inherit; font-size: 14.5px; font-weight: 700; color: inherit; background: rgba(255,255,255,.1); text-align: center; transition: background .2s, transform .2s var(--lg-spring); }
+.lgtt-act-chip:active { transform: scale(.94); }
+.lgtt-act-chip.on { background: rgba(255,255,255,.9); color: #111; }
+.lgtt-act-list { display: grid; gap: 2px; }
+.lgtt-act-list hr { border: 0; height: 1px; margin: 4px 8px; background: rgba(255,255,255,.1); }
+.lgtt-act-list button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 12px; border: 0; background: none; color: inherit; border-radius: 16px; font: inherit; font-size: 15.5px; font-weight: 600; text-align: left; }
+.lgtt-act-list button:active { background: rgba(255,255,255,.14); }
+.lgtt-act-list button.danger { color: #ff6b86; }
+.lgtt-act-list button .lgtt-ico { width: 19px; height: 19px; opacity: .85; flex: none; }
+html[data-bmn-theme="light"] .lgtt-act-chip { background: rgba(0,0,0,.07); } html[data-bmn-theme="light"] .lgtt-act-chip.on { background: #111; color: #fff; }
 .lgtt-menu { position: relative; width: min(280px, 100%); border-radius: 26px; overflow: hidden; padding: 6px; transform: scale(.86); transition: transform .6s var(--lg-spring); }
 .lgtt-menu button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px; border-radius: 20px; font-size: 15.5px; font-weight: 600; text-align: left; transition: background .2s, transform .35s var(--lg-spring); }
 .lgtt-menu button:active { background: rgba(255,255,255,.14); transform: scale(.97); } .lgtt-menu button.danger { color: #ff6b86; } .lgtt-menu button .lgtt-ico { width: 19px; height: 19px; opacity: .85; }
@@ -6761,6 +6776,14 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         <header class="lgtt-sheet-h"><div><h3>Create</h3><small>Share something with the BMN Community</small></div>
           <button class="lgtt-btn lgtt-round lgtt-sm" type="button" data-act="close-layer" aria-label="Close"><svg class="lgtt-ico"><use href="#lgi-x"/></svg></button></header>
         <div class="lgtt-sheet-body" id="lgttCreateBody"></div>
+      </aside>
+
+      <!-- Video options (press and hold): a bottom sheet like Comments and Share, scrollable, does not cover the video -->
+      <aside class="lgtt-sheet lgtt-glass-strong lgtt-actions" id="lgttActions" data-layer="actions" aria-hidden="true" role="dialog" aria-label="Video options" inert>
+        <div class="lgtt-grab" aria-hidden="true"></div>
+        <header class="lgtt-sheet-h"><div><h3>Options</h3><small id="lgttActionsSub"></small></div>
+          <button class="lgtt-btn lgtt-round lgtt-sm" type="button" data-act="close-layer" aria-label="Close options"><svg class="lgtt-ico"><use href="#lgi-x"/></svg></button></header>
+        <div class="lgtt-sheet-body" id="lgttActionsBody"></div>
       </aside>
 
       <!-- Text-story composer -->
@@ -7729,6 +7752,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
     }
 
     return {
+      skipSlide(sl, sec) { const r = R.Feed.getBoundingClientRect(); return skipBy(sl, sec, 0, r.top + r.height * 0.42); },
       bind, build, setMode, go, jump, restart, startClock, stopClock, applyPlayback, togglePlay, setLike, toggleSave, toggleRepost, loadReposts, follow, notInterested, syncPost, refreshCounts, refreshAll, isBlocked, activeVid: () => (slides[idx] && slides[idx].vid) || null,
       mode: () => mode, idx: () => idx, cur: () => slides[idx] || null, slideOfBase,
       onLayersChanged() { applyPlayback(); },
@@ -7969,12 +7993,9 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
       try { const mn = R.Menu.querySelector('.lgtt-menu'); if (mn && window.__bmnGlassTier && window.__bmnGlassTier !== 'lite') { mn.classList.add('bmn-surface'); mn.dataset.bmnMaterial = 'card'; mn.dataset.bmnTone = 'dark'; } } catch (_) {}
     },
     forPost(slide) {
-      if (!slide || !slide._post) return; const p = slide._post, b = baseId(p.id);
-      Menu.open([
+      if (!slide || !slide._post) return; const p = slide._post, b = baseId(p.id), v = slide.querySelector('video');
+      const items = [
         { label: S.saved[b] ? 'Remove from Favourites' : 'Add to Favourites', icon: 'bookmark', fn: () => Feed.toggleSave(p) },
-        { label: 'Playback speed · 0.5×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 0.5; v.play().catch(() => {}); toast('Playback speed 0.5×', 'play'); } } },
-        { label: 'Playback speed · 1×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 1; v.play().catch(() => {}); toast('Playback speed 1×', 'play'); } } },
-        { label: 'Playback speed · 2×', icon: 'play', fn: () => { const v = slide.querySelector('video'); if (v) { v.playbackRate = 2; v.play().catch(() => {}); toast('Playback speed 2×', 'play'); } } },
         ...(window.BMNVX ? BMNVX.menuItems(slide, p) : []),
         { label: S.reposted[b] ? 'Remove repost' : 'Repost to your profile', icon: 'repeat', fn: () => Feed.toggleRepost(p) },
         { label: 'Download video', icon: 'download', fn: () => { if (!p.src) return toast('No video file is available to download', 'info'); if (window.bmnSaveVideo) window.bmnSaveVideo(p.src, p.id); } },
@@ -7984,7 +8005,23 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         { label: 'Not interested', icon: 'eyeoff', fn: () => Feed.notInterested(slide) },
         ...(p && p.u === ME.id && window.bmnSession ? [{ label: 'Delete post', icon: 'trash', danger: true, fn: () => deleteMyPost(p) }] : []),
         { label: 'Report', icon: 'flag', danger: true, fn: () => Confirm.ask('Report this video?', 'We will review it against the community guidelines.', 'Report', () => toast('Thanks — report submitted', 'flag'), true) }
-      ]);
+      ];
+      const rate = v ? (v.playbackRate || 1) : 1, chip = (r) => '<button type="button" class="lgtt-act-chip' + (Math.abs(rate - r) < 0.01 ? ' on' : '') + '" data-rate="' + r + '">' + r + '\u00d7</button>';
+      R.ActionsSub.textContent = p.cap ? String(p.cap).slice(0, 60) : '';
+      R.ActionsBody.innerHTML =
+        (v ? '<div class="lgtt-act-quick"><div class="row"><span class="lbl">Speed</span>' + [0.5, 1, 1.5, 2].map(chip).join('') + '</div>' +
+          '<div class="row"><span class="lbl">Skip</span><button type="button" class="lgtt-act-chip" data-skip="-10">\u221210 s</button><button type="button" class="lgtt-act-chip" data-skip="10">+10 s</button></div></div>' : '') +
+        '<div class="lgtt-act-list" role="menu">' + items.map((it, i) => it === '-' ? '<hr>' : '<button type="button" role="menuitem" data-ai="' + i + '" class="' + (it.danger ? 'danger' : '') + '">' + esc(it.label) + ico(it.icon || 'chev-r') + '</button>').join('') + '</div>';
+      R.ActionsBody.scrollTop = 0;
+      R.ActionsBody.onclick = e => {
+        const r = e.target.closest('[data-rate]');
+        if (r && v) { v.playbackRate = +r.dataset.rate; v.play().catch(() => {}); R.ActionsBody.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === r)); haptic('tap'); toast('Playback speed ' + r.dataset.rate + '\u00d7', 'play'); return; }
+        const k = e.target.closest('[data-skip]');
+        if (k && v) { Feed.skipSlide(slide, +k.dataset.skip); haptic('tap'); return; }
+        const b2 = e.target.closest('[data-ai]'); if (!b2) return; const it = items[+b2.dataset.ai];
+        closeLayer(R.Actions); haptic('tap'); it.fn && setTimeout(it.fn, 160);
+      };
+      openLayer(R.Actions, { kind: 'sheet' });
     }
   };
 
@@ -8484,7 +8521,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
         { h: 'Language', rows: [L('language', 'globe', '#b18cff', '#58aaff', 'Language', 'Menus, buttons and guides change to your language', (window.BMNI18n ? window.BMNI18n.name() : 'English'))] }
       ];
       if (tab === 'content') return [{ h: 'Gestures', rows: [T('edgeSkip', 'play', '#58aaff', '#9b6bff', 'Double-tap the sides to skip', 'Double-tap the left side to go back 10 seconds and the right side to go forward 10. Double-tap the middle to like'), T('swipeBack', 'play', '#59f1e6', '#58aaff', 'Swipe right for the previous video', 'Swipe right on a video to go back to the one before. Swipe left still opens the creator'), T('pullRefresh', 'zap', '#3ddc84', '#59f1e6', 'Pull down to refresh', 'Pull down on the first video to refresh For You')] }, { h: 'Playback', rows: [T('autoplay', 'play', '#58aaff', '#9b6bff', 'Autoplay', 'Start videos as they appear'), T('fitOriginal', 'play', '#3ddc84', '#59f1e6', 'Show videos in their own shape', 'Square and wide videos keep their shape instead of filling the whole screen'), T('sound', 'vol', '#59f1e6', '#58aaff', 'Sound on by default', 'Applies to videos with audio'), ...(navigator.audioSession ? [T('silentSound', 'vol', '#b18cff', '#58aaff', 'Play sound in Silent Mode', 'Off keeps videos out of the Lock Screen and Dynamic Island. On lets sound play with the silent switch, and iPhone may show a player.')] : []), T('captions', 'type', '#ffd166', '#ff8a5c', 'Captions', 'Show the caption text under each video'), T('uploadShrink', 'download', '#3ddc84', '#59f1e6', 'Compress videos before upload', 'Smaller files upload faster and use less data. Turn off to upload the original file.')] },
-        { h: 'Your feed', rows: [L('vx-tune', 'sliders', '#9b6bff', '#58aaff', 'Tune your feed', 'Say what you want more or less of in For You', '')] }, { h: 'Your activity', rows: [L('vx-history', 'play', '#58aaff', '#9b6bff', 'Watch history', 'Videos you watched, and where long ones stopped', ''), T('pauseHistory', 'eyeoff', '#ffd166', '#ff8a5c', 'Pause watch history', 'New videos are not added while this is on'), L('vx-sounds', 'vol', '#59f1e6', '#58aaff', 'Saved sounds', 'Sounds you saved from videos', ''), L('vx-cols', 'bookmark', '#ffd166', '#ff8a5c', 'Collections', 'Your own groups of videos, kept on this device', '')].concat((window.BMNVX && BMNVX.known('lists')) ? [L('vx-lists', 'play', '#ff7ab6', '#9b6bff', 'Playlists and series', 'Your playlists and series, in order', '')] : []) }];
+        ...((window.BMNReads && BMNReads.known()) ? [{ h: 'Reads', rows: [L('rd-open', 'bookmark', '#ff7ab6', '#9b6bff', 'Reads: books and stories', 'Read books by tag, write your own chapter by chapter, and save books to read offline', '')] }] : []), { h: 'Your feed', rows: [L('vx-tune', 'sliders', '#9b6bff', '#58aaff', 'Tune your feed', 'Say what you want more or less of in For You', '')] }, { h: 'Your activity', rows: [L('vx-history', 'play', '#58aaff', '#9b6bff', 'Watch history', 'Videos you watched, and where long ones stopped', ''), T('pauseHistory', 'eyeoff', '#ffd166', '#ff8a5c', 'Pause watch history', 'New videos are not added while this is on'), L('vx-sounds', 'vol', '#59f1e6', '#58aaff', 'Saved sounds', 'Sounds you saved from videos', ''), L('vx-cols', 'bookmark', '#ffd166', '#ff8a5c', 'Collections', 'Your own groups of videos, kept on this device', '')].concat((window.BMNVX && BMNVX.known('lists')) ? [L('vx-lists', 'play', '#ff7ab6', '#9b6bff', 'Playlists and series', 'Your playlists and series, in order', '')] : []) }];
       if (tab === 'data') return [
         { h: 'Storage', rows: [L('freespace', 'trash', '#ff8a5c', '#ff5c8a', 'Free up space', 'Clear saved videos, thumbnails and caches', ''), L('clear', 'trash', '#ff8a5c', '#ff5c8a', 'Reset app preferences', 'Favourites, filters and local settings', '')] },
         { h: 'Your data', rows: [L('data', 'download', '#58aaff', '#9b6bff', 'Download my data', 'Get a copy of your profile, posts and comments', '')] }
@@ -8544,6 +8581,7 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
  if (id === 'vx-history') return window.BMNVX && BMNVX.openHistory();
  if (id === 'vx-sounds') return window.BMNVX && BMNVX.openSounds();
  if (id === 'vx-tune') return window.BMNVX && BMNVX.openTune();
+ if (id === 'rd-open') return window.BMNReads && (closeAllLayers(), setTimeout(() => BMNReads.open(), 300));
  if (id === 'vx-cols') return window.BMNVX && BMNVX.openCols();
  if (id === 'vx-lists') return window.BMNVX && BMNVX.openLists();
  if (id === 'freespace') return window.bmnFreeSpace && window.bmnFreeSpace();
@@ -8674,10 +8712,10 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
       ['Feed', 'Track', 'Top', 'Tabs', 'Stories', 'StoriesWrap', 'Mute', 'Hint', 'Dock', 'Lens', 'Scrim', 'Comments', 'Share', 'Create', 'StoryComposer', 'Edit', 'Confirm', 'Menu', 'MenuList',
        'Dm', 'Chat', 'Settings', 'Story', 'Live', 'Toasts', 'CmtSearch', 'CmtList', 'CmtMeta', 'CmtCount', 'CmtInput', 'CmtForm', 'ReplyChip', 'EmojiRow', 'CmtMe', 'ShareSub', 'SharePeople',
        'ShareChannels', 'ShareActions', 'ShareSend', 'CreateBody', 'StoryMedia', 'StoryBars', 'LiveMedia', 'LiveChat', 'SpPreview', 'SpSwatches', 'SpText', 'Threads', 'ActiveRow', 'Activity',
-       'Msgs', 'ChatInput', 'ChatForm', 'SetBody', 'EditForm', 'Bmn'].forEach(n => { R[n] = $('#lgtt' + n); });
+       'Msgs', 'ChatInput', 'ChatForm', 'SetBody', 'EditForm', 'Bmn', 'Actions', 'ActionsBody', 'ActionsSub'].forEach(n => { R[n] = $('#lgtt' + n); });
       Object.assign(R, { DiscChips: $('#lgttChips'), Creators: $('#lgttCreators'), DiscTitle: $('#lgttDiscTitle'), DiscGrid: $('#lgttDiscGrid'), DiscSearch: $('#lgttDiscSearch'), DiscScroll: $('#lgttDiscScroll'),
         ProfHead: $('#lgttProfHead'), ProfTabs: $('#lgttProfTabs'), ProfGrid: $('#lgttProfGrid'), ProfScroll: $('#lgttProfScroll'), ProfMenu: $('#lgttProfMenu') });
-      [R.Comments, R.Share, R.Create, R.StoryComposer, R.Edit].forEach(sheetDrag);
+      [R.Comments, R.Share, R.Create, R.StoryComposer, R.Edit, R.Actions].forEach(sheetDrag);
       [R.Dm, R.Chat, R.Settings].forEach(edgeSwipe);
       $$('[data-layer]', R.root).forEach(n => { n.tabIndex = -1; });
       Feed.bind(); Comments.bind(); Share.bind(); Create.bind(); Stories.bind(); Live.bind(); Dm.bind(); Discover.bind(); Profile.bind(); Settings.bind(); Edit.bind();
@@ -12803,6 +12841,7 @@ html.bmn-high-contrast .lgtt-cap,html.bmn-high-contrast .lgtt-author,html.bmn-hi
 <script src="/bmn-glass/bmn-lgs-apply.js" defer></script>
 <script src="/bmn-feed-fit.js" defer></script>
 <script src="/bmn-video-extras.js" defer></script>
+<script src="/bmn-reads.js" defer></script>
 <script src="/bmn-glass/bmn-lgs-refract.js" defer></script>
 </body>
 </html>

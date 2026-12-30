@@ -39,6 +39,15 @@
     'html body #bmnBoard .bd-tabs button span{transform-origin:50% 60%;scale:var(--bk,1);transition:scale .35s ' + spring + '}' +
     '@media (prefers-reduced-motion:reduce){html body #bmnBoard .bd-nav .bd-lens,html body #bmnBoard .bd-nav button svg,html body #bmnBoard .bd-nav button span{transition:none!important}}';
   D.head.appendChild(css);
+  /* Look: the Board lens is the same neutral glass as the For You dock and top tabs (clear, white rim, soft highlight), no solid blue pill. Shape and movement are unchanged. */
+  var look = D.createElement('style');
+  look.textContent =
+    'html body #bmnBoard .bd-nav .bd-lens,html body #bmnBoard .bd-tabs .bd-lens{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07));box-shadow:inset 0 0 0 .6px rgba(255,255,255,.38),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -10px 18px -8px rgba(255,255,255,.08),0 6px 16px -8px rgba(0,0,0,.65);-webkit-backdrop-filter:none;backdrop-filter:none}' +
+    'html.bmn-glass-on.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnBoard .bd-nav button.on.bmn-ctl,html.bmn-glass-on.bmn-glass-on.bmn-glass-on.bmn-glass-on body #bmnBoard .bd-tabs button.on.bmn-ctl{background:transparent!important;background-image:none!important;box-shadow:none!important;border-color:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' +
+    'html body #bmnBoard .bd-nav.is-held .bd-lens,html body #bmnBoard .bd-tabs.is-held .bd-lens{background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.14));box-shadow:inset 0 0 0 .7px rgba(255,255,255,.7),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -12px 22px -8px rgba(255,255,255,.18),0 16px 30px -10px rgba(0,0,0,.7)}' +
+    'html body #bmnBoard[data-bd-theme="light"] .bd-nav .bd-lens,html body #bmnBoard[data-bd-theme="light"] .bd-tabs .bd-lens{background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.45));box-shadow:inset 0 0 0 .6px rgba(255,255,255,.95),inset 0 1px 0 #fff,0 4px 14px -6px rgba(0,0,0,.3),0 0 0 .5px rgba(0,0,0,.08)}' +
+    'html body #bmnBoard[data-bd-theme="light"] .bd-nav.is-held .bd-lens,html body #bmnBoard[data-bd-theme="light"] .bd-tabs.is-held .bd-lens{background:linear-gradient(180deg,#fff,rgba(255,255,255,.7));box-shadow:inset 0 0 0 .7px #fff,0 14px 28px -10px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.1)}';
+  D.head.appendChild(look);
 
   var drag = null, bypass = false, swallowUntil = 0;
   function btns(nav) { return nav.querySelectorAll(ITEM); }

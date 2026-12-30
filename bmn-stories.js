@@ -103,14 +103,20 @@
       if (a === 'close') close(); else if (a === 'like') like(); else if (a === 'del') del(); else if (a === 'seen') seenBy(); else if (a === 'add') { close(); compose(); }
     });
     v.stage.addEventListener('pointerdown', function (e) { d = { x: e.clientX, y: e.clientY, t: Date.now(), dy: 0, id: e.pointerId }; clearTimeout(holdT); holdT = setTimeout(function () { v.hold = true; pause(true); }, 220); });
-    v.stage.addEventListener('pointermove', function (e) { if (!d || e.pointerId !== d.id) return; d.dy = e.clientY - d.y; if (d.dy > 14) { clearTimeout(holdT); v.hold = true; v.root.style.transform = 'translateY(' + Math.max(0, d.dy) + 'px) scale(' + (1 - Math.min(.12, d.dy / 2400)) + ')'; v.root.style.transition = 'none'; } });
+    v.stage.addEventListener('pointermove', function (e) { if (!d || e.pointerId !== d.id) return; d.dy = e.clientY - d.y; d.dx = e.clientX - d.x; if (Math.abs(d.dx) > 14 && Math.abs(d.dx) > Math.abs(d.dy)) { clearTimeout(holdT); if (v.hold) { v.hold = false; pause(false); } } if (d.dy > 14) { clearTimeout(holdT); v.hold = true; v.root.style.transform = 'translateY(' + Math.max(0, d.dy) + 'px) scale(' + (1 - Math.min(.12, d.dy / 2400)) + ')'; v.root.style.transition = 'none'; } });
     var end = function (e) {
       if (!d || (e && e.pointerId !== d.id)) return; clearTimeout(holdT); var x = d; d = null; v.root.style.transition = ''; v.root.style.transform = '';
       if (x.dy > 120) { v.hold = false; return close(); }
+      if (Math.abs(x.dx || 0) > 70 && Math.abs(x.dx) > Math.abs(x.dy) * 1.4) { v.hold = false; pause(false); return x.dx < 0 ? nextUser() : prevUser(); }
       var held = v.hold; v.hold = false; if (held) { pause(false); return; }
       var w = v.root.clientWidth || innerWidth; if (x.x < w * .33) prev(); else next();
     };
     v.stage.addEventListener('pointerup', end); v.stage.addEventListener('pointercancel', function () { if (d) { clearTimeout(holdT); d = null; v.hold = false; v.root.style.transform = ''; pause(false); } });
+    v.foot.addEventListener('input', function (e) { var i = e.target.closest && e.target.closest('.bsv-in'); if (i) { var b = v.foot.querySelector('.bsv-send'); if (b) b.disabled = !i.value.trim(); } });
+    v.foot.addEventListener('focusin', function (e) { if (e.target.closest && e.target.closest('.bsv-in')) { v.typing = true; pause(true); } });
+    v.foot.addEventListener('focusout', function (e) { if (e.target.closest && e.target.closest('.bsv-in')) { v.typing = false; if (!v.hold) pause(false); } });
+    v.foot.addEventListener('submit', function (e) { e.preventDefault(); var i = v.foot.querySelector('.bsv-in'); if (i && i.value.trim()) sendReply(i.value); });
+    v.foot.addEventListener('click', function (e) { var q = e.target.closest('[data-bsv-q]'); if (q) { e.preventDefault(); sendReply('', q.getAttribute('data-bsv-q')); } });
     D.addEventListener('keydown', function (e) { if (!v.open) return; if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') prev(); });
   }
   function order() { var me = meId(); return S.users.filter(function (u) { return u.items.length; }); }
@@ -162,6 +168,26 @@
   function pause(on) { var v = V; if (!v) return; v.paused = !!on; if (v.media) { try { on ? v.media.pause() : v.media.play().catch(function () {}); } catch (_) {} } v.root.classList.toggle('held', !!on); }
   function next() { var v = V; if (!v) return; var st = v.list[v.ui]; if (v.si < st.items.length - 1) { v.si++; return show(); } if (v.ui < v.list.length - 1) { v.ui++; v.si = 0; return show(); } close(); }
   function prev() { var v = V; if (!v) return; if (v.si > 0) { v.si--; return show(); } if (v.ui > 0) { v.ui--; v.si = v.list[v.ui].items.length - 1; return show(); } v.si = 0; show(); }
+  function nextUser() { var v = V; if (!v) return; if (v.ui < v.list.length - 1) { v.ui++; v.si = 0; return show(); } close(); }
+  function prevUser() { var v = V; if (!v) return; if (v.ui > 0) { v.ui--; v.si = 0; return show(); } v.si = 0; show(); }
+  /* A story reply is a real message to the owner of the story (same table the Inbox reads), so it shows up in their Messages. */
+  async function reply(text, emoji) {
+    var c = sb(), me = meId(), x = cur(); if (!c || !me || !x || x.s.user_id === me) return false;
+    text = String(text || '').trim().slice(0, 500); if (!text && !emoji) return false;
+    var content = emoji ? emoji + ' Reacted to your story' : '\u21A9\uFE0F Replied to your story\n' + text;
+    var row = { sender_id: me, recipient_id: x.s.user_id, content: content, metadata: { story_reply: { story_id: x.s.id, kind: x.s.kind } } };
+    var r = await c.from('messages').insert(row);
+    if (r.error) r = await c.from('messages').insert({ sender_id: me, recipient_id: x.s.user_id, content: content });
+    if (r.error) throw r.error;
+    try { if (W.BMNMessaging && W.BMNMessaging.refresh) W.BMNMessaging.refresh(); } catch (_) {}
+    return true;
+  }
+  async function sendReply(text, emoji) {
+    var v = V, inp = v && v.foot.querySelector('.bsv-in'), btn = v && v.foot.querySelector('.bsv-send');
+    if (btn) btn.disabled = true;
+    try { var ok = await reply(text, emoji); if (ok) { if (inp) { inp.value = ''; inp.blur(); } toast(emoji ? 'Reaction sent' : 'Reply sent', 'send'); } }
+    catch (_) { toast('Could not send. This person may not accept messages from you yet.'); if (btn && inp && inp.value.trim()) btn.disabled = false; }
+  }
   function close() {
     var v = V; if (!v || !v.open) return; v.open = false; v.token++; cancelAnimationFrame(v.raf); v.raf = 0; if (v.media) { try { v.media.pause(); } catch (_) {} v.media = null; }
     v.root.classList.remove('on'); v.stage.innerHTML = ''; try { D.body.style.removeProperty('overflow'); } catch (_) {} group(); paint();
@@ -173,7 +199,11 @@
   function foot(s, own) {
     var v = V, h = '';
     if (own) h = '<button type="button" class="bsv-btn" data-bsv="seen" id="bsvSeen">\u{1F441} <span>Seen by \u2026</span></button><span class="bsv-sp"></span><button type="button" class="bsv-btn" data-bsv="add" aria-label="Add another story">+ Add</button><button type="button" class="bsv-btn" data-bsv="del" aria-label="Delete this story">Delete</button>';
-    else if (S.caps.likes !== false) h = '<span class="bsv-sp"></span><button type="button" class="bsv-heart' + (S.likes[s.id] ? ' on' : '') + '" data-bsv="like" aria-pressed="' + !!S.likes[s.id] + '" aria-label="Like this story">' + HEART + '</button>';
+    else {
+      h = '<form class="bsv-reply" data-bsv-form autocomplete="off"><div class="bsv-quick" role="group" aria-label="Quick reactions">' + ['\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F525}', '\u{1F44F}'].map(function (e) { return '<button type="button" data-bsv-q="' + e + '" aria-label="Send ' + e + '">' + e + '</button>'; }).join('') + '</div>' +
+        '<div class="bsv-line"><input type="text" class="bsv-in" maxlength="500" enterkeyhint="send" placeholder="Reply to ' + esc(nameOf(s.user_id)) + '\u2026" aria-label="Reply to this story"><button type="submit" class="bsv-send" aria-label="Send reply" disabled>Send</button></div></form>';
+      if (S.caps.likes !== false) h += '<button type="button" class="bsv-heart' + (S.likes[s.id] ? ' on' : '') + '" data-bsv="like" aria-pressed="' + !!S.likes[s.id] + '" aria-label="Like this story">' + HEART + '</button>';
+    }
     v.foot.innerHTML = h; if (own) loadSeenCount(s);
   }
   var HEART = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>';
@@ -300,6 +330,7 @@
     + '.bms-bgs{display:flex;gap:10px;margin:0 0 12px}.bms-bgs button{width:34px;height:34px;border-radius:50%;border:2px solid transparent}.bms-bgs button.on{border-color:#fff;box-shadow:0 0 0 2px rgba(128,128,128,.6)}'
     + '.bms-in{width:100%;box-sizing:border-box;min-height:46px;margin:0 0 10px;padding:0 14px;border-radius:14px;border:1px solid rgba(128,128,128,.35);background:rgba(128,128,128,.12);color:inherit;font:inherit}.bms-lab{display:block;font-size:12px;font-weight:700;opacity:.7;margin:2px 4px 6px}.bms-msg{min-height:20px;margin:0 2px 8px;font-size:14px;font-weight:600;color:#e0173f}'
     + '.bms-seenlist{max-height:48vh;overflow:auto}.bms-seenrow{display:flex;align-items:center;gap:12px;padding:8px 2px}.bms-seenrow span:nth-child(2){flex:1;display:flex;flex-direction:column}.bms-seenrow small{opacity:.65}.bms-lk{color:#ff3b5c;font-size:20px}.bms-empty{opacity:.75;margin:6px 2px 16px}'
+    + '#bmsView .bsv-reply{flex:1;min-width:0;display:grid;gap:8px}#bmsView .bsv-quick{display:flex;justify-content:space-between;gap:4px}#bmsView .bsv-quick button{flex:1;border:0;background:none;font-size:26px;line-height:1;padding:4px 0;cursor:pointer;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}#bmsView .bsv-quick button:active{transform:scale(1.35)}#bmsView .bsv-line{display:flex;gap:8px;align-items:center;border:1px solid rgba(255,255,255,.4);border-radius:26px;padding:4px 4px 4px 16px;background:rgba(0,0,0,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}#bmsView .bsv-in{flex:1;min-width:0;border:0;outline:0;background:none;color:#fff;font:inherit;font-size:16px;padding:9px 0}#bmsView .bsv-in::placeholder{color:rgba(255,255,255,.7)}#bmsView .bsv-send{border:0;border-radius:20px;padding:9px 16px;font:inherit;font-weight:700;background:#fff;color:#111;cursor:pointer}#bmsView .bsv-send:disabled{opacity:.35}'
     + '@media(prefers-reduced-motion:reduce){#bmsView.on{animation:none}#bmsView .bsv-heart{transition:none}}';
   (function () { var s = D.createElement('style'); s.id = 'bmnStoriesCss'; s.textContent = CSS; D.head.appendChild(s); })();
 

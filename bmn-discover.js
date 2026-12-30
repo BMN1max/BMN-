@@ -148,6 +148,7 @@
       if (x.item_type === 'link') return /^https:/i.test(x.link_url || '') ? linkCard(x) : '';
       return '';
     }).filter(Boolean);
+    if (window.BMNReads && window.BMNReads.known()) html += '<section class="bsp-sec" id="bspReads"><div class="bsp-sec-h"><h3>Reads</h3></div><button type="button" class="bsp-link" data-reads-open="1" style="display:block;width:100%;text-align:left;padding:14px 16px;border-radius:16px">Read and write books, chapter by chapter, and save them for offline \u203A</button></section>';
     html += rail('Featured by BMN', 'Picked by the BMN team', featCards);
 
     var shownHero = heroItem ? null : (tPosts[0] && tPosts[0].post_id);

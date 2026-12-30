@@ -1,12 +1,11 @@
 {
-  "version": "19.2",
+  "version": "19.3",
   "released": "2026-12-29",
   "name": "BMN Community",
   "notes": [
-    "Fixed: Watch history, Saved sounds, Playlists and Chapters now really open when you tap them.",
-    "New: Tune your feed. Type what you want more or less of (for example more comedy, fewer football) and For You follows it.",
-    "New: Collections. Press and hold a video, choose Save to collection. They are kept on this device.",
-    "New gestures: double-tap the left or right side to skip 10 seconds, swipe right for the previous video, pull down to refresh, tap Home again to go back to the first video. Each has a switch in Settings.",
-    "Profile cover now fades smoothly into the page."
+    "New: Reads. Write books with a cover, tags and chapters, read them chapter by chapter, and save a book to read offline. Find it in Settings, Playback, Reads (it appears once the database update is applied).",
+    "Stories: reply to someone's story, send a quick reaction, and swipe left or right to move between people. Replies arrive as real messages.",
+    "Press and hold a video now opens a small bottom sheet with speed (x0.5 to x2), skip 10 seconds and the other options.",
+    "The Board's sliding glass highlight now matches the For You bar and shows only one highlight."
   ]
 }
