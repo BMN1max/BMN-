@@ -1,0 +1,31 @@
+name: Media storage tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/bmn-multi-storage]
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Check media storage JavaScript syntax
+        run: |
+          node --check server.js
+          node --check routes/media.js
+          node --check routes/b2-media.js
+          node --check lib/media-provider-selection.js
+      - name: Run automated tests
+        run: node --test test/media-provider-selection.test.js test/b2-media.test.js
