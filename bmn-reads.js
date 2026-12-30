@@ -48,10 +48,23 @@
   async function refreshSaved() { var a = await savedAll(); S.saved = {}; a.forEach(function (b) { S.saved[b.id] = b; }); return a; }
 
   /* ---------------------------------------------------------------- data */
-  function probe() {
-    if (S.ok === true) return Promise.resolve(true); if (S.probing) return S.probing;
-    var c = sb(); if (!c) return Promise.resolve(false);
-    S.probing = Promise.resolve(c.from('reads_books').select('id', { head: true, count: 'exact' }).limit(1)).then(function (r) { S.ok = !(r && r.error && isMissing(r.error)); return S.ok; }, function () { return false; }).then(function (v) { S.probing = null; if (v) try { D.dispatchEvent(new CustomEvent('bmn:reads-ready')); } catch (_) {} return v; });
+  function probe(force) {
+    if (!force && S.ok === true) return Promise.resolve(true); if (S.probing) return S.probing;
+    var c = sb(); if (!c) { S.ok = false; return Promise.resolve(false); }
+    /* Reads is all-or-nothing: keep its UI hidden until every V3 table exists. */
+    var required = ['reads_books', 'reads_chapters', 'reads_library', 'reads_likes'];
+    S.probing = Promise.all(required.map(function (name) {
+      return Promise.resolve(c.from(name).select('*', { head: true, count: 'exact' }).limit(1)).then(function (r) {
+        if (r && r.error) throw r.error;
+        return true;
+      });
+    })).then(function () { S.ok = true; return true; }, function (e) {
+      S.ok = false; S.lastProbeError = e || null; return false;
+    }).then(function (v) {
+      S.probing = null;
+      try { D.dispatchEvent(new CustomEvent(v ? 'bmn:reads-ready' : 'bmn:reads-unavailable')); } catch (_) {}
+      return v;
+    });
     return S.probing;
   }
   async function url(ref) { if (!ref) return ''; if (/^(data:|blob:|https?:)/.test(ref)) return ref; try { if (W.resolveStorageUrl) return await W.resolveStorageUrl(ref); } catch (_) {} return ''; }
@@ -124,7 +137,8 @@
     try { var p = f(cur.arg); if (p && p.catch) p.catch(function (e) { b.innerHTML = '<div class="rd-empty">' + esc(e && e.message || 'Something went wrong. Try again.') + '</div>'; }); } catch (e) { b.innerHTML = '<div class="rd-empty">Something went wrong. Try again.</div>'; }
   }
   async function open(arg) {
-    if (!(await probe())) { toast('Reads is not available yet', 'info'); return false; }
+    /* Recheck on entry; never trust a stale successful schema probe. */
+    if (!(await probe(true))) { toast('Reads is not available yet. The required database update has not been completed.', 'info'); return false; }
     ensure(); V.classList.add('on'); try { D.body.style.overflow = 'hidden'; } catch (_) {}
     nav = []; cur = null; await refreshSaved(); go('home', arg && arg.tab ? arg.tab : (online() ? 'browse' : 'library')); return true;
   }
@@ -180,7 +194,7 @@
   async function write(b) {
     if (!meId()) { b.innerHTML = '<div class="rd-empty">Sign in to write and publish your own books.</div><div class="rd-btns" style="justify-content:center"><button class="rd-btn p" data-rd="signin" type="button">Sign in</button></div>'; return; }
     if (!online()) { b.innerHTML = '<div class="rd-note">Writing needs a connection. Your saved books are in the Library tab.</div>'; return; }
-    b.innerHTML = '<div class="rd-empty">Loading\u2026</div>'; var mine; try { mine = await loadMine(); } catch (e) { b.innerHTML = '<div class="rd-empty">Could not load your books.</div>'; return; }
+    b.innerHTML = '<div class="rd-empty">Loading\u2026</div>'; var mine; try { mine = await loadMine(); } catch (e) { b.innerHTML = '<div class="rd-empty">' + esc(isMissing(e) ? 'Reads needs a one-time update first.' : 'Could not load your books. Check your connection and try again.') + '</div>'; return; }
     S.mine = {}; mine.forEach(function (x) { S.mine[x.id] = x; });
     b.innerHTML = '<div class="rd-btns"><button type="button" class="rd-btn p" data-rd="new">+ New book</button></div>' + (mine.length ? mine.map(function (x) { return '<button type="button" class="rd-row" data-rd="manage" data-id="' + esc(x.id) + '"><span><b>' + esc(x.title) + '</b><span class="rd-badge' + (x.status === 'draft' ? ' d' : '') + '">' + (x.status === 'draft' ? 'Draft' : 'Published') + '</span><small>' + esc((x.tags || []).map(function (t) { return '#' + t; }).join(' ') || 'No tags yet') + '</small></span><span style="flex:none;opacity:.5">\u203A</span></button>'; }).join('') : '<div class="rd-empty">You have not written a book yet.<br>Tap <b>New book</b> to start: a cover, a title, a short description, tags, then your chapters.</div>');
   }
