@@ -33,6 +33,7 @@
   /* one level back: first thing that closes wins. true when something closed */
   function step() {
     var fns = [
+      function () { return typeof W.__bmnNewYearStepBack === 'function' && W.__bmnNewYearStepBack(); },
       function () { return typeof W.bmnBackStep === 'function' && W.bmnBackStep(); },
       function () { return typeof W.__bmnReadsStepBack === 'function' && W.__bmnReadsStepBack(); },
       function () { return typeof W.__bmnStoriesStepBack === 'function' && W.__bmnStoriesStepBack(); },

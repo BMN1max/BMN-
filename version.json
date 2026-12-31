@@ -1,8 +1,9 @@
 {
-  "version": "19.4",
+  "version": "19.5",
   "released": "2026-12-31",
   "name": "BMN Community",
   "notes": [
+    "New Year: a premium full-screen celebration with a live countdown to midnight and fireworks, shown once on New Year's Eve and New Year's Day.",
     "Fixed: tapping the microphone no longer hides the message box. The recorder now shows, and the box and mic always come back.",
     "Fixed: the back swipe (iPhone edge swipe or Android back) now goes back one step inside the app instead of reloading the whole site.",
     "Liquid Glass: the Board slider is a single glass lens again, and a soft progressive blur melts the top edge of every page on iPhone.",
