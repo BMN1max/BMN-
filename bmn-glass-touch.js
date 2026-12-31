@@ -31,7 +31,12 @@
     { sel: '#lgtt .lgtt-compose-pill, #lgtt .lgtt-search', axes: 'xy', max: 10 },
     { sel: '#bmnRealInbox .bmn-ri-composer-shell, #bmnRealInbox .bmn-ri-search', axes: 'xy', max: 10 },
     { sel: '#bmnBoard .bd-nav', axes: 'xy', max: 12 },
-    { sel: '#bmnBoard .bd-top .bd-ib, #bmnBoard .bd-fab', axes: 'xy', max: 12 }
+    { sel: '#bmnBoard .bd-top .bd-ib, #bmnBoard .bd-fab', axes: 'xy', max: 12 },
+    /* every other page's floating glass: chats and inbox bars, the Board tab pill, Reads, the profile bar */
+    { sel: '#bmnMsg .bm-composer, #bmnMsg .bm-bar', axes: 'xy', max: 10 },
+    { sel: '#bmnBoard .bd-tabs', axes: 'xy', max: 10 },
+    { sel: '#rdView .rd-tabs, #rdView .rd-top .rd-ib', axes: 'xy', max: 10 },
+    { sel: '#lgtt .lgtt-prof-bar', axes: 'xy', max: 10 }
   ];
   var JOINED = TARGETS.map(function (t) { return t.sel; }).join(',');
   /* never start from these (they own their own pointer behaviour) */

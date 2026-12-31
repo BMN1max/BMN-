@@ -48,23 +48,11 @@
   async function refreshSaved() { var a = await savedAll(); S.saved = {}; a.forEach(function (b) { S.saved[b.id] = b; }); return a; }
 
   /* ---------------------------------------------------------------- data */
-  function probe(force) {
-    if (!force && S.ok === true) return Promise.resolve(true); if (S.probing) return S.probing;
-    var c = sb(); if (!c) { S.ok = false; return Promise.resolve(false); }
-    /* Reads is all-or-nothing: keep its UI hidden until every V3 table exists. */
-    var required = ['reads_books', 'reads_chapters', 'reads_library', 'reads_likes'];
-    S.probing = Promise.all(required.map(function (name) {
-      return Promise.resolve(c.from(name).select('*', { head: true, count: 'exact' }).limit(1)).then(function (r) {
-        if (r && r.error) throw r.error;
-        return true;
-      });
-    })).then(function () { S.ok = true; return true; }, function (e) {
-      S.ok = false; S.lastProbeError = e || null; return false;
-    }).then(function (v) {
-      S.probing = null;
-      try { D.dispatchEvent(new CustomEvent(v ? 'bmn:reads-ready' : 'bmn:reads-unavailable')); } catch (_) {}
-      return v;
-    });
+  function probe() {
+    if (S.ok === true) return Promise.resolve(true); if (S.probing) return S.probing;
+    var c = sb(); if (!c) return Promise.resolve(false);
+    /* A normal GET (not HEAD): a HEAD request that fails comes back with an empty error, which used to look like success. Ready only when the table answers, or answers 'permission denied' (the table exists, RLS says no). */
+    S.probing = Promise.resolve(c.from('reads_books').select('id').limit(1)).then(function (r) { S.ok = !!r && (!r.error || r.error.code === '42501'); return S.ok; }, function () { return false; }).then(function (v) { S.probing = null; if (v) try { D.dispatchEvent(new CustomEvent('bmn:reads-ready')); } catch (_) {} return v; });
     return S.probing;
   }
   async function url(ref) { if (!ref) return ''; if (/^(data:|blob:|https?:)/.test(ref)) return ref; try { if (W.resolveStorageUrl) return await W.resolveStorageUrl(ref); } catch (_) {} return ''; }
@@ -120,6 +108,10 @@
     + '#rdView .rd-text{max-width:680px;margin:0 auto;line-height:1.7}#rdView .rd-text p{margin:0 0 1.05em}#rdView .rd-text h2{font-size:1.35em;margin:.3em 0 .8em}'
     + '#rdView .rd-pn{display:flex;gap:8px;max-width:680px;margin:22px auto 0}#rdView .rd-pn .rd-btn{flex:1}'
     + '#rdView .rd-msg{min-height:20px;color:#ff8a8a;font-size:13.5px;margin-top:8px}'
+    /* iPhone / iPad glass tier: Reads wears the same Liquid Glass as the rest of the app (rim light + backdrop blur); Android stays flat */
+    + 'html[data-bmn-glass-tier="ios"] #rdView .rd-ib,html[data-bmn-glass-tier="ios"] #rdView .rd-tabs button,html[data-bmn-glass-tier="ios"] #rdView .rd-chip{background:rgba(255,255,255,.09);-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),inset .7px .9px 0 -.35px rgba(255,255,255,.55),inset -.7px -.9px 0 -.35px rgba(255,255,255,.3),0 8px 22px rgba(0,0,0,.3);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}'
+    + 'html[data-bmn-glass-tier="ios"] #rdView .rd-tabs button.on{background:rgba(255,255,255,.2)}'
+    + 'html[data-bmn-glass-tier="ios"] #rdView .rd-ib:active,html[data-bmn-glass-tier="ios"] #rdView .rd-tabs button:active,html[data-bmn-glass-tier="ios"] #rdView .rd-chip:active{transform:scale(.93)}'
     + 'html[data-bmn-theme="light"] #rdView{background:#fff;color:#111}html[data-bmn-theme="light"] #rdView .rd-ib,html[data-bmn-theme="light"] #rdView .rd-tabs button,html[data-bmn-theme="light"] #rdView .rd-chip,html[data-bmn-theme="light"] #rdView .rd-btn,html[data-bmn-theme="light"] #rdView .rd-row{background:#eef0f4}html[data-bmn-theme="light"] #rdView .rd-tabs button.on,html[data-bmn-theme="light"] #rdView .rd-chip.on,html[data-bmn-theme="light"] #rdView .rd-btn.p{background:#3b6cff;color:#fff}html[data-bmn-theme="light"] #rdView .rd-in,html[data-bmn-theme="light"] #rdView .rd-ta{border-color:rgba(0,0,0,.18);background:#f6f7fa}';
   function css() { if (D.getElementById('rdCss')) return; var s = D.createElement('style'); s.id = 'rdCss'; s.textContent = CSS; D.head.appendChild(s); }
   function ensure() {
@@ -137,8 +129,7 @@
     try { var p = f(cur.arg); if (p && p.catch) p.catch(function (e) { b.innerHTML = '<div class="rd-empty">' + esc(e && e.message || 'Something went wrong. Try again.') + '</div>'; }); } catch (e) { b.innerHTML = '<div class="rd-empty">Something went wrong. Try again.</div>'; }
   }
   async function open(arg) {
-    /* Recheck on entry; never trust a stale successful schema probe. */
-    if (!(await probe(true))) { toast('Reads is not available yet. The required database update has not been completed.', 'info'); return false; }
+    if (!(await probe())) { toast('Reads is not available yet', 'info'); return false; }
     ensure(); V.classList.add('on'); try { D.body.style.overflow = 'hidden'; } catch (_) {}
     nav = []; cur = null; await refreshSaved(); go('home', arg && arg.tab ? arg.tab : (online() ? 'browse' : 'library')); return true;
   }
@@ -194,7 +185,7 @@
   async function write(b) {
     if (!meId()) { b.innerHTML = '<div class="rd-empty">Sign in to write and publish your own books.</div><div class="rd-btns" style="justify-content:center"><button class="rd-btn p" data-rd="signin" type="button">Sign in</button></div>'; return; }
     if (!online()) { b.innerHTML = '<div class="rd-note">Writing needs a connection. Your saved books are in the Library tab.</div>'; return; }
-    b.innerHTML = '<div class="rd-empty">Loading\u2026</div>'; var mine; try { mine = await loadMine(); } catch (e) { b.innerHTML = '<div class="rd-empty">' + esc(isMissing(e) ? 'Reads needs a one-time update first.' : 'Could not load your books. Check your connection and try again.') + '</div>'; return; }
+    b.innerHTML = '<div class="rd-empty">Loading\u2026</div>'; var mine; try { mine = await loadMine(); } catch (e) { b.innerHTML = '<div class="rd-empty">Could not load your books.</div>'; return; }
     S.mine = {}; mine.forEach(function (x) { S.mine[x.id] = x; });
     b.innerHTML = '<div class="rd-btns"><button type="button" class="rd-btn p" data-rd="new">+ New book</button></div>' + (mine.length ? mine.map(function (x) { return '<button type="button" class="rd-row" data-rd="manage" data-id="' + esc(x.id) + '"><span><b>' + esc(x.title) + '</b><span class="rd-badge' + (x.status === 'draft' ? ' d' : '') + '">' + (x.status === 'draft' ? 'Draft' : 'Published') + '</span><small>' + esc((x.tags || []).map(function (t) { return '#' + t; }).join(' ') || 'No tags yet') + '</small></span><span style="flex:none;opacity:.5">\u203A</span></button>'; }).join('') : '<div class="rd-empty">You have not written a book yet.<br>Tap <b>New book</b> to start: a cover, a title, a short description, tags, then your chapters.</div>');
   }
@@ -365,6 +356,7 @@
   D.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-reads-open]'); if (t) { e.preventDefault(); open(); } });
   if (/[#&?]reads(\b|=)/.test(location.hash + location.search)) setTimeout(function () { open(); }, 2500);
 
+  W.__bmnReadsStepBack = function () { if (V && V.classList.contains('on')) { back(); return true; } return false; };   /* browser Back / edge swipe (bmn-backguard.js): one step back, then close */
   W.BMNReads = { open: open, close: close, known: function () { return S.ok === true; }, probe: probe, _reset: function () { S.ok = null; S.probing = null; S.books = []; S.likedBy = {}; S.mine = {}; }, _state: S, normTags: normTags };
   setTimeout(probe, 3500);
 })();

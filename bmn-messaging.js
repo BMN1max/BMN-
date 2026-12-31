@@ -989,6 +989,7 @@
     R.root.dataset.view = 'chat'; R.chat.setAttribute('aria-hidden', 'false'); R.chat.style.transform = ''; R.list.style.transform = ''; R.list.style.opacity = '';
   }
   async function openChat(id) {
+    try { if (VN.rec) vnStop(false); } catch (_) {}
     var me = meId();
     if (!me) { if (typeof window.requestCommunityAuth === 'function') window.requestCommunityAuth('inbox'); return; }
     id = id || me;
@@ -1057,6 +1058,7 @@
     return { toUnread: !!first, stick: !first };
   }
   function backToList() {
+    try { if (VN.rec) vnStop(false); } catch (_) {}
     saveScroll();
     saveDraftNow();
     S.peer = null; S.gid = null; S.rows = []; S.unreadFrom = null; S.newBelow = 0; S.reply = null; S.edit = null; S.sel = null; S.typing = null; teardownTyping();
@@ -1258,7 +1260,8 @@
     VN.rec = rec; VN.stream = st; VN.chunks = []; VN.send = false; VN.t0 = Date.now();
     rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) VN.chunks.push(ev.data); };
     rec.onstop = vnDone;
-    rec.start(250);
+    rec.onerror = function () { if (VN.rec === rec) { note('Recording stopped unexpectedly. Tap the mic to try again.', true); vnStop(false); } };
+    try { rec.start(250); } catch (e3) { VN.send = false; vnDone(); note('This device cannot start recording. Tap the mic to try again.', true); return; }
     R.form.classList.add('vn-rec'); R.vnbar.hidden = false; R.vntime.textContent = '0:00'; note(''); haptic('tap');
     /* the phone can hand back a microphone that is switched on but muted (another app or a call holds it): say so instead of recording silence */
     try { var at = st.getAudioTracks && st.getAudioTracks()[0]; if (at) { at.addEventListener('mute', function () { if (VN.rec === rec) note('The microphone is muted by the phone. Close other apps that use it, then try again.', true); }); at.addEventListener('unmute', function () { if (VN.rec === rec) note(''); }); at.addEventListener('ended', function () { if (VN.rec === rec) { note('The microphone stopped. Tap the mic to record again.', true); vnStop(false); } }); } } catch (_) {}

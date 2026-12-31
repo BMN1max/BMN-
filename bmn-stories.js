@@ -344,5 +344,6 @@
     var n = 0, iv = setInterval(function () { var c = sb(); if (!c) { if (++n > 200) clearInterval(iv); return; } clearInterval(iv); try { c.auth.onAuthStateChange(function (ev, sess) { if (sess && sess.user) { S.at = 0; load(true); } else { S.items = []; S.users = []; S.loaded = false; S.seen = {}; S.likes = {}; D.querySelectorAll('.bms-row').forEach(function (b) { b.innerHTML = ''; b.__bmsHtml = ''; }); } }); } catch (_) {} tick(); }, 250);
   }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', boot); else boot();
+  W.__bmnStoriesStepBack = function () { if (V && V.open) { close(); return true; } return false; };   /* browser Back / edge swipe (bmn-backguard.js) */
   W.BMNStories = { open: open, compose: compose, close: close, refresh: function () { return load(true); }, _state: S };
 })();

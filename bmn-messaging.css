@@ -543,8 +543,10 @@ html.bmn-reduced-motion body #bmnMsg .bm-rows .bm-row::before, html body #bmnMsg
 #bmnMsg .bm-composer.has-text .bm-mic { display: none; }
 #bmnMsg .bm-mic { color: var(--bm-ink, currentColor); }
 /* while recording: the normal row gives way to a recorder bar */
-#bmnMsg .bm-composer.vn-rec .bm-cbar { display: none; }
-#bmnMsg .bm-vnbar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 6px; border-radius: 26px; min-height: 52px; }
+/* the recorder bar lives INSIDE the row (.bm-cbar), so the row itself must stay; hide its other children instead (hiding the whole row hid the recorder too) */
+html body #bmnMsg .bm-composer.vn-rec .bm-cbar > :not(.bm-vnbar) { display: none !important; }
+html body #bmnMsg .bm-composer.vn-rec .bm-quick, html body #bmnMsg .bm-composer.vn-rec .bm-aitray { display: none !important; }
+#bmnMsg .bm-vnbar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 6px; border-radius: 26px; min-height: 52px; flex: 1 1 auto; min-width: 0; }
 #bmnMsg .bm-vnbar[hidden] { display: none; }
 #bmnMsg .bm-vn-del { color: #ff6b6b; background: transparent; border: 0; }
 #bmnMsg .bm-vn-dot { width: 10px; height: 10px; border-radius: 50%; background: #ff3b30; flex: 0 0 10px; animation: bmVnPulse 1.1s ease-in-out infinite; }
@@ -552,6 +554,8 @@ html.bmn-reduced-motion body #bmnMsg .bm-rows .bm-row::before, html body #bmnMsg
 #bmnMsg .bm-vn-lv { flex: 1; height: 28px; display: flex; align-items: center; gap: 2px; overflow: hidden; }
 #bmnMsg .bm-vn-lv b { flex: 1 1 0; max-width: 4px; min-width: 2px; height: 4px; border-radius: 2px; background: currentColor; opacity: .7; transition: height .12s linear; }
 #bmnMsg .bm-vn-go { flex: 0 0 44px; }
+/* the send arrow inside the recorder bar must show even though the plain send arrow is hidden while the text box is empty */
+html body #bmnMsg .bm-composer .bm-vnbar .bm-vn-go { display: grid; place-items: center; }
 @keyframes bmVnPulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.8); } }
 /* the voice bubble */
 #bmnMsg .bm-vn { --vp: 0%; display: flex; align-items: center; gap: 10px; min-width: 190px; padding: 2px 2px 2px 0; }

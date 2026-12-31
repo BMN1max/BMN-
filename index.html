@@ -2184,6 +2184,8 @@ body.community-mode #bmnProfileV2.bmn-founder-profile .bmn-profile-menu{border-c
 <script src="/bmn-share.js" defer></script>
 <script src="/bmn-shop.js" defer></script>
 <script src="/bmn-lens.js" defer></script>
+<script src="/bmn-backguard.js" defer></script>
+<script src="/bmn-topblur.js" defer></script>
 <script src="/bmn-tour.js"></script>
 <link rel="stylesheet" href="/bmn-refract.css">
 <script src="/bmn-glass/bmn-lgs.js"></script>
@@ -7262,7 +7264,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
   /* Browser back button / Android back gesture closes the top layer first, then the overlay. */
   let histPushed = false, skipPop = false;
   function pushHist() { if (!histPushed) { try { history.pushState({ lgtt: 1 }, ''); histPushed = true; } catch (e) {} } }   /* also when BMN is the whole app: an edge swipe / Back then pops OUR entry (closing the top layer) instead of leaving or reloading the page */
-  window.addEventListener('popstate', () => {
+  window.addEventListener('popstate', (ev) => {
+    if (window.BMNBack && window.BMNBack.claim && window.BMNBack.claim(ev)) return;   /* the back guard (bmn-backguard.js) handles swipes that pop its entry */
     if (skipPop) { skipPop = false; return; }
     if (!ST.open) return;
     if (stack.length) { closeTop(); try { history.pushState({ lgtt: 1 }, ''); } catch (e) {} return; }   // keep the overlay's entry alive
@@ -8914,6 +8917,8 @@ body:has(#lgtt:not([hidden])) #bmnFeedTabs{visibility:hidden!important;pointer-e
     patchCounts() { Feed.refreshAll(); },
     loadReposts() { return Feed.loadReposts(); },
     closeAll() { closeAllLayers(); },
+    /* one step back for the browser Back button / iPhone edge swipe (bmn-backguard.js): top sheet first, then a non-feed tab returns to the feed. true when something closed */
+    back() { if (!ST.open) return false; if (stack.length) { closeTop(); return true; } if (ST.view !== 'feed') { Views.set('feed'); return true; } return false; },
     profileId: () => Profile.id(),
     audioState: () => ({ active: Feed.activeVid(), blocked: Feed.isBlocked(), sound: !!S.settings.sound }),
     setView: (v, u) => Views.set(v, u),
