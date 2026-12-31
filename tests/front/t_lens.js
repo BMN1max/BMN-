@@ -13,6 +13,8 @@ const touch = (cdp, type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, 
   const g0 = await geo(); const [A, B, C] = g0.bs; const act = g0.bs.find(b => b.on);
   check(T + 'B0: the Board dock is there with its lens', g0.bs.length === 5 && g0.lens[2] > 40, JSON.stringify(g0.lens));
   const other = g0.bs.find(b => !b.on && b.n === 'discover') || g0.bs[1];
+  const dbl = await p.evaluate(() => [...document.querySelectorAll('#bdNav button.on, #bdTabs button.on')].map(b => { const cs = getComputedStyle(b); return { bg: cs.backgroundColor, bs: cs.boxShadow }; }));
+  check(T + 'D0: ONE pill only - the selected button paints no pill of its own under the sliding lens', dbl.length > 0 && dbl.every(d => /rgba\(0, 0, 0, 0\)|transparent/.test(d.bg) && d.bs === 'none'), JSON.stringify(dbl));
 
   await touch(cdp, 'touchStart', other.x, other.y); await sleep(60); const mid = await geo(); await touch(cdp, 'touchEnd'); await sleep(1100);
   const g1 = await geo();

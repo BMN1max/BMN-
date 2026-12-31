@@ -10,6 +10,9 @@ const T = (process.env.DEVICE || 'iphone') + ' ';
   check(T + 'RH1: with no tables, Reads reports "not available"', known === false);
   const opened = await p.evaluate(async () => { const r = await BMNReads.open(); return { r, on: !!(document.getElementById('rdView') && document.getElementById('rdView').classList.contains('on')) }; });
   check(T + 'RH2: and opening it does nothing visible', opened.r === false && opened.on === false, JSON.stringify(opened));
+  // a failing request that carries NO error details (what the real Supabase client returns for a missing table on some requests) must also keep Reads hidden
+  await p.evaluate(() => { const c = window.bmnSupabase, f = c.from.bind(c); c.from = t => /^reads_/.test(t) ? { select: () => ({ limit: () => Promise.resolve({ error: { message: '' }, data: null }) }) } : f(t); BMNReads._reset(); });
+  check(T + 'RH2b: an empty, unexplained error also keeps Reads hidden', (await p.evaluate(() => BMNReads.probe())) === false);
   await p.evaluate(() => document.querySelector('[data-act="open-settings"]').click()); await sleep(700);
   await p.evaluate(() => document.querySelector('#lgttSetBody [data-area="content"]').click()); await sleep(600);
   check(T + 'RH3: Settings shows no Reads row', await p.evaluate(() => !document.querySelector('#lgttSetBody [data-link="rd-open"]')));
