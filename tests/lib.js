@@ -17,6 +17,8 @@ async function newUser(uid, opts = {}) {
   if (!opts.tour) await ctx.addInitScript('try{if(!localStorage.getItem("bmn-tour-v1"))localStorage.setItem("bmn-tour-v1",JSON.stringify({welcome:1,tips:{board:1,settings:1,studio:1,camera:1,thread:1,share:1,myprofile:1,otherprofile:1,tabs:1,comments:1,friends:1,inbox:1,spotlight:1,"set-account":1,"set-privacy":1,"set-filters":1,"set-notif":1,"set-appearance":1,"set-content":1,"set-data":1,"set-app":1}}))}catch(e){}');
   await ctx.addInitScript('window.__MOCK_UID=' + JSON.stringify(uid || null) + ';' + (opts.theme ? 'try{localStorage.setItem("bmn-theme-mode",' + JSON.stringify(opts.theme) + ')}catch(e){}' : ''));
   await ctx.addInitScript('try{["aaaaaaaa-0000-4000-8000-000000000001","bbbbbbbb-0000-4000-8000-000000000002","cccccccc-0000-4000-8000-000000000003","dddddddd-0000-4000-8000-000000000004"].forEach(function(i){localStorage.setItem("bmn-onboarded-"+i,"1")});localStorage.setItem("bmn-install-dismissed",String(Date.now()+99999999999))}catch(e){}');
+  /* the once-a-year New Year celebration must not cover the app during tests that run on 31 Dec - 2 Jan */
+  if (!opts.newyear) await ctx.addInitScript('try{var d=new Date(),y=d.getMonth()===11?d.getFullYear()+1:d.getFullYear();localStorage.setItem("bmn.newyear.seen."+y,"1")}catch(e){}');
   await ctx.addInitScript(mock);
   const p = await ctx.newPage(); const errs = []; const cons = [];
   p.on('pageerror', e => errs.push(e.message + ' @ ' + String(e.stack).split('\n').slice(1, 3).join(' | '))); p.on('console', m => { if (m.type() === 'error') cons.push(m.text()); });
