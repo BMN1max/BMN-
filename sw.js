@@ -14,7 +14,7 @@
        worker also saves the shell when it activates, and tells the page when the whole app is saved ('ready' + file count).
      - The shell is re-checked on every online page load, when the app returns to the foreground, when the connection comes
        back and every few minutes while open (page sends 'bmn-check'). Conditional requests only: unchanged files cost no data. */
-const CACHE_NAME = 'bmn-application-v1.3.1';
+const CACHE_NAME = 'bmn-application-v1.3.2';
 const META_KEY = '/__bmn_meta';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/bmn-icon.svg', '/bmn-icon-192.png', '/bmn-icon-180.png', '/bmn-icon-512.png'];
 // Files the page loads by building a URL in code (so they are not visible in the HTML text).
