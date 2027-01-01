@@ -13,7 +13,7 @@
   'use strict';
   var W = window, D = document;
   if (W.BMNNewYear) return;
-  var KEY = 'bmn.newyear.seen.';
+  var KEY = 'bmn.newyear.film.seen.';
   var DUR = 17;                       /* film length in seconds */
   var V = null, cv = null, cx = null, raf = 0, tmr = 0, parts = [], rockets = [], motes = [], last = 0, nextLaunch = 0, state = null, openOpts = {};
   var film = null;                    /* { t0, ev:[], i, ctx, stop, muted, speech:[] } while playing */

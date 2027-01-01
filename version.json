@@ -1,8 +1,9 @@
 {
-  "version": "19.6",
+  "version": "19.7",
   "released": "2027-01-01",
   "name": "BMN Community",
   "notes": [
+    "New Year film shows once more for everyone, including people who already saw the first New Year screen.",
     "New Year film: a short cinematic (about 17 seconds) with letterbox bars, film grain, a slow camera push, whoosh, clock ticks, riser, a big impact as 2027 flies in, fireworks, and a voice saying \"Welcome to twenty twenty-seven\" and \"Happy New Year, B. M. N.\". Tap play to start with sound, or play without sound. Skip, mute and Watch again are built in.",
     "Fixed: tapping the microphone no longer hides the message box. The recorder now shows, and the box and mic always come back.",
     "Fixed: the back swipe (iPhone edge swipe or Android back) now goes back one step inside the app instead of reloading the whole site.",
